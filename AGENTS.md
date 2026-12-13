@@ -49,7 +49,9 @@ pipeline does not post anything to GitHub.
 5. Write `reviews/<number>.md` in the format below, then run
    `scripts/find_prs.py` again and confirm every reviewed PR now reports
    `head unchanged since review`.
-6. Commit the new and changed review files with a message such as
+   Then refresh the review table in `README.md` with
+   `uv run --with markdown-it-py scripts/build_site.py --out /tmp/site --readme`.
+6. Commit the new and changed review files and `README.md` with a message such as
    `Daily review pass YYYY-MM-DD: #123 (new), #456 (updated)` and push to
    `main`.
 
@@ -57,6 +59,13 @@ Write findings the way the skill's consolidated report does (severity, file,
 line, rule, description, suggestion), quoting exact code from the diff. Be
 honest: if the PR looks good, say so; do not manufacture issues; mark
 uncertain points as questions.
+
+## Reading the reviews
+
+`.github/workflows/pages.yml` runs `scripts/build_site.py` on every push to
+`main` and publishes an index of all reviews (number, title, verdict, last
+update, PR link) plus one page per review to GitHub Pages. `README.md` holds
+the same table, linking to the review files, for reading on GitHub itself.
 
 ## Review file format
 
