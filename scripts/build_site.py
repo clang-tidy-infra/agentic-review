@@ -100,16 +100,13 @@ def main():
         " Click a title to read its review.</p>"
         "<table><tr><th>PR</th><th>Title</th><th>Verdict</th>"
         "<th>Last update</th></tr>" + "".join(rows) + "</table>"
-        "<h2>Review button on GitHub</h2>"
-        "<p>A userscript adds a <b>Review: VERDICT</b> button next to the title"
-        " of every llvm/llvm-project PR that has a review here.</p><ol>"
+        "<h2>Review button on GitHub</h2><ol>"
         '<li>Install <a href="https://violentmonkey.github.io/get-it/">'
-        "Violentmonkey</a> in your browser.</li>"
+        "Violentmonkey</a>.</li>"
         f'<li>Open <a href="{USERSCRIPT.name}">{USERSCRIPT.name}</a> and click'
-        " <b>Install</b>. Updates install on their own.</li>"
-        "<li>Open or reload a reviewed PR, such as"
-        ' <a href="https://github.com/llvm/llvm-project/pull/251872">#251872</a>.'
-        "</li></ol>")))
+        " <b>Install</b>.</li></ol>"
+        "<p>Reviewed PRs then show a <b>Review: VERDICT</b> button next to"
+        " their title.</p>")))
 
     # Read by the userscript to find which PRs have a review.
     (out / "reviews.json").write_text(json.dumps([
