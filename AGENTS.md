@@ -66,6 +66,9 @@ uncertain points as questions.
 `main` and publishes an index of all reviews (number, title, verdict, last
 update, PR link) plus one page per review to GitHub Pages. `README.md` holds
 the same table, linking to the review files, for reading on GitHub itself.
+The site also serves `reviews.json` and `userscript/agentic-review.user.js`,
+a userscript that adds a review button to reviewed PRs on GitHub. Bump its
+`@version` whenever you change it, or installed copies will not update.
 
 ## Review file format
 

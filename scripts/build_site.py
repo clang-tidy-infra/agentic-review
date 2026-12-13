@@ -4,8 +4,9 @@
 Usage: scripts/build_site.py [--out DIR] [--readme]
 
 Writes DIR/index.html (a table of all reviewed PRs) and DIR/<number>.html
-(one page per review). With --readme, also rewrites the review table in
-README.md, which GitHub renders on the repository page.
+(one page per review), plus reviews.json and the userscript from
+userscript/ for the GitHub review button. With --readme, also rewrites the
+review table in README.md, which GitHub renders on the repository page.
 Requires markdown-it-py (pip install markdown-it-py), a CommonMark renderer,
 so nested lists, quotes and code fences render as they do on GitHub.
 """
@@ -14,11 +15,13 @@ import argparse
 import html
 import json
 import re
+import shutil
 from pathlib import Path
 
 from markdown_it import MarkdownIt
 
 ROOT = Path(__file__).resolve().parent.parent
+USERSCRIPT = ROOT / "userscript" / "agentic-review.user.js"
 STYLE = """
 body { font: 15px/1.55 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
        max-width: 980px; margin: 0 auto; padding: 24px; color: #1f2328; }
@@ -96,7 +99,25 @@ def main():
         f"<p>{len(rows)} open llvm/llvm-project PRs that add a clang-tidy check."
         " Click a title to read its review.</p>"
         "<table><tr><th>PR</th><th>Title</th><th>Verdict</th>"
-        "<th>Last update</th></tr>" + "".join(rows) + "</table>")))
+        "<th>Last update</th></tr>" + "".join(rows) + "</table>"
+        "<h2>Review button on GitHub</h2>"
+        "<p>A userscript adds a <b>Review: VERDICT</b> button next to the title"
+        " of every llvm/llvm-project PR that has a review here.</p><ol>"
+        '<li>Install <a href="https://violentmonkey.github.io/get-it/">'
+        "Violentmonkey</a> in your browser.</li>"
+        f'<li>Open <a href="{USERSCRIPT.name}">{USERSCRIPT.name}</a> and click'
+        " <b>Install</b>. Updates install on their own.</li>"
+        "<li>Open or reload a reviewed PR, such as"
+        ' <a href="https://github.com/llvm/llvm-project/pull/251872">#251872</a>.'
+        "</li></ol>")))
+
+    # Read by the userscript to find which PRs have a review.
+    (out / "reviews.json").write_text(json.dumps([
+        {"number": int(meta["pr"]), "title": meta["title"],
+         "verdict": meta["verdict"], "url": f'{meta["pr"]}.html',
+         "pr_url": meta["url"], "updated": meta["reviewed_at"],
+         "head_sha": meta["head_sha"]} for meta, _ in reviews], indent=1))
+    shutil.copy(USERSCRIPT, out / USERSCRIPT.name)
 
     if args.readme:
         table = ["| PR | Title | Verdict | Last update |", "|---|---|---|---|"]
