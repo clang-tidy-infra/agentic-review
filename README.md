@@ -7,15 +7,11 @@ table below, which `scripts/build_site.py --readme` regenerates.
 
 ## Review button on GitHub
 
-[`userscript/agentic-review.user.js`](userscript/agentic-review.user.js) adds
-a **Review: VERDICT** button next to the title of every llvm/llvm-project PR
-that has a review here. It only reads the site's `reviews.json`.
-
 1. Install [Violentmonkey](https://violentmonkey.github.io/get-it/).
-2. Open https://clang-tidy.com/agentic-review/agentic-review.user.js and
-   click **Install**. Updates install on their own when `@version` changes.
-3. Open or reload a reviewed PR, such as
-   [#251872](https://github.com/llvm/llvm-project/pull/251872).
+2. Open [agentic-review.user.js](https://clang-tidy.com/agentic-review/agentic-review.user.js)
+   and click **Install**.
+
+Reviewed PRs then show a **Review: VERDICT** button next to their title.
 
 ## Reviews
 
