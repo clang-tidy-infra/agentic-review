@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.0.0
+// @version      2.1.0
 // @description  Show local clang-tidy review comments in Files changed on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -83,16 +83,16 @@
   }
 
   GM_addStyle(`
-    .ar-panel,.ar-card {background:var(--bgColor-default,#fff);color:var(--fgColor-default,#1f2328);
+    .ar-card {background:var(--bgColor-default,#fff);color:var(--fgColor-default,#1f2328);
       border:1px solid var(--borderColor-default,#d1d9e0);border-radius:10px;font:14px/1.5 system-ui,sans-serif;text-align:left}
-    .ar-panel {position:fixed;z-index:90;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;
-      max-width:96vw;box-shadow:0 4px 24px #0003;padding:6px}
-    .ar-tools {display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:13px}
-    .ar-tools strong {padding:0 7px;color:var(--fgColor-done,#8250df)}
-    .ar-tools button,.ar-tools select {background:var(--bgColor-muted,#f6f8fa);color:inherit;padding:5px 9px;
+    .ar-panel {margin:6px 0 10px;font:13px/1.5 system-ui,sans-serif;color:var(--fgColor-default,#1f2328)}
+    .ar-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .ar-tools #agentic-review-link {margin-inline:0 4px!important}
+    .ar-tools span {color:var(--fgColor-attention,#9a6700)}
+    .ar-tools button,.ar-tools select {background:var(--bgColor-muted,#f6f8fa);color:inherit;padding:3px 8px;
       border:1px solid var(--borderColor-default,#d1d9e0);border-radius:6px;cursor:pointer;font:inherit}
     .ar-tools button:hover {border-color:var(--fgColor-accent,#0969da)}
-    .ar-tray {overflow:auto;max-height:52vh;width:min(720px,88vw)}
+    .ar-tray {overflow:auto;max-height:52vh;max-width:min(900px,88vw)}
     .ar-card {margin:8px 12px;max-width:min(900px,88vw);white-space:normal;overflow-wrap:anywhere;
       border-left:4px solid var(--ar-color);scroll-margin-block:170px}
     .ar-card[aria-current=true] {outline:2px solid var(--fgColor-accent,#0969da)}
@@ -151,11 +151,52 @@
     return `diff-${hash}${f.side[0]}${f.line}`;
   }
 
+  const embeddedData = 'script[data-target="react-app.embeddedData"]';
+  function reactHead(script, number) {
+    if (!script) return;
+    let payload;
+    try {
+      payload = JSON.parse(script.textContent).payload;
+    } catch { return; }
+    const pr = payload?.pullRequestsLayoutRoute?.pullRequest;
+    if (Number(pr?.number) !== number) return;
+    const comparison = payload.pullRequestsChangesRoute?.comparison;
+    if (comparison?.selectedRange?.headOid) return comparison.selectedRange.headOid;
+    if (new URLSearchParams(location.search).has('commits')) return;
+    return comparison?.fullDiff?.headOid || pr.headSha;
+  }
+
+  // Soft navigation can leave the previous route's embedded data in the DOM.
+  // Read the public conversation as a fallback only for the full PR diff.
+  async function publicHead(number) {
+    const response = await fetch(`/llvm/llvm-project/pull/${number}`, {credentials: 'omit'});
+    if (!response.ok) return;
+    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+    return reactHead(doc.querySelector(embeddedData), number);
+  }
+
   function diffHead(number) {
     const toc = document.querySelector(`[src*="/pull/${number}/show_toc?"]`);
-    if (toc) return new URL(toc.getAttribute('src'), location.href).searchParams.get('sha2');
-    const link = document.querySelector('[id^="diff-"] a[href*="/llvm/llvm-project/blob/"]');
-    return link?.pathname.match(/\/blob\/([0-9a-f]{40})\//)?.[1];
+    const classicHead = toc && new URL(toc.getAttribute('src'), location.href).searchParams.get('sha2');
+    if (classicHead) return classicHead;
+    const script = document.querySelector(embeddedData);
+    if (page.script !== script) {
+      page.script = script;
+      page.embeddedHead = reactHead(script, number);
+    }
+    if (page.embeddedHead) return page.embeddedHead;
+    if (new URLSearchParams(location.search).has('commits')) return;
+    if (!page.checking) {
+      const active = page;
+      active.checking = true;
+      publicHead(number).then(head => {
+        active.publicHead = head;
+      }).catch(() => { /* Keep comments hidden without a verified SHA. */ }).finally(() => {
+        active.checked = true;
+        if (active === page) schedule();
+      });
+    }
+    return page.publicHead;
   }
 
   function overlay(review, ids) {
@@ -165,7 +206,7 @@
     const tools = el('div', 'ar-tools');
     const tray = el('div', 'ar-tray');
     tray.hidden = true;
-    panel.append(tray, tools);
+    panel.append(tools, tray);
     let current;
     const items = review.findings.map((f, i) => ({
       f, id: ids[i], node: card(f, !state.closed.includes(f.id), save),
@@ -198,7 +239,7 @@
       save();
     }
     function jump(step) {
-      const nodes = [...document.querySelectorAll('.ar-row .ar-card, .ar-tray .ar-card')];
+      const nodes = [...document.querySelectorAll('.ar-row .ar-card'), ...tray.children];
       const index = nodes.indexOf(current);
       current?.removeAttribute('aria-current');
       const start = index < 0 && step < 0 ? 0 : index;
@@ -214,13 +255,19 @@
     const controls = [filter, action('↑ Prev', () => jump(-1)), action('↓ Next', () => jump(1)),
       action('Expand all', () => expand(true)), action('Collapse all', () => expand(false)), more];
     const status = el('span');
-    tools.append(el('strong', '', 'AI review'), status, ...controls, hide);
+    tools.append(button(review), status, ...controls, hide);
 
-    function render() {
-      if (!panel.isConnected) document.body.append(panel);
+    function render(title) {
+      // The classic h1 shares a flex row with PR actions. Keep controls below it.
+      const header = title?.closest('.gh-header-show') ? title.parentElement : title;
+      if (header && !panel.isConnected) {
+        const suffix = header.nextElementSibling;
+        (suffix?.classList.value.includes('titleSuffix') ? suffix : header).after(panel);
+      }
       const head = diffHead(review.pr);
       const stale = head !== review.head_sha;
-      const warning = !head ? 'Cannot verify diff' : stale ? `Outdated · reviewed ${review.head_sha.slice(0, 7)}` : '';
+      const warning = !head ? (page.checking && !page.checked ? 'Checking diff…' : 'Cannot verify diff')
+        : stale ? `Outdated · reviewed ${review.head_sha.slice(0, 7)}` : '';
       status.hidden = state.hidden || !warning;
       if (status.textContent !== warning) status.textContent = warning;
       for (const control of controls) control.hidden = state.hidden || stale;
@@ -234,12 +281,13 @@
           x.node.remove();
           continue;
         }
-        const line = x.id && document.getElementById(x.id)?.closest('tr');
+        const line = x.id && (document.getElementById(x.id)?.closest('tr') ||
+          document.querySelector(`[data-line-anchor="${x.id}"]`)?.closest('tr'));
         if (!line || !line.getClientRects().length) {
           x.row?.remove();
           if (!tray.contains(x.node)) tray.prepend(x.node);
           other++;
-        } else if (x.line !== line || !x.row?.isConnected) {
+        } else if (x.line !== line || !x.row?.isConnected || !x.row.contains(x.node)) {
           x.row?.remove();
           x.line = line;
           x.row = el('tr', 'ar-row');
@@ -261,10 +309,11 @@
   function update() {
     const match = location.pathname.match(/^\/llvm\/llvm-project\/pull\/(\d+)(?:\/(files|changes)\/?$|\/|$)/);
     const number = Number(match?.[1]);
-    if (page?.path !== location.pathname) {
+    const path = location.pathname + location.search;
+    if (page?.path !== path) {
       page?.overlay?.remove();
       document.getElementById(BUTTON_ID)?.remove();
-      page = { path: location.pathname };
+      page = { path };
       if (!number) return;
       const active = page;
       loadReview(number).then(async review => {
@@ -278,12 +327,12 @@
     }
     if (!page.review) return;
     const title = titleElement();
+    if (page.overlay) return page.overlay.render(title);
     if (title && !document.getElementById(BUTTON_ID)) {
       const suffix = title.nextElementSibling;
       if (suffix?.className.includes('titleSuffix')) suffix.after(button(page.review));
       else title.append(button(page.review));
     }
-    page.overlay?.render();
   }
 
   // GitHub navigates client-side and re-renders the header, so re-check
@@ -294,8 +343,11 @@
     scheduled = true;
     requestAnimationFrame(() => { scheduled = false; update(); });
   }
-  new MutationObserver(schedule).observe(document.documentElement,
-    { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-expanded', 'src'] });
+  new MutationObserver(changes => {
+    if (page?.script && changes.some(change => change.target === page.script)) page.script = null;
+    schedule();
+  }).observe(document.documentElement,
+    { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-expanded', 'src', 'data-line-anchor'] });
   window.navigation?.addEventListener('currententrychange', schedule);
   for (const ev of ['turbo:load', 'popstate', 'pjax:end']) {
     window.addEventListener(ev, schedule);
