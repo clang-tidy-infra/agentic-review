@@ -11,7 +11,10 @@ table below, which `scripts/build_site.py --readme` regenerates.
 2. Open [agentic-review.user.js](https://clang-tidy.com/agentic-review/agentic-review.user.js)
    and click **Install**.
 
-Reviewed PRs then show a **Review: VERDICT** button next to their title.
+Open **Files changed** on a reviewed PR. The **AI review** bar filters,
+collapses and hides local comments. **Other** lists findings without a visible
+line. If the diff changed, use **Review: VERDICT** to read the older review.
+The script never posts to GitHub.
 
 ## Review data
 

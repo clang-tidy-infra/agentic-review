@@ -1,62 +1,60 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      1.0.0
-// @description  On llvm/llvm-project PR pages, link to the PR's automated clang-tidy review, if one exists.
+// @version      2.0.0
+// @description  Show local clang-tidy review comments in Files changed on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
+// @connect      raw.githubusercontent.com
 // @grant        GM_xmlhttpRequest
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_addStyle
 // @run-at       document-idle
 // @updateURL    https://clang-tidy.com/agentic-review/agentic-review.user.js
 // @downloadURL  https://clang-tidy.com/agentic-review/agentic-review.user.js
 // ==/UserScript==
 
-// Read-only: fetches the site's reviews.json and adds a link to the page.
+// Read-only: comments exist only in the browser, never as GitHub reviews.
 // Bump @version whenever this file changes so installed copies update.
 
 (function () {
   'use strict';
 
   const SITE = 'https://clang-tidy.com/agentic-review/';
+  const RAW = 'https://raw.githubusercontent.com/clang-tidy-infra/agentic-review/main/';
   const BUTTON_ID = 'agentic-review-link';
   const COLORS = {
     'APPROVE': ['#dafbe1', '#116329'],
     'COMMENT': ['#fff8c5', '#7d4e00'],
     'REQUEST CHANGES': ['#ffebe9', '#a40e26'],
   };
-  const MAX_AGE_MS = 10 * 60 * 1000;
 
-  let index = null;      // {number: review}
-  let fetchedAt = 0;
-  let pending = null;
-
-  function loadIndex() {
-    if (index && Date.now() - fetchedAt < MAX_AGE_MS) return Promise.resolve(index);
-    if (pending) return pending;
-    pending = new Promise((resolve) => {
+  function readJSON(url) {
+    return new Promise(resolve => {
+      const fail = () => resolve(null);
       GM_xmlhttpRequest({
-        method: 'GET',
-        url: SITE + 'reviews.json',
-        headers: { 'Cache-Control': 'no-cache' },
+        method: 'GET', url, anonymous: true, timeout: 8000,
+        onerror: fail, ontimeout: fail, onabort: fail,
         onload(res) {
+          if (res.status !== 200) return fail();
           try {
-            index = {};
-            for (const r of JSON.parse(res.responseText)) index[r.number] = r;
-            fetchedAt = Date.now();
-          } catch (e) {
-            index = index || {};
-          }
-          resolve(index);
+            resolve(JSON.parse(res.responseText));
+          } catch { fail(); }
         },
-        onerror() { resolve(index || {}); },
       });
-    }).finally(() => { pending = null; });
-    return pending;
+    });
   }
 
-  function prNumber() {
-    const m = location.pathname.match(/^\/llvm\/llvm-project\/pull\/(\d+)/);
-    return m ? Number(m[1]) : null;
+  async function loadReview(number) {
+    const file = `reviews/json/${number}.json`;
+    // main may be ahead of Pages. Keep the title link for Markdown-only reviews.
+    const data = await readJSON(RAW + file) || await readJSON(SITE + file);
+    if (data?.version === 1 && data.pr === number && Array.isArray(data.findings)) {
+      return { ...data, number, updated: data.reviewed_at };
+    }
+    const index = await readJSON(SITE + 'reviews.json');
+    return Array.isArray(index) && index.find(r => r.number === number);
   }
 
   function titleElement() {
@@ -70,7 +68,7 @@
     const a = document.createElement('a');
     a.id = BUTTON_ID;
     a.dataset.pr = String(review.number);
-    a.href = new URL(review.url, SITE).href;
+    a.href = `${SITE}${review.number}.html`;
     a.target = '_blank';
     a.rel = 'noopener';
     a.textContent = 'Review: ' + review.verdict;
@@ -84,27 +82,208 @@
     return a;
   }
 
-  let running = false;
-  async function update() {
-    if (running) return;
-    running = true;
-    try {
-      const number = prNumber();
-      const existing = document.getElementById(BUTTON_ID);
-      if (existing && existing.dataset.pr !== String(number)) existing.remove();
-      if (!number || document.getElementById(BUTTON_ID)) return;
-      const review = (await loadIndex())[number];
-      const title = titleElement();
-      // The page may have changed while the index loaded.
-      if (!review || !title || prNumber() !== number ||
-          document.getElementById(BUTTON_ID)) return;
-      // The React PR page shows "#123" in a span after the h1; go after it.
-      const suffix = title.nextElementSibling;
-      if (suffix && /titleSuffix/.test(suffix.className)) suffix.after(button(review));
-      else title.append(button(review));
-    } finally {
-      running = false;
+  GM_addStyle(`
+    .ar-panel,.ar-card {background:var(--bgColor-default,#fff);color:var(--fgColor-default,#1f2328);
+      border:1px solid var(--borderColor-default,#d1d9e0);border-radius:10px;font:14px/1.5 system-ui,sans-serif;text-align:left}
+    .ar-panel {position:fixed;z-index:90;bottom:16px;left:50%;transform:translateX(-50%);width:max-content;
+      max-width:96vw;box-shadow:0 4px 24px #0003;padding:6px}
+    .ar-tools {display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap;font-size:13px}
+    .ar-tools strong {padding:0 7px;color:var(--fgColor-done,#8250df)}
+    .ar-tools button,.ar-tools select {background:var(--bgColor-muted,#f6f8fa);color:inherit;padding:5px 9px;
+      border:1px solid var(--borderColor-default,#d1d9e0);border-radius:6px;cursor:pointer;font:inherit}
+    .ar-tools button:hover {border-color:var(--fgColor-accent,#0969da)}
+    .ar-tray {overflow:auto;max-height:52vh;width:min(720px,88vw)}
+    .ar-card {margin:8px 12px;max-width:min(900px,88vw);white-space:normal;overflow-wrap:anywhere;
+      border-left:4px solid var(--ar-color);scroll-margin-block:170px}
+    .ar-card[aria-current=true] {outline:2px solid var(--fgColor-accent,#0969da)}
+    .ar-card summary {display:list-item;list-style:disclosure-closed inside;cursor:pointer;padding:8px 12px;
+      font-size:12px;color:var(--fgColor-muted,#59636e);background:var(--bgColor-muted,#f6f8fa);border-radius:6px}
+    .ar-card[open] summary {list-style-type:disclosure-open}
+    .ar-card b {color:var(--ar-color);text-transform:capitalize}
+    .ar-body {white-space:pre-wrap;padding:10px 14px}
+    .ar-body + .ar-body {border-top:1px solid var(--borderColor-muted,#d1d9e0)}
+    .ar-body code,.ar-body pre {font:13px/1.5 ui-monospace,monospace;background:var(--bgColor-muted,#f6f8fa);padding:2px 4px;border-radius:4px}
+    .ar-body pre {padding:10px;overflow:auto;white-space:pre-wrap}
+  `);
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  // Render code without interpreting review text as HTML.
+  function prose(text, suggestion = false) {
+    const block = el('div', 'ar-body');
+    if (suggestion) block.append(el('strong', '', 'Suggestion: '));
+    let offset = 0;
+    for (const m of text.matchAll(/```[^\n]*\n([\s\S]*?)```|`([^`\n]+)`/g)) {
+      block.append(text.slice(offset, m.index), el(m[1] == null ? 'code' : 'pre', '', m[1] ?? m[2]));
+      offset = m.index + m[0].length;
     }
+    block.append(text.slice(offset));
+    return block;
+  }
+
+  const colors = {critical: 'var(--fgColor-danger,#cf222e)', suggestion: 'var(--fgColor-attention,#9a6700)', nit: 'var(--fgColor-accent,#0969da)'};
+
+  function card(f, open, save) {
+    const node = el('details', 'ar-card');
+    node.style.setProperty('--ar-color', colors[f.severity]);
+    const heading = el('summary');
+    const range = f.start_line ? `${f.start_line}–${f.line}` : f.line;
+    const location = f.path ? f.path.split('/').pop() + (range ? `:${range}` : '') : 'Pull request';
+    heading.title = f.path || location;
+    heading.append(el('b', '', f.severity), ` · ${f.category} · ${location} · AI review`);
+    node.append(heading, prose(f.body));
+    if (f.suggestion) node.append(prose(f.suggestion, true));
+    node.open = open;
+    node.ontoggle = () => save(f.id, node.open);
+    return node;
+  }
+
+  // GitHub uses the SHA-256 of the repository-relative path in diff permalinks.
+  async function anchor(f) {
+    if (!f.line) return null;
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(f.path));
+    const hash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+    return `diff-${hash}${f.side[0]}${f.line}`;
+  }
+
+  function diffHead(number) {
+    const toc = document.querySelector(`[src*="/pull/${number}/show_toc?"]`);
+    if (toc) return new URL(toc.getAttribute('src'), location.href).searchParams.get('sha2');
+    const link = document.querySelector('[id^="diff-"] a[href*="/llvm/llvm-project/blob/"]');
+    return link?.pathname.match(/\/blob\/([0-9a-f]{40})\//)?.[1];
+  }
+
+  function overlay(review, ids) {
+    const key = `review:${review.pr}`;
+    const state = GM_getValue(key, { closed: [], filter: '', hidden: false });
+    const panel = el('div', 'ar-panel');
+    const tools = el('div', 'ar-tools');
+    const tray = el('div', 'ar-tray');
+    tray.hidden = true;
+    panel.append(tray, tools);
+    let current;
+    const items = review.findings.map((f, i) => ({
+      f, id: ids[i], node: card(f, !state.closed.includes(f.id), save),
+    }));
+    function save(id, open) {
+      if (id && state.closed.includes(id) !== open) return;
+      state.closed = items.filter(x => !x.node.open).map(x => x.f.id);
+      GM_setValue(key, state);
+    }
+    function action(label, handler) {
+      const btn = el('button', '', label);
+      btn.type = 'button';
+      btn.onclick = handler;
+      return btn;
+    }
+    const filter = el('select');
+    filter.setAttribute('aria-label', 'Filter by severity');
+    filter.add(new Option(`All (${items.length})`, ''));
+    for (const level of Object.keys(colors)) {
+      const count = items.filter(x => x.f.severity === level).length;
+      if (count) filter.add(new Option(`${level} (${count})`, level));
+    }
+    filter.value = state.filter;
+    if (filter.selectedIndex < 0) filter.selectedIndex = 0;
+    state.filter = filter.value;
+    filter.onchange = () => { state.filter = filter.value; save(); render(); };
+    const visible = () => items.filter(x => !state.filter || x.f.severity === state.filter);
+    function expand(open) {
+      for (const x of visible()) x.node.open = open;
+      save();
+    }
+    function jump(step) {
+      const nodes = [...document.querySelectorAll('.ar-row .ar-card, .ar-tray .ar-card')];
+      const index = nodes.indexOf(current);
+      current?.removeAttribute('aria-current');
+      const start = index < 0 && step < 0 ? 0 : index;
+      current = nodes[(start + step + nodes.length) % nodes.length];
+      if (!current) return;
+      tray.hidden = !tray.contains(current);
+      current.open = true;
+      current.setAttribute('aria-current', 'true');
+      current.scrollIntoView({block: 'center', behavior: 'instant'});
+    }
+    const more = action('', () => { tray.hidden = !tray.hidden; });
+    const hide = action('Hide', () => { state.hidden = !state.hidden; save(); render(); });
+    const controls = [filter, action('↑ Prev', () => jump(-1)), action('↓ Next', () => jump(1)),
+      action('Expand all', () => expand(true)), action('Collapse all', () => expand(false)), more];
+    const status = el('span');
+    tools.append(el('strong', '', 'AI review'), status, ...controls, hide);
+
+    function render() {
+      if (!panel.isConnected) document.body.append(panel);
+      const head = diffHead(review.pr);
+      const stale = head !== review.head_sha;
+      const warning = !head ? 'Cannot verify diff' : stale ? `Outdated · reviewed ${review.head_sha.slice(0, 7)}` : '';
+      status.hidden = state.hidden || !warning;
+      if (status.textContent !== warning) status.textContent = warning;
+      for (const control of controls) control.hidden = state.hidden || stale;
+      const label = state.hidden ? 'Show review' : 'Hide';
+      if (hide.textContent !== label) hide.textContent = label;
+      let other = 0;
+      // Inserting after the same row reverses order, so place later findings first.
+      for (const x of [...items].reverse()) {
+        if (state.hidden || stale || (state.filter && state.filter !== x.f.severity)) {
+          x.row?.remove();
+          x.node.remove();
+          continue;
+        }
+        const line = x.id && document.getElementById(x.id)?.closest('tr');
+        if (!line || !line.getClientRects().length) {
+          x.row?.remove();
+          if (!tray.contains(x.node)) tray.prepend(x.node);
+          other++;
+        } else if (x.line !== line || !x.row?.isConnected) {
+          x.row?.remove();
+          x.line = line;
+          x.row = el('tr', 'ar-row');
+          const cell = x.row.insertCell();
+          cell.colSpan = Array.from(line.cells).reduce((n, cell) => n + cell.colSpan, 0);
+          cell.append(x.node);
+          line.after(x.row);
+        }
+      }
+      more.hidden = !other;
+      if (!other) tray.hidden = true;
+      const text = `Other (${other})`;
+      if (more.textContent !== text) more.textContent = text;
+    }
+    return { render, remove() { panel.remove(); for (const x of items) x.row?.remove(); } };
+  }
+
+  let page;
+  function update() {
+    const match = location.pathname.match(/^\/llvm\/llvm-project\/pull\/(\d+)(?:\/(files|changes)\/?$|\/|$)/);
+    const number = Number(match?.[1]);
+    if (page?.path !== location.pathname) {
+      page?.overlay?.remove();
+      document.getElementById(BUTTON_ID)?.remove();
+      page = { path: location.pathname };
+      if (!number) return;
+      const active = page;
+      loadReview(number).then(async review => {
+        if (!review) return;
+        const ids = match[2] && review.findings?.length && await Promise.all(review.findings.map(anchor));
+        if (active !== page) return;
+        page.review = review;
+        if (ids) page.overlay = overlay(review, ids);
+        schedule();
+      });
+    }
+    if (!page.review) return;
+    const title = titleElement();
+    if (title && !document.getElementById(BUTTON_ID)) {
+      const suffix = title.nextElementSibling;
+      if (suffix?.className.includes('titleSuffix')) suffix.after(button(page.review));
+      else title.append(button(page.review));
+    }
+    page.overlay?.render();
   }
 
   // GitHub navigates client-side and re-renders the header, so re-check
@@ -116,7 +295,8 @@
     requestAnimationFrame(() => { scheduled = false; update(); });
   }
   new MutationObserver(schedule).observe(document.documentElement,
-    { childList: true, subtree: true });
+    { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-expanded', 'src'] });
+  window.navigation?.addEventListener('currententrychange', schedule);
   for (const ev of ['turbo:load', 'popstate', 'pjax:end']) {
     window.addEventListener(ev, schedule);
     document.addEventListener(ev, schedule);

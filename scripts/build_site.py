@@ -105,8 +105,8 @@ def main():
         "Violentmonkey</a>.</li>"
         f'<li>Open <a href="{USERSCRIPT.name}">{USERSCRIPT.name}</a> and click'
         " <b>Install</b>.</li></ol>"
-        "<p>Reviewed PRs then show a <b>Review: VERDICT</b> button next to"
-        " their title.</p>")))
+        "<p>Open <b>Files changed</b> on a reviewed PR to see local comments."
+        " The script never posts to GitHub.</p>")))
 
     # Read by the userscript to find which PRs have a review.
     (out / "reviews.json").write_text(json.dumps([
