@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.1.0
+// @version      2.1.1
 // @description  Show local clang-tidy review comments in Files changed on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -148,7 +148,7 @@
     if (!f.line) return null;
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(f.path));
     const hash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
-    return `diff-${hash}${f.side[0]}${f.line}`;
+    return `diff-${hash}${f.side[0]}${f.start_line ?? f.line}`;
   }
 
   const embeddedData = 'script[data-target="react-app.embeddedData"]';
