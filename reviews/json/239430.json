@@ -1,0 +1,148 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 239430,
+  "head_sha": "9355ab79623f3f45abb3504f41cbba29f7ae1b56",
+  "reviewed_at": "2026-12-12",
+  "verdict": "COMMENT",
+  "summary": "Adds `portability-function-pointer-equality`, which warns on `==`/`!=`\nbetween two function pointers (including member function pointers) and on\nvariables, fields and parameters whose type is a keyed standard container\n(`std::set`, `std::map`, `std::unordered_*`, `std::flat_*`, configurable via\n`KeyedContainerTypes`) with a function pointer as its first template argument.\nThese patterns can misbehave under `--icf=all`. Null and sentinel comparisons\n(`nullptr`, `0`, `reinterpret_cast<void (*)()>(1)`, `nullptr_t` operands) are\nexcluded, and so are unevaluated or constant-evaluated contexts.\n\nThe implementation is small and readable. The tests cover C, C++11, and\nC++17 (`if constexpr`, init captures), along with templates, aliases, member\npointers, lambdas, parameters, fields, globals and a custom container option.\nThe tests use the shared mock `<set>`/`<map>`/`<unordered_*>` headers. The\nrelease notes entry is in the right place and in alphabetical order, the\n`list.md` entry is correct, and the Bazel `:utils` dependency is needed\nbecause this is the first portability check that includes `../utils/`. I found\nno blocking issues. The main open points are the diagnostic wording, one\nprobable false positive in `constexpr` initializers that needs confirming, the\nlack of macro tests, and a docs section on limitations and alternatives.",
+  "findings": [
+    {
+      "id": "ast-1",
+      "severity": "suggestion",
+      "category": "AST",
+      "rules": [
+        "4.2"
+      ],
+      "path": "clang-tools-extra/clang-tidy/portability/FunctionPointerEqualityCheck.cpp",
+      "side": "RIGHT",
+      "line": 85,
+      "body": "The warning says the code is \"violating the C++ language standard\". The comparison itself is well-formed; the standard guarantees distinct functions have distinct addresses, and it is the `--icf=all` link that breaks that guarantee. The message is also very long (about 130 characters before the check name) and repeats on every hit:\n```cpp\n\"function pointers can unexpectedly compare equal \"\n\"when linked with '--icf=all', violating the %select{C|C++}0 \"\n\"language standard\"\n```",
+      "suggestion": "Consider a shorter message that puts the blame on the linker, e.g. `\"comparison of function pointers may give unexpected results when linked with '--icf=all'\"` and `\"%select{container|container %1}0 keyed by function pointers may have key collisions when linked with '--icf=all'\"`. The `%select{C|C++}0` part could then be dropped."
+    },
+    {
+      "id": "ast-2",
+      "severity": "suggestion",
+      "category": "AST",
+      "rules": [
+        "11.1"
+      ],
+      "path": "clang-tools-extra/clang-tidy/portability/FunctionPointerEqualityCheck.cpp",
+      "side": "RIGHT",
+      "line": 36,
+      "body": "Question: compile-time contexts are excluded through `hasAncestor(expr(anyOf(matchers::hasUnevaluatedContext(), constantExpr())))`, `staticAssertDecl()` and `decltype`. As far as I know, Clang does not wrap a `constexpr` variable initializer in a `ConstantExpr`. If so, `constexpr bool Same = f == g;` (or a `constinit` global) would still warn, even though the value is fixed at compile time and ICF cannot change it.",
+      "suggestion": "Please add `constexpr bool Same = (f == g);` to `function-pointer-equality.cpp`. If it warns, consider also excluding `varDecl(isConstexpr())` initializers (or add the case as a FIXME so a later fix shows up in the test diff)."
+    },
+    {
+      "id": "test-3",
+      "severity": "suggestion",
+      "category": "Test",
+      "rules": [
+        "robust-check",
+        "5.3"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/portability/function-pointer-equality.cpp",
+      "side": "RIGHT",
+      "line": 1,
+      "body": "No test has a matched comparison or container inside a macro. Callback-registration code often does equality checks inside macros such as `#define IS_HANDLER(fp, h) ((fp) == (h))`.",
+      "suggestion": "Add a macro case for both the comparison and the container declaration, and check where the diagnostic lands (macro definition or expansion site)."
+    },
+    {
+      "id": "docs-4",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.7",
+        "6.8"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/portability/function-pointer-equality.md",
+      "side": "RIGHT",
+      "line": 88,
+      "body": "The page explains the problem well, but it does not show what to do instead. The note's advice, \"consider comparing unique identifiers\", has no example. The page also has no section on known limitations, such as:\n- the redundant warning on `[s = set](){}` that `function-pointer-equality-cpp17.cpp` documents;\n- relational comparisons and `std::less`/`std::hash` on function pointers, which are not diagnosed;\n- the fact that the check cannot tell whether `--icf=all` is in use.",
+      "suggestion": "Add a short \"Limitations\" section and a small example of the recommended alternative before `## Options`. Pointing to `--icf=safe` (which keeps address-taken functions with `-faddrsig`) as the safe linker setting would also help readers."
+    },
+    {
+      "id": "docs-5",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "6.5"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/portability/function-pointer-equality.md",
+      "side": "RIGHT",
+      "line": 72,
+      "body": "The line starting \"Comparisons against null pointer constants (...) or `nullptr_t`\" is 82 columns; please rewrap. The default-value regex line in the Options section is also longer, but it cannot be wrapped."
+    },
+    {
+      "id": "docs-6",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "7.9"
+      ],
+      "path": "clang-tools-extra/clang-tidy/portability/FunctionPointerEqualityCheck.h",
+      "side": "RIGHT",
+      "line": 17,
+      "body": "The header summary (\"Detects equality comparisons between function pointers and detects associative or unordered containers ...\") is worded differently from the identical first sentence in the docs and release notes (\"Detects equality comparisons between function pointers and containers keyed by function pointers, ...\"). Please use the same sentence in all three."
+    },
+    {
+      "id": "test-7",
+      "severity": "nit",
+      "category": "Test",
+      "rules": [
+        "8.13"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/portability/function-pointer-equality.c",
+      "side": "RIGHT",
+      "line": 3,
+      "body": "The test defines `#define NULL ((void *)0)` but never uses it; the comparisons are spelled `f == (void *) 0`. Either use `NULL` in one comparison (the docs mention `NULL`) or drop the macro."
+    },
+    {
+      "id": "test-8",
+      "severity": "nit",
+      "category": "Test",
+      "rules": [
+        "5.8"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/portability/function-pointer-equality-custom-keyed.cpp",
+      "side": "RIGHT",
+      "line": 8,
+      "body": "The custom container is declared by reopening `namespace std` (`std::MyCustomContainer`). A user-namespace type (e.g. `my::KeyedRegistry` with `KeyedContainerTypes: \"::my::KeyedRegistry\"`) would better show what the option is for, and the test would not need to add names to `std`."
+    },
+    {
+      "id": "test-9",
+      "severity": "nit",
+      "category": "Test",
+      "rules": [
+        "5.23"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/portability/function-pointer-equality.c",
+      "side": "RIGHT",
+      "line": 13,
+      "body": "Only this file and `function-pointer-equality-custom-keyed.cpp` end their `CHECK-MESSAGES` lines with `[portability-function-pointer-equality]`; the other two test files leave it off. Since each test runs only this one check, the suffix can be removed for consistency."
+    },
+    {
+      "id": "style-10",
+      "severity": "nit",
+      "category": "Style",
+      "rules": [
+        "2.6",
+        "2.35"
+      ],
+      "path": "clang-tools-extra/clang-tidy/portability/FunctionPointerEqualityCheck.cpp",
+      "side": "RIGHT",
+      "line": 94,
+      "body": "`const auto Name{MatchedDecl->getDeclName()};` hides the type and uses brace-init. `const DeclarationName Name = MatchedDecl->getDeclName();` and `constexpr StringRef Msg = \"...\";` (line 95) match the usual clang-tidy style."
+    },
+    {
+      "id": "style-11",
+      "severity": "nit",
+      "category": "Style",
+      "rules": [
+        "9.8",
+        "10.7"
+      ],
+      "body": "PR title: \"Add portability-function-pointer-equality lint\": clang-tidy calls these \"checks\", and the title becomes the commit subject. Suggest `[clang-tidy] Add portability-function-pointer-equality check`."
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "clang-tidy review v1",
+  "type": "object",
+  "required": ["version", "pr", "head_sha", "reviewed_at", "verdict", "summary", "findings"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "version": {"const": 1},
+    "pr": {"type": "integer", "minimum": 1},
+    "head_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "reviewed_at": {"type": "string", "format": "date"},
+    "verdict": {"enum": ["APPROVE", "COMMENT", "REQUEST CHANGES"]},
+    "summary": {"$ref": "#/$defs/text"},
+    "findings": {
+      "description": "Open findings only, in display order. Multiple findings may share a line.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/finding"}
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "line": {"type": "integer", "minimum": 1},
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "severity", "category", "body"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text", "description": "Unique within the PR. Keep when moving an open finding."},
+        "severity": {"enum": ["critical", "suggestion", "nit"]},
+        "category": {"enum": ["AST", "Test", "Docs", "Style"]},
+        "rules": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+        "body": {"$ref": "#/$defs/text", "description": "Markdown. Include any secondary locations here."},
+        "suggestion": {"$ref": "#/$defs/text"},
+        "path": {"$ref": "#/$defs/text", "description": "Repository-relative path. Omit for PR-wide findings."},
+        "side": {"enum": ["LEFT", "RIGHT"], "description": "LEFT for removed lines, RIGHT for the reviewed head."},
+        "start_line": {"$ref": "#/$defs/line"},
+        "line": {"$ref": "#/$defs/line", "description": "Last line (inclusive), 1-based. Omit for file-level findings."}
+      },
+      "dependentRequired": {"line": ["path", "side"], "side": ["line"], "start_line": ["line"]}
+    }
+  }
+}

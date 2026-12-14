@@ -13,6 +13,12 @@ table below, which `scripts/build_site.py --readme` regenerates.
 
 Reviewed PRs then show a **Review: VERDICT** button next to their title.
 
+## Review data
+
+Agents save [Markdown](reviews/) for readers and [JSON](reviews/json/) for
+tools. CI checks the [schema](review.schema.json) and matches each JSON review
+to its Markdown header. Older Markdown-only reviews can be transcribed later.
+
 ## Reviews
 
 <!-- reviews:start -->

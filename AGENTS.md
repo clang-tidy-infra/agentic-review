@@ -1,7 +1,8 @@
 # Daily clang-tidy new-check review
 
 This repository stores automated reviews of llvm/llvm-project pull requests
-that add a new clang-tidy check, one file per PR in `reviews/<number>.md`.
+that add a new clang-tidy check. Readers use `reviews/<number>.md`; the
+structured copy lives in `reviews/json/<number>.json`.
 A daily pass finds PRs with activity in the last 2 days, reviews new ones,
 updates reviews whose PR head changed, and skips the rest.
 
@@ -46,12 +47,13 @@ pipeline does not post anything to GitHub.
      the current head: open findings (old and new) in the findings sections,
      fixed ones only as one line each under "Since last review", and a new
      summary and verdict. Do not keep stale findings or old summaries.
-5. Write `reviews/<number>.md` in the format below, then run
+5. Write the Markdown and JSON reviews as described below. Run
+   `uv run --with markdown-it-py --with jsonschema scripts/validate_reviews.py`, then run
    `scripts/find_prs.py` again and confirm every reviewed PR now reports
    `head unchanged since review`.
    Then refresh the review table in `README.md` with
    `uv run --with markdown-it-py scripts/build_site.py --out /tmp/site --readme`.
-6. Commit the new and changed review files and `README.md` with a message such as
+6. Commit both review formats and `README.md` with a message such as
    `Daily review pass YYYY-MM-DD: #123 (new), #456 (updated)` and push to
    `main`.
 
@@ -70,7 +72,14 @@ The site also serves `reviews.json` and `userscript/agentic-review.user.js`,
 a userscript that adds a review button to reviewed PRs on GitHub. Bump its
 `@version` whenever you change it, or installed copies will not update.
 
-## Review file format
+## Structured review
+
+- Write `reviews/json/<number>.json` following [review.schema.json](review.schema.json). See [#251872](reviews/json/251872.json) for two findings on one line.
+- If an older agent wrote only Markdown or the JSON is for an older head, transcribe the current Markdown even when discovery skips the PR as unchanged. Preserve the review date and SHA. Do not repeat the review just to change formats.
+- Include only open findings. Keep each finding's `id` across updates even if the line moves. Preserve Markdown code blocks and questions in `body` or `suggestion`.
+- Use the repository-relative path and the actual file line in the reviewed diff. For a range, use `start_line` and the inclusive final `line`. Omit line coordinates when uncertain. Omit `path` too for PR-wide feedback.
+
+## Markdown review
 
 ```markdown
 ---

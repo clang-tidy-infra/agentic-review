@@ -115,6 +115,11 @@ def main():
          "pr_url": meta["url"], "updated": meta["reviewed_at"],
          "head_sha": meta["head_sha"]} for meta, _ in reviews], indent=1))
     shutil.copy(USERSCRIPT, out / USERSCRIPT.name)
+    shutil.copy(ROOT / "review.schema.json", out)
+    structured = out / "reviews/json"
+    structured.mkdir(parents=True, exist_ok=True)
+    for path in (ROOT / "reviews/json").glob("*.json"):
+        shutil.copy(path, structured)
 
     if args.readme:
         table = ["| PR | Title | Verdict | Last update |", "|---|---|---|---|"]
