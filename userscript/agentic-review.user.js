@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.1.1
+// @version      2.2.0
 // @description  Show local clang-tidy review comments in Files changed on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -89,9 +89,11 @@
     .ar-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
     .ar-tools #agentic-review-link {margin-inline:0 4px!important}
     .ar-tools span {color:var(--fgColor-attention,#9a6700)}
-    .ar-tools button,.ar-tools select {background:var(--bgColor-muted,#f6f8fa);color:inherit;padding:3px 8px;
+    .ar-tools button,.ar-tools select,.ar-copy {background:var(--bgColor-muted,#f6f8fa);color:inherit;padding:3px 8px;
       border:1px solid var(--borderColor-default,#d1d9e0);border-radius:6px;cursor:pointer;font:inherit}
-    .ar-tools button:hover {border-color:var(--fgColor-accent,#0969da)}
+    .ar-tools button:hover,.ar-copy:hover {border-color:var(--fgColor-accent,#0969da)}
+    .ar-copy {margin-top:8px;font-size:12px;font-weight:600}
+    .ar-copy + span {margin-left:8px;font-size:12px;color:var(--fgColor-muted,#59636e)}
     .ar-tray {overflow:auto;max-height:52vh;max-width:min(900px,88vw)}
     .ar-card {margin:8px 12px;max-width:min(900px,88vw);white-space:normal;overflow-wrap:anywhere;
       border-left:4px solid var(--ar-color);scroll-margin-block:170px}
@@ -128,6 +130,27 @@
 
   const colors = {critical: 'var(--fgColor-danger,#cf222e)', suggestion: 'var(--fgColor-attention,#9a6700)', nit: 'var(--fgColor-accent,#0969da)'};
 
+  function draft(text) {
+    const block = el('div', 'ar-body');
+    const copy = el('button', 'ar-copy', 'Copy suggested comment');
+    copy.type = 'button';
+    const status = el('span');
+    status.setAttribute('role', 'status');
+    let reset;
+    copy.onclick = async () => {
+      clearTimeout(reset);
+      try {
+        await navigator.clipboard.writeText(text);
+        status.textContent = 'Copied';
+      } catch {
+        status.textContent = 'Copy failed. Select the text above and copy it manually.';
+      }
+      reset = setTimeout(() => { status.textContent = ''; }, 3000);
+    };
+    block.append(el('strong', '', 'Suggested comment'), el('div', 'ar-draft', text), copy, status);
+    return block;
+  }
+
   function card(f, open, save) {
     const node = el('details', 'ar-card');
     node.style.setProperty('--ar-color', colors[f.severity]);
@@ -138,6 +161,7 @@
     heading.append(el('b', '', f.severity), ` · ${f.category} · ${location} · AI review`);
     node.append(heading, prose(f.body));
     if (f.suggestion) node.append(prose(f.suggestion, true));
+    if (f.suggested_comment?.trim()) node.append(draft(f.suggested_comment));
     node.open = open;
     node.ontoggle = () => save(f.id, node.open);
     return node;

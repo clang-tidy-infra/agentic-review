@@ -9,6 +9,7 @@
   "findings": [
     {
       "id": "ast-1",
+      "suggested_comment": "The comparison itself is valid. Could we drop the standards language and just say that pointers to distinct functions may compare equal when linked with `--icf=all`?",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -22,6 +23,7 @@
     },
     {
       "id": "ast-2",
+      "suggested_comment": "Does `constexpr bool Same = (f == g);` actually have a `ConstantExpr` ancestor here? Please add a no-warning test since the linker can't change that result.",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -35,6 +37,7 @@
     },
     {
       "id": "test-3",
+      "suggested_comment": "Could you put a comparison and a keyed container declaration in macros and check whether the warnings point to the definitions or the expansion sites?",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -49,6 +52,7 @@
     },
     {
       "id": "docs-4",
+      "suggested_comment": "Could you show a small example using unique IDs instead of function addresses? A Limitations section could mention the extra warning on init captures, the comparisons and hash operations we miss, and that we can't tell whether `--icf=all` is enabled.",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -63,6 +67,7 @@
     },
     {
       "id": "docs-5",
+      "suggested_comment": "Please wrap the sentence about null pointer constants at 80 columns.",
       "severity": "nit",
       "category": "Docs",
       "rules": [
@@ -75,6 +80,7 @@
     },
     {
       "id": "docs-6",
+      "suggested_comment": "Could you reuse the first sentence from the docs and release notes here? That also avoids repeating ‘detects’.",
       "severity": "nit",
       "category": "Docs",
       "rules": [
@@ -87,6 +93,7 @@
     },
     {
       "id": "test-7",
+      "suggested_comment": "`NULL` is defined but unused. How about spelling one comparison `f == NULL` to cover the macro too?",
       "severity": "nit",
       "category": "Test",
       "rules": [
@@ -99,6 +106,7 @@
     },
     {
       "id": "test-8",
+      "suggested_comment": "Could you put the custom container in a namespace like `my` and adjust `KeyedContainerTypes` accordingly? That would show how to configure a user type without adding names to `std`.",
       "severity": "nit",
       "category": "Test",
       "rules": [
@@ -111,6 +119,7 @@
     },
     {
       "id": "test-9",
+      "suggested_comment": "Only one check runs here, so we can drop the check name from `CHECK-MESSAGES` here and in the custom container test to match the other tests.",
       "severity": "nit",
       "category": "Test",
       "rules": [
@@ -123,6 +132,7 @@
     },
     {
       "id": "style-10",
+      "suggested_comment": "Please spell out `const DeclarationName Name = MatchedDecl->getDeclName();` so the type is clear. I'd use `constexpr StringRef Msg = ...;` below too.",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -136,6 +146,7 @@
     },
     {
       "id": "style-11",
+      "suggested_comment": "Could you title this `[clang-tidy] Add portability-function-pointer-equality check`? We usually call these checks rather than lints.",
       "severity": "nit",
       "category": "Style",
       "rules": [

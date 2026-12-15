@@ -9,6 +9,7 @@
   "findings": [
     {
       "id": "ast-1",
+      "suggested_comment": "Rewriting only the primary template leaves an explicit specialization or instantiation with a signature that no longer matches. Could you skip the fix when either exists? Please test both with a defined primary, since a declaration alone doesn't trigger the check.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -23,6 +24,7 @@
     },
     {
       "id": "ast-2",
+      "suggested_comment": "`getPreviousDecl()` misses redeclarations after the definition, so the fix can turn a later `void f(const View &);` into a competing overload and make `f(V)` ambiguous. Could you use `Function.redecls()` and add a regression test with that ordering?",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -37,6 +39,7 @@
     },
     {
       "id": "ast-3",
+      "suggested_comment": "In a function returning `const View &`, `return Cond ? V : Other;` can leave a dangling reference after the fix. Could `mayEscape` also look through conditional arms and member accesses like `&V.Data`? Please add no-fix tests for both.",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -51,6 +54,7 @@
     },
     {
       "id": "style-5",
+      "suggested_comment": "This recompiles every regex in `ValueTypes` for each candidate and each typedef level. Could you build the matcher once in the constructor and reuse it here?",
       "severity": "suggestion",
       "category": "Style",
       "rules": [
@@ -64,6 +68,7 @@
     },
     {
       "id": "ast-4",
+      "suggested_comment": "These matchers collect calls and function references even in system headers, including functions with no candidate parameters. Could you reuse the unbound type matcher in `hasAnyParameter` to keep `CalleeRefs` and `FunctionRefs` smaller?",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -79,6 +84,7 @@
     },
     {
       "id": "ast-6",
+      "suggested_comment": "What if the definition sees a complete `View` but a header only forward-declares it? A caller that forwards a `const View &` from that header may no longer compile. Should we require `isCompleteAtParam` on every declaration before offering the fix?",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -91,6 +97,7 @@
     },
     {
       "id": "docs-10",
+      "suggested_comment": "Could you give `count` a body in both examples? A declaration alone won't trigger the warning because the matcher requires a definition.",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -105,6 +112,7 @@
     },
     {
       "id": "docs-11",
+      "suggested_comment": "Please mention the lifetime risk even within one translation unit. If `save(V)` stores `&V`, that pointer dangles when the function returns after the fix. This would fit under Limitations alongside the build warning.",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -119,6 +127,7 @@
     },
     {
       "id": "style-7",
+      "suggested_comment": "Is it intentional to exclude form feed and vertical tab? If so, `isSpaceOrTab` would make that clear. Otherwise we could reuse `clang::isHorizontalWhitespace`.",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -131,6 +140,7 @@
     },
     {
       "id": "docs-9",
+      "suggested_comment": "Please hyphenate ‘cheap-to-copy types’ here and in the matching descriptions in the header and release notes.",
       "severity": "nit",
       "category": "Docs",
       "rules": [
@@ -143,6 +153,7 @@
     },
     {
       "id": "test-8",
+      "suggested_comment": "`Inputs/Headers/std/string` already provides `basic_string_view` and `string_view`. Could you include that and keep just the `span` mock here?",
       "severity": "nit",
       "category": "Test",
       "rules": [

@@ -1,7 +1,7 @@
-# clang-tidy new-check reviews
+# clang-tidy PR reviews
 
-Automated reviews of open llvm/llvm-project pull requests that add a new
-clang-tidy check, refreshed daily. See [AGENTS.md](AGENTS.md) for how the
+Each day we review open llvm/llvm-project PRs touching clang-tidy in the last
+48 hours, including tests, docs and infrastructure. See [AGENTS.md](AGENTS.md) for how the
 pass runs. Read them at https://clang-tidy.com/agentic-review/ or in the
 table below, which `scripts/build_site.py --readme` regenerates.
 
@@ -14,14 +14,16 @@ table below, which `scripts/build_site.py --readme` regenerates.
 Open **Files changed** on a reviewed PR. Use the controls beside **Review**
 under the PR title to filter or hide local comments. **Other** lists findings without a visible
 line. If the diff changed, use **Review: VERDICT** to read the older review.
-The script never posts to GitHub.
+**Copy suggested comment** copies only the English draft shown in the card.
+Older reviews may have no draft. The script never posts to GitHub.
 
 ## Review data
 
 Agents save [Markdown](reviews/) for readers and [JSON](reviews/json/) for
 tools. CI checks the [schema](review.schema.json) and matches each JSON review
 to its Markdown header. A daily Amp task checks every Markdown review and
-fills in missing or outdated JSON copies without reviewing the PR again.
+fills in missing or outdated JSON copies and missing `suggested_comment`
+drafts without reviewing the PR again.
 
 ## Reviews
 

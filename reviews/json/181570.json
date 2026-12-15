@@ -9,6 +9,7 @@
   "findings": [
     {
       "id": "ast-1",
+      "suggested_comment": "Could you make `getCheckTraversalKind()` pure virtual? Without a definition for this key function, I'd expect a Debug build to fail to link the base class vtable.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -23,6 +24,7 @@
     },
     {
       "id": "ast-2",
+      "suggested_comment": "These statics capture the first check instance's pointer lists, so the CERT alias can silently pick up the wrong options. Please drop `static` from the matcher locals in both the constructor and `reset` helpers.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -36,6 +38,7 @@
     },
     {
       "id": "ast-3",
+      "suggested_comment": "`HasCustomDeleterInReset` never reaches the matcher, so strict mode still warns on `p2.reset(&getA(), noop_deleter)`. Could you check the second argument against `DefaultDeleters` and re-enable the commented tests now that the mock supports this overload?",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -50,6 +53,7 @@
     },
     {
       "id": "ast-4",
+      "suggested_comment": "Would calling `void log(int *)` with `log(a)` between two transfers suppress the warning here? Passing the pointer by value can't reassign `a`. Could you test that case and require a non-const lvalue reference for this reinitialization path?",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -64,6 +68,7 @@
     },
     {
       "id": "ast-5",
+      "suggested_comment": "`std::shared_ptr<T>(sp.get(), [](T *) {})` won't delete the object, but permissive mode warns anyway. Could we honor custom deleters in both modes and cover a no-op deleter in the default tests?",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -77,6 +82,7 @@
     },
     {
       "id": "ast-6",
+      "suggested_comment": "Could you add a note pointing to the first ownership transfer? That would save users hunting through a long function to find the other owner.",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -91,6 +97,7 @@
     },
     {
       "id": "style-7",
+      "suggested_comment": "Could we store `StrictMode` as a bool and split matcher registration into two private helpers instead of keeping a virtual hierarchy? The permissive matchers all force `TK_AsIs` anyway, so the traversal override and wrappers could go too.",
       "severity": "suggestion",
       "category": "Style",
       "rules": [
@@ -106,6 +113,7 @@
     },
     {
       "id": "style-8",
+      "suggested_comment": "`IsSharedPtrRecord` and `IsUniquePtrRecord` look unused. Could you share the smart pointer matcher fragments and move the common ancestor check outside the constructor and `reset` alternatives?",
       "severity": "suggestion",
       "category": "Style",
       "rules": [
@@ -120,6 +128,7 @@
     },
     {
       "id": "docs-9",
+      "suggested_comment": "The title renders twice here. Could you follow the alias page's `{title}` block and single heading, then put Options last and use `{option}` directives and links as in `use-after-move.md`?",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -135,6 +144,7 @@
     },
     {
       "id": "docs-10",
+      "suggested_comment": "Could you show that permissive mode also warns when a constructor or `reset` takes `this` or `other.get()` directly? It would help to show the safe alternatives alongside the warnings, like `shared_from_this()` or copying the existing smart pointer.",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -149,6 +159,7 @@
     },
     {
       "id": "test-11",
+      "suggested_comment": "Does strict mode still catch `using ptr_a_t = A *;` without desugaring the type? Please add a case for that and a run with custom pointer and deleter lists. It would also be good to exercise `boost::shared_ptr` and a transfer in a header.",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -163,6 +174,7 @@
     },
     {
       "id": "test-12",
+      "suggested_comment": "Please translate or drop this comment and keep the global pointer examples as live code with a FIXME. Could you also spell out what's missing from the array `release()` mock or fix it and enable those tests?",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -178,6 +190,7 @@
     },
     {
       "id": "ast-13",
+      "suggested_comment": "Calling `A[10]` a raw pointer is misleading. Could we just say `passing %0` and use `ownership transfer` instead of `construction` in the loop note so it covers `reset()` too?",
       "severity": "nit",
       "category": "AST",
       "rules": [
@@ -191,6 +204,7 @@
     },
     {
       "id": "style-14",
+      "suggested_comment": "Could you use `IgnoreImplicit()` and `IgnoreParens()` rather than stripping wrappers by hand? A message like `expected a conditional operator` would also make the `Cond` assertion clearer.",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -205,6 +219,7 @@
     },
     {
       "id": "test-15",
+      "suggested_comment": "The mock already has move assignment, and `keep = a` only needs copy assignment. Please drop the `const shared_ptr&&` overload and match the surrounding spacing on `shared_ptr &operator=(const shared_ptr &)`.",
       "severity": "nit",
       "category": "Test",
       "rules": [
@@ -218,6 +233,7 @@
     },
     {
       "id": "test-16",
+      "suggested_comment": "Could you change `smaprt` to `smart` in both test names and `discowered` to `discovered` in the permissive test?",
       "severity": "nit",
       "category": "Test",
       "rules": [
@@ -231,6 +247,7 @@
     },
     {
       "id": "docs-17",
+      "suggested_comment": "Please mention that `StrictMode` also accepts null constants and ternaries of allowed expressions. Could you clean up the stray `, which`, the repeated limitations wording and the missing verb in `when StrictMode`? Please also use the alias page's CERT link, trim trailing spaces and add a final newline.",
       "severity": "nit",
       "category": "Docs",
       "rules": [

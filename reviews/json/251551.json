@@ -9,6 +9,7 @@
   "findings": [
     {
       "id": "docs-1",
+      "suggested_comment": "The release notes explain the guard requirement nicely. Could you use that same sentence in the class comment and the check page after the note?",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -23,6 +24,7 @@
     },
     {
       "id": "test-2",
+      "suggested_comment": "Does anything in this test require C++17? The mock looks compatible with `-std=c++11-or-later`, which would also cover `tl::expected` users on C++11 and C++14.",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -36,6 +38,7 @@
     },
     {
       "id": "style-3",
+      "suggested_comment": "Could you move the constructor and `storeOptions` definitions to the `.cpp` like `UncheckedOptionalAccessCheck` does?",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -48,6 +51,7 @@
     },
     {
       "id": "docs-5",
+      "suggested_comment": "`swap` returns `void`, so there's no result to check. Please describe it separately: the analysis doesn't track how swapping changes the state of either object.",
       "severity": "nit",
       "category": "Docs",
       "rules": [
@@ -60,6 +64,7 @@
     },
     {
       "id": "test-6",
+      "suggested_comment": "Could you add an unguarded access through `#define DEREF(x) *x` to check where the warning lands for a macro expansion?",
       "severity": "nit",
       "category": "Test",
       "rules": [
@@ -70,6 +75,7 @@
     },
     {
       "id": "style-4",
+      "suggested_comment": "How about adding `/// Options for UncheckedExpectedAccessDiagnoser.` above the struct to match the other types in this header?",
       "severity": "nit",
       "category": "Style",
       "rules": [

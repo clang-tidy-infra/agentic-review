@@ -9,6 +9,7 @@
   "findings": [
     {
       "id": "ast-1",
+      "suggested_comment": "In `bool Ok = false; compute(&Ok); if (Ok) use();`, the call can set `Ok`, but the analysis still treats it as false. Please invalidate values a call can modify or skip the warning when they escape. Could you cover out-parameters, reference captures and calls that modify fields?",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -22,6 +23,7 @@
     },
     {
       "id": "ast-2",
+      "suggested_comment": "If `y == x`, could evaluating `x && y` in the RHS block make the `else` look unreachable? We already assume `x` there. Please test both `&&` and `||` and consider checking reachability at the branch successors instead.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -36,6 +38,7 @@
     },
     {
       "id": "docs-3",
+      "suggested_comment": "Please add `bugprone-dataflow-dead-code` before `bugprone-macro-condition` under New checks, with a link to the check page and its opening sentence.",
       "severity": "critical",
       "category": "Docs",
       "rules": [
@@ -47,6 +50,7 @@
     },
     {
       "id": "ast-4",
+      "suggested_comment": "Do we want to warn on `DISABLED` or `if constexpr (false)`? These are often deliberate debug or configuration switches. I'd skip literal and macro conditions by default and document how to suppress the warning.",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -61,6 +65,7 @@
     },
     {
       "id": "ast-5",
+      "suggested_comment": "Could the warning say whether the condition is always true or always false and point to it with a note? It's hard to tell why a branch is dead from ‘unreachable code’ alone.",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -75,6 +80,7 @@
     },
     {
       "id": "ast-6",
+      "suggested_comment": "Can we get the `IfStmt` from `CFGBlock::getTerminatorStmt()` instead? Walking parents for every `CFGStmt` also forces Clang to build a parent map for the whole translation unit.",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -89,6 +95,7 @@
     },
     {
       "id": "style-7",
+      "suggested_comment": "With `NoopLattice` and an empty `transfer()`, could the diagnoser live in clang-tidy instead? If we expose a public model, please add `DeadCodeModelTest.cpp` alongside the other dataflow tests. Could you also request a dataflow maintainer's review and add `[clang-tidy]` to the title?",
       "severity": "suggestion",
       "category": "Style",
       "rules": [
@@ -104,6 +111,7 @@
     },
     {
       "id": "style-8",
+      "suggested_comment": "Would `bugprone-unreachable-branch` make this easier to find without knowing how it's implemented? Could the docs explain what this catches beyond `bugprone-redundant-branch-condition` and `-Wunreachable-code`?",
       "severity": "suggestion",
       "category": "Style",
       "rules": [
@@ -116,6 +124,7 @@
     },
     {
       "id": "test-9",
+      "suggested_comment": "Could you add no-warning cases for skipped templates and a loop where `First` changes after the first iteration? I'd also like to see lambdas, header code, `else if` chains and conditions with initializers covered. Please mark any known false positives with a FIXME.",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -131,6 +140,7 @@
     },
     {
       "id": "docs-10",
+      "suggested_comment": "Please mention that this only runs on C++ and skips templates, `switch` and `?:`. Could you also wrap at 80 columns, link issue #248376 with Markdown and use ‘check’ instead of ‘checker’?",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -147,6 +157,7 @@
     },
     {
       "id": "style-11",
+      "suggested_comment": "Please run `clang-format` on `registerMatchers` to fix the indentation of the matcher and `.bind(FuncID)`.",
       "severity": "suggestion",
       "category": "Style",
       "rules": [
@@ -160,6 +171,7 @@
     },
     {
       "id": "docs-12",
+      "suggested_comment": "Could you add the MyST `{title}` block for `clang-tidy - bugprone-dataflow-dead-code` at the top, like in `unchecked-optional-access.md`?",
       "severity": "nit",
       "category": "Docs",
       "rules": [
@@ -172,6 +184,7 @@
     },
     {
       "id": "docs-13",
+      "suggested_comment": "Please reuse the opening sentence from the check page and add the usual link to the user-facing documentation below it.",
       "severity": "nit",
       "category": "Docs",
       "rules": [
@@ -184,6 +197,7 @@
     },
     {
       "id": "style-14",
+      "suggested_comment": "Could you pass `{}` here and replace the commented-out `ContextSensitiveOptions` with a FIXME pointing to #248376?",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -198,6 +212,7 @@
     },
     {
       "id": "style-15",
+      "suggested_comment": "`DeclCXX.h` looks unused, and `using namespace clang::dataflow` already brings both model and diagnoser into scope. Could you drop the redundant imports and use `DeadCodeDiagnoser` directly instead of another alias? The explicitly defaulted constructor also looks unnecessary.",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -211,6 +226,7 @@
     },
     {
       "id": "style-16",
+      "suggested_comment": "Please use the license header from `UncheckedOptionalAccessCheck.cpp` in the new files so the link points to `https://llvm.org/LICENSE.txt`. Could you also add the guard comment to the closing `#endif` in `DeadCodeModel.h`?",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -224,6 +240,7 @@
     },
     {
       "id": "style-17",
+      "suggested_comment": "These lambdas are local variables, so please name them `IsEmptyCompoundStmt` and `GetDiagnosticLoc`. The single-statement branches here don't need braces.",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -238,6 +255,7 @@
     },
     {
       "id": "test-18",
+      "suggested_comment": "How about `onTrue()` and `onFalse()` instead of `foo()` and `bar()` to make the branches easier to follow? Only one check runs, so we can drop the check name after the first `CHECK-MESSAGES`.",
       "severity": "nit",
       "category": "Test",
       "rules": [

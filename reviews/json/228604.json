@@ -9,6 +9,7 @@
   "findings": [
     {
       "id": "ast-1",
+      "suggested_comment": "If `e` is inside `#if 1`, the fix can delete the opening directive and leave an unmatched `#else` and `#endif`. Could you check the whole range with `rangeContainsExpansionsOrDirectives()` and the operand's macro locations before offering a fix? Please test that this case and `throw (ID(e));` stay unchanged.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -22,6 +23,7 @@
     },
     {
       "id": "ast-2",
+      "suggested_comment": "Should we skip the fix for reference-to-pointer catches? If an `int *` is caught as `void *const &p`, replacing `throw p;` with `throw;` can send it to a different outer handler.",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -35,6 +37,7 @@
     },
     {
       "id": "ast-3",
+      "suggested_comment": "`throw std::move(e);` can trigger this even when the copy constructor is deleted. Could the warning say we're throwing a new exception rather than a copy?",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -48,6 +51,7 @@
     },
     {
       "id": "ast-4",
+      "suggested_comment": "Can we print the catch type as written and reserve the canonical type for the comparison? Seeing `type-parameter-0-0` instead of `T` in the warning is confusing.",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -61,6 +65,7 @@
     },
     {
       "id": "docs-5",
+      "suggested_comment": "Please mention moves as well as copies here, in the header and in the release notes. The check also catches `throw std::move(e);` for move-only exceptions.",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -74,6 +79,7 @@
     },
     {
       "id": "docs-6",
+      "suggested_comment": "An immediately invoked lambda can rethrow the same exception. Could we explain under Limitations that a callable might run later, with a different exception active or none at all? The capture-initializer caveat would fit there too.",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -87,6 +93,7 @@
     },
     {
       "id": "test-7",
+      "suggested_comment": "Could you test `throw std::move(e);` in a `catch (T &e)` with both `int` and a move-only type? Neither instantiation warns today, so a FIXME would help if dependent calls are out of scope.",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -100,6 +107,7 @@
     },
     {
       "id": "style-8",
+      "suggested_comment": "Please use `dyn_cast_if_present<CXXCatchStmt>` here since `dyn_cast_or_null` is deprecated.",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -112,6 +120,7 @@
     },
     {
       "id": "style-9",
+      "suggested_comment": "This guard reads more directly as `if (FileRange.isInvalid())`.",
       "severity": "nit",
       "category": "Style",
       "rules": [

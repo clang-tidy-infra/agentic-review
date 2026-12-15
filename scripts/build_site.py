@@ -94,10 +94,10 @@ def main():
             f'<td>{badge(meta["verdict"])}</td>'
             f'<td>{meta["reviewed_at"]}</td></tr>')
 
-    (out / "index.html").write_text(page("clang-tidy new-check reviews", (
-        "<h1>clang-tidy new-check reviews</h1>"
-        f"<p>{len(rows)} open llvm/llvm-project PRs that add a clang-tidy check."
-        " Click a title to read its review.</p>"
+    (out / "index.html").write_text(page("clang-tidy PR reviews", (
+        "<h1>clang-tidy PR reviews</h1>"
+        f"<p>{len(rows)} reviews of llvm/llvm-project pull requests."
+        " Each day we check open clang-tidy PRs active in the last 48 hours.</p>"
         "<table><tr><th>PR</th><th>Title</th><th>Verdict</th>"
         "<th>Last update</th></tr>" + "".join(rows) + "</table>"
         "<h2>Review button on GitHub</h2><ol>"
@@ -106,6 +106,7 @@ def main():
         f'<li>Open <a href="{USERSCRIPT.name}">{USERSCRIPT.name}</a> and click'
         " <b>Install</b>.</li></ol>"
         "<p>Open <b>Files changed</b> on a reviewed PR to see local comments."
+        " <b>Copy suggested comment</b> copies only the draft shown in the card."
         " The script never posts to GitHub.</p>")))
 
     # Read by the userscript to find which PRs have a review.

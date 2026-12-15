@@ -1,7 +1,7 @@
-# Daily clang-tidy new-check review
+# Daily clang-tidy PR review
 
 This repository stores automated reviews of llvm/llvm-project pull requests
-that add a new clang-tidy check. Readers use `reviews/<number>.md`; the
+that touch clang-tidy. Readers use `reviews/<number>.md`; the
 structured copy lives in `reviews/json/<number>.json`.
 A daily pass finds PRs with activity in the last 2 days, reviews new ones,
 updates reviews whose PR head changed, and skips the rest.
@@ -17,20 +17,13 @@ pipeline does not post anything to GitHub.
    `git clone --depth 1 https://github.com/vbvictor/llvm-ai-skills /tmp/llvm-ai-skills`
    (or `git -C /tmp/llvm-ai-skills pull` if it exists). Read
    `/tmp/llvm-ai-skills/.claude/skills/clang-tidy-review/SKILL.md`.
-2. Run `scripts/find_prs.py > /tmp/found.json`. It searches open PRs labeled
-   `clang-tidy` or titled with "clang-tidy", keeps only PRs that add a new
-   check (an added `*Check.cpp` under `clang-tools-extra/clang-tidy/`, or an
-   added line in the release notes' "New checks" section), and compares each
-   head SHA with `head_sha:` in `reviews/<number>.md`. Every `to_review` entry
-   has `action` `full` or `update`; everything in `skipped` needs no work.
-   If a PR in `to_review` turns out not to add a new check (for example a
-   check rename), skip it and say so in the report.
+2. Run `scripts/find_prs.py > /tmp/found.json`. It checks changed files of open PRs active in the last 48 hours regardless of title or label. Review all `to_review` entries, including fixes, options, refactors, infrastructure, tests and docs. Skip unrelated LLVM changes. `skipped` means the Markdown already covers this SHA.
 3. For each `to_review` PR run
    `scripts/prepare_review.py <number> --skills /tmp/llvm-ai-skills --out /tmp/review/<number>`
    adding `--previous-sha <previous_sha>` for updates. It writes `pr.json`,
    `full.diff`, `test.diff`, `impl.diff`, `docs.diff`,
    `guidelines/{test,ast,docs,style}.md` and, for updates, `since.diff`.
-   These are exactly the inputs SKILL.md Steps 1-3 produce. `since.diff` diffs
+   `test.diff` includes unit tests and `impl.diff` includes scripts, build files and configuration. `since.diff` diffs
    each PR file between the old and new head, so shared files such as
    `ReleaseNotes.md`, `list.md`, `*TidyModule.cpp` and `CMakeLists.txt` can show
    unrelated upstream changes when the author merged main; ignore those.
@@ -39,6 +32,7 @@ pipeline does not post anything to GitHub.
    slice and guideline file, then consolidate. PRs are independent, so review
    them in parallel (for example one subagent per PR that runs the four
    reviewer roles and writes the review file).
+   Apply only rules relevant to the change. For example, don't require new-check registration or docs for a bug fix.
    - `full`: review the whole PR.
    - `update`: read the existing `reviews/<number>.md` first. For every earlier
      finding, check the current head (`full.diff`) and decide whether it is
@@ -75,7 +69,8 @@ a userscript that adds a review button to reviewed PRs on GitHub. Bump its
 ## Structured review
 
 - Write `reviews/json/<number>.json` following [review.schema.json](review.schema.json). See [#251872](reviews/json/251872.json) for two findings on one line.
-- If an older agent wrote only Markdown or the JSON is for an older head, transcribe the current Markdown even when discovery skips the PR as unchanged. Preserve the review date and SHA. Do not repeat the review just to change formats.
+- During daily Markdown sync, check every review, including unchanged heads. Transcribe missing or outdated JSON from Markdown. If only drafts are missing, add just those fields. Preserve the Markdown, SHA, review date, verdict and existing finding IDs. Do not repeat the review.
+- For full reviews, updates and sync, give every open finding a `suggested_comment` separate from `body` and `suggestion`. Follow the skill's “Comment style rules”: write 1–3 short, concrete English sentences to the author. Ask a question when uncertain. Omit headings, severity, rule numbers and other metadata. Refresh drafts when the finding changes and drop resolved findings. Never post drafts to GitHub.
 - Include only open findings. Keep each finding's `id` across updates even if the line moves. Preserve Markdown code blocks and questions in `body` or `suggestion`.
 - Use the repository-relative path and the actual file line in the reviewed diff. For a range, use `start_line` and the inclusive final `line`. Omit line coordinates when uncertain. Omit `path` too for PR-wide feedback.
 
@@ -98,7 +93,7 @@ verdict: REQUEST CHANGES
 **Reviewed head**: `0123456` on 2026-12-12
 
 ## Summary
-What the check does and the overall assessment of the current head.
+What the PR changes and the overall assessment of the current head.
 
 ## Since last review
 Only on updates: one line per earlier finding that is now fixed, and a line on

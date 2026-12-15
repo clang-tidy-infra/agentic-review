@@ -9,6 +9,7 @@
   "findings": [
     {
       "id": "ast-1",
+      "suggested_comment": "The implicit `operator bool` in `if (h)` counts as a member access here, so the warning lands on the guard and we miss `h.foo()` afterward. Please exclude implicit conversions from access-only matching and test the guard, comparisons and argument passing.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -22,6 +23,7 @@
     },
     {
       "id": "style-2",
+      "suggested_comment": "The moved variable's type doesn't change between CFG blocks. Could you compute `ReportAccessOnly` once from `Arg->getDecl()` before the loop and pass the bool to the finder? That also avoids casting a `ValueDecl` back to `ValueDecl`.",
       "severity": "suggestion",
       "category": "Style",
       "rules": [
@@ -35,6 +37,7 @@
     },
     {
       "id": "ast-3",
+      "suggested_comment": "This treats `h * 2` as a dereference just like `*h`. Could you require `argumentCountIs(1)` for `operator*` in the access-only path without changing `->` or `[]`?",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -48,6 +51,7 @@
     },
     {
       "id": "style-4",
+      "suggested_comment": "Could you skip these two `findAll` traversals when `ReportAccessOnly` is false? The existing `DeclRefMatcher` already collects everything we need in that case.",
       "severity": "suggestion",
       "category": "Style",
       "rules": [
@@ -61,6 +65,7 @@
     },
     {
       "id": "docs-5",
+      "suggested_comment": "Listing `Base` also covers `Derived *` because the pointee gets the same `isSameOrDerivedFrom` check. Could you mention pointers to derived classes here?",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -74,6 +79,7 @@
     },
     {
       "id": "docs-6",
+      "suggested_comment": "Is this option meant to override the smart pointer and `null_after_move` exceptions? Listing a handle makes `n.get()` warn where it was previously silent. If that's intentional, please call it out here with an example.",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -87,6 +93,7 @@
     },
     {
       "id": "test-7",
+      "suggested_comment": "Could you give `SmartHandle` a binary `operator*` too and check that `s * 2` stays silent while `(*s).foo()` warns?",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -100,6 +107,7 @@
     },
     {
       "id": "style-8",
+      "suggested_comment": "Could you `continue` early for a missing `DeclRef` or a different CFG block? That would flatten the filtering and leave just one `DeclRefs->insert(DeclRef)` call.",
       "severity": "nit",
       "category": "Style",
       "rules": [

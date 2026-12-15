@@ -9,6 +9,7 @@
   "findings": [
     {
       "id": "ast-1",
+      "suggested_comment": "A deleted `operator=(T&&)` can beat the implicit copy assignment for the `bit_cast` result. Could you skip the fix for competing assignment templates unless we know which overload wins, and add a regression test?",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -22,6 +23,7 @@
     },
     {
       "id": "ast-2",
+      "suggested_comment": "For a reference member, `decltype(s.ref)` gives the declared reference type, which `bit_cast` rejects. Please check the `FieldDecl` type before falling back to `decltype` and just warn if there's no safe spelling.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -35,6 +37,7 @@
     },
     {
       "id": "test-3",
+      "suggested_comment": "In `return ({ std::memcpy(&dst, &src, sizeof(src)); });` the caller uses the pointer result, but the fix returns the assigned value instead. Could you check for a final expression in a GNU `StmtExpr` and test both final and non-final calls?",
       "severity": "critical",
       "category": "Test",
       "rules": [
@@ -48,6 +51,7 @@
     },
     {
       "id": "ast-4",
+      "suggested_comment": "Unlike `memcpy`, `bit_cast` binds a reference to the source. That can trigger undefined behavior when `w.bits` is misaligned in a packed struct. Please skip the fix for potentially underaligned sources and test nested packed storage too.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -61,6 +65,7 @@
     },
     {
       "id": "ast-5",
+      "suggested_comment": "`getAsString` can print `Word` where only `A::Word` is visible, or name a shadowing local alias. Could you use a qualified spelling or derive the type from the destination expression when safe? Please cover both lookup cases in `alias_case()`.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -74,6 +79,7 @@
     },
     {
       "id": "style-6",
+      "suggested_comment": "Could you build the diagnostic once before the `UseDecltype` guard? Then we can return early for the warning-only case and attach fix-its to the same builder otherwise.",
       "severity": "suggestion",
       "category": "Style",
       "rules": [
@@ -87,6 +93,7 @@
     },
     {
       "id": "docs-7",
+      "suggested_comment": "Please mention that the source and destination types must be the same size. Using `sizeof(src)` alone doesn't rule out a wider destination.",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -100,6 +107,7 @@
     },
     {
       "id": "test-8",
+      "suggested_comment": "Could you add a `-check-suffix` run with `IncludeStyle` set to `google`? Pick a header layout where Google and LLVM ordering put `<bit>` in different places and check both positions.",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -113,6 +121,7 @@
     },
     {
       "id": "test-9",
+      "suggested_comment": "Both negative cases here stop before the `sizeof` checks. Could you test `sizeof(int)` for a `float` to `unsigned` copy and `sizeof(src)` with a wider destination?",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -126,6 +135,7 @@
     },
     {
       "id": "test-10",
+      "suggested_comment": "Using `NonTrivial` on both sides already rules this out as a same-type copy. Could you copy between `NonTrivial` and an equally sized trivial record in both directions to exercise each operand's check?",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -139,6 +149,7 @@
     },
     {
       "id": "test-11",
+      "suggested_comment": "`DO_COPY` expands the whole call, so we never reach the individual argument guards. Please add three plain `memcpy` calls with just the source, destination or size coming from a macro.",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -152,6 +163,7 @@
     },
     {
       "id": "style-12",
+      "suggested_comment": "Could we use `ASTContext::hasSameUnqualifiedType()` here instead of adding a local helper?",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -164,6 +176,7 @@
     },
     {
       "id": "docs-13",
+      "suggested_comment": "Please list `google-objc` too. That style inserts `#import <bit>` rather than `#include <bit>`.",
       "severity": "nit",
       "category": "Docs",
       "rules": [
@@ -176,6 +189,7 @@
     },
     {
       "id": "test-14",
+      "suggested_comment": "Could you move this `std::array` mock to `Inputs/Headers/std/array` so other tests can reuse it like the `<cstring>` mock?",
       "severity": "nit",
       "category": "Test",
       "rules": [
@@ -188,6 +202,7 @@
     },
     {
       "id": "test-15",
+      "suggested_comment": "`check_clang_tidy.py` already rejects unexpected warnings and errors. Please keep the negative examples but drop the redundant `CHECK-MESSAGES-NOT` lines here and in `use-bit-cast-overload.cpp`.",
       "severity": "nit",
       "category": "Test",
       "rules": [

@@ -43,14 +43,12 @@ def raw(path, sha):
 
 
 def group(path):
-    if path.startswith("clang-tools-extra/test/"):
+    if path.startswith(("clang-tools-extra/test/", "clang-tools-extra/unittests/")):
         return "test"
-    if path.startswith("clang-tools-extra/clang-tidy/") and path.endswith(
-            (".cpp", ".h")):
-        return "impl"
-    if path.endswith((".rst", ".md")):
+    if path.startswith("clang-tools-extra/docs/") or path.endswith((".rst", ".md")):
         return "docs"
-    return None
+    # Include build files, scripts and configuration in the style review.
+    return "impl"
 
 
 def main():
@@ -72,8 +70,8 @@ def main():
 
     slices = {"test": [], "impl": [], "docs": []}
     for chunk in re.split(r"(?m)^(?=diff --git )", diff):
-        m = re.match(r"diff --git a/\S+ b/(\S+)", chunk)
-        if m and group(m.group(1)):
+        m = re.match(r'diff --git "?a/.+? "?b/(.+)', chunk)
+        if m:
             slices[group(m.group(1))].append(chunk)
     for name, chunks in slices.items():
         (out / f"{name}.diff").write_text("".join(chunks))

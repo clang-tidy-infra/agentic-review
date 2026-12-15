@@ -9,6 +9,7 @@
   "findings": [
     {
       "id": "ast-1",
+      "suggested_comment": "The fix drops `++i` from `s = s.substr(1, (++i, s).npos);` even though the base of a static member access still gets evaluated. Could you check the base for side effects and add a warning-only test for this case?",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -22,6 +23,7 @@
     },
     {
       "id": "ast-2",
+      "suggested_comment": "A derived class can inherit `substr` but hide the base overloads of `erase` with `void erase()`. Please check that the receiver itself matches `string-class` before offering the fix and test that hiding case.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -35,6 +37,7 @@
     },
     {
       "id": "ast-3",
+      "suggested_comment": "If `s.find('x')` returns `npos`, `s.substr(s.find('x'))` throws but the proposed `erase` empties the string. Please only offer the fix when the position is known to be in bounds, and test a failed lookup with and without an explicit `npos` count.",
       "severity": "critical",
       "category": "AST",
       "rules": [
@@ -48,6 +51,7 @@
     },
     {
       "id": "ast-4",
+      "suggested_comment": "Could you match the supported forms directly with `anyOf`, `argumentCountIs` and the zero or `npos` predicates? This traversal already skips default arguments, so `check()` wouldn't need to count them again.",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -61,6 +65,7 @@
     },
     {
       "id": "ast-5",
+      "suggested_comment": "For a three-character string, `s.substr(0, 9)` succeeds but `s.erase(9)` throws. Could we avoid recommending `erase` for truncation unless we know the count is in range?",
       "severity": "suggestion",
       "category": "AST",
       "rules": [
@@ -74,6 +79,7 @@
     },
     {
       "id": "docs-6",
+      "suggested_comment": "Small strings can avoid allocating, and assignment can retain the original buffer. Could you describe allocation and loss of capacity as possible costs rather than guaranteed ones?",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -87,6 +93,7 @@
     },
     {
       "id": "docs-7",
+      "suggested_comment": "`std::min` can't deduce a single type here when `count` is an `int`. Could you use `std::min<std::string::size_type>(count, s.size())` so the example works for that case too?",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -100,6 +107,7 @@
     },
     {
       "id": "docs-8",
+      "suggested_comment": "The C++23 rvalue overload can reuse the buffer, but different allocators can prevent that for `std::pmr::string`. Please qualify the allocation claim here and in the corresponding TODO.",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
@@ -113,6 +121,7 @@
     },
     {
       "id": "test-9",
+      "suggested_comment": "Could you add a `-std=c++98-or-later` run with `StringLikeClasses` set to `::Text`? Check that `Text` now warns and `std::string` doesn't, so we know the option replaces the defaults.",
       "severity": "suggestion",
       "category": "Test",
       "rules": [
@@ -127,6 +136,7 @@
     },
     {
       "id": "style-10",
+      "suggested_comment": "A valid replacement is never empty here. Could we use a plain `std::string` and check `!Replacement.empty()`?",
       "severity": "nit",
       "category": "Style",
       "rules": [
@@ -139,6 +149,7 @@
     },
     {
       "id": "docs-11",
+      "suggested_comment": "Please add a blank line after `on itself.` so the summary stands apart from the performance explanation.",
       "severity": "nit",
       "category": "Docs",
       "rules": [
@@ -151,6 +162,7 @@
     },
     {
       "id": "test-12",
+      "suggested_comment": "Could you drop the `[performance-substr-self-assignment]` suffix here to match the other `CHECK-MESSAGES` lines?",
       "severity": "nit",
       "category": "Test",
       "rules": [
