@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    # LLVM PRs can close or reopen without a change in this repository.
+    - cron: '23 * * * *'
 
 permissions:
   contents: read
@@ -19,7 +22,10 @@ jobs:
           python-version: "3.12"
       - run: pip install markdown-it-py jsonschema
       - run: python3 scripts/validate_reviews.py
+      - run: python3 -m unittest discover -s scripts
       - run: python3 scripts/build_site.py --out _site
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

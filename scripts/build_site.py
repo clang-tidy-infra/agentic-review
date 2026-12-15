@@ -3,7 +3,7 @@
 
 Usage: scripts/build_site.py [--out DIR] [--readme]
 
-Writes DIR/index.html (a table of all reviewed PRs) and DIR/<number>.html
+Writes DIR/index.html (open PRs, queried with authenticated gh) and DIR/<number>.html
 (one page per review), plus reviews.json and the userscript from
 userscript/ for the GitHub review button. With --readme, also rewrites the
 review table in README.md, which GitHub renders on the repository page.
@@ -16,6 +16,7 @@ import html
 import json
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 from markdown_it import MarkdownIt
@@ -145,6 +146,27 @@ def page(title, body):
             f"<body>{body}</body></html>\n")
 
 
+def open_prs(numbers):
+    """Require a complete snapshot before replacing the published index."""
+    opened = set()
+    for start in range(0, len(numbers), 50):
+        batch = numbers[start:start + 50]
+        fields = " ".join(f"p{n}: pullRequest(number: {n}) {{ state }}" for n in batch)
+        query = '{ repository(owner: "llvm", name: "llvm-project") { ' + fields + ' } }'
+        response = json.loads(subprocess.check_output(
+            ["gh", "api", "graphql", "-f", f"query={query}"], timeout=90))
+        if response.get("errors"):
+            raise ValueError(f"GitHub PR lookup failed: {response['errors']}")
+        repository = response["data"]["repository"]
+        for n in batch:
+            state = (repository.get(f"p{n}") or {}).get("state")
+            if state == "OPEN":
+                opened.add(n)
+            elif state not in ("CLOSED", "MERGED"):
+                raise ValueError(f"Missing or unknown GitHub state for PR #{n}: {state}")
+    return opened
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "_site"))
@@ -157,14 +179,17 @@ def main():
     reviews.sort(key=lambda r: (r[0]["reviewed_at"], int(r[0]["pr"])),
                  reverse=True)
 
+    opened = open_prs([int(meta["pr"]) for meta, _ in reviews])
     rows = []
     for meta, body in reviews:
         number, title = meta["pr"], meta["title"]
         content = MarkdownIt("commonmark").enable("table").render(body)
-        nav = (f'<nav><a href="index.html">&larr; All reviews</a> &middot; '
+        nav = (f'<nav><a href="index.html">&larr; Open PRs</a> &middot; '
                f'<a href="{meta["url"]}">PR #{number} on GitHub</a></nav>')
         (out / f"{number}.html").write_text(
             page(f"#{number} {title}", nav + content))
+        if int(number) not in opened:
+            continue
         rows.append(
             f'<tr><td><a href="{meta["url"]}">#{number}</a></td>'
             f'<td><a href="{number}.html">{html.escape(title)}</a></td>'
@@ -173,8 +198,9 @@ def main():
 
     (out / "index.html").write_text(page("clang-tidy PR reviews", (
         "<h1>clang-tidy PR reviews</h1>"
-        f"<p>{len(rows)} reviews of llvm/llvm-project pull requests."
-        " Each day we check open clang-tidy PRs active in the last 48 hours.</p>"
+        f"<p>Open pull requests with reviews: <strong>{len(rows)}</strong>. "
+        '<a href="https://github.com/clang-tidy-infra/agentic-review#reviews">'
+        "All reviews, including closed and merged PRs</a></p>"
         + REVIEW_TABLE.replace("{rows}", "".join(rows)) +
         "<h2>Review button on GitHub</h2><ol>"
         '<li>Install <a href="https://violentmonkey.github.io/get-it/">'
