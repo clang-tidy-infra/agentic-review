@@ -1,0 +1,47 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 228399,
+  "head_sha": "521d750c5d1e5acdac0e9ec0dd68044be984e7d2",
+  "reviewed_at": "2026-12-15",
+  "verdict": "REQUEST CHANGES",
+  "summary": "The new option permits a trailing implicit enumerator after consecutive explicit values. The tests cover templates, aliases and the default behavior, but the implementation still warns on valid consecutive unsigned values above `INT64_MAX`.",
+  "findings": [
+    {
+      "id": "unsigned-enumerator-range",
+      "severity": "critical",
+      "category": "AST",
+      "path": "clang-tools-extra/clang-tidy/readability/EnumInitialValueCheck.cpp",
+      "side": "RIGHT",
+      "line": 100,
+      "rules": ["11.1"],
+      "body": "`Value->tryExtValue()` rejects the first value in `enum class Wide : unsigned long long { A = 1ULL << 63, B = (1ULL << 63) + 1, Size };`. The unsigned value needs 64 active bits, so `splitInitExpr` returns `std::nullopt` and the check diagnoses this consecutive sequence even with the option enabled.",
+      "suggestion": "Compare computed enumerator values with `APSInt` in a common width with room for the increment. Reserve symbolic offsets for dependent initializers and add this example as a no-warning test.",
+      "suggested_comment": "`tryExtValue()` rejects `1ULL << 63`, so `enum class Wide : unsigned long long { A = 1ULL << 63, B = (1ULL << 63) + 1, Size };` still warns with the option enabled. Could we keep computed values in `APSInt` and add a no-warning test for this case?"
+    },
+    {
+      "id": "last-enumerator-note",
+      "severity": "suggestion",
+      "category": "Test",
+      "path": "clang-tools-extra/test/clang-tidy/checkers/readability/enum-initial-value-allow-consecutive-refs.cpp",
+      "side": "RIGHT",
+      "line": 68,
+      "rules": ["5.14"],
+      "body": "`TemplateConsecutiveWithImplicitNonTrailing` checks the note for `Size` but not for `Last,`. The diagnostic loop emits a note for each implicit enumerator even when it skips dependent fix-its.",
+      "suggestion": "Add `// CHECK-MESSAGES: :[[@LINE-1]]:5: note: uninitialized enumerator 'Last' defined here` immediately after `Last,`.",
+      "suggested_comment": "Could you check the note for `Last` as well? Both `Size` and `Last` are implicitly initialized here."
+    },
+    {
+      "id": "full-first-warning",
+      "severity": "nit",
+      "category": "Test",
+      "path": "clang-tools-extra/test/clang-tidy/checkers/readability/enum-initial-value-allow-consecutive-refs.cpp",
+      "side": "RIGHT",
+      "line": 22,
+      "rules": ["5.1"],
+      "body": "The first warning stops at `initial values in enum 'EConsecutiveAlias' are not consistent`. The first warning in `enum-initial-value-allow-consecutive.cpp:45` also omits the advice.",
+      "suggestion": "Append `, consider explicit initialization of all, none or only the first enumerator` to the first warning in each new file.",
+      "suggested_comment": "Could you match the full warning on its first occurrence in each new test file? Both currently stop before the advice on which enumerators to initialize."
+    }
+  ]
+}

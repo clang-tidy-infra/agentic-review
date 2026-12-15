@@ -1,0 +1,48 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 237775,
+  "head_sha": "29bdcf28afa5828b335f7722315361263d53c2ce",
+  "reviewed_at": "2026-12-15",
+  "verdict": "REQUEST CHANGES",
+  "summary": "`readability-isolate-declaration` now keeps trailing comments after the first declaration when splitting a list. The new tests cover ordinary line, block and mixed comments, but the fix can put a type inside a continued line comment or detach a block comment from the declarator it describes.",
+  "findings": [
+    {
+      "id": "ast-1",
+      "severity": "critical",
+      "category": "AST",
+      "rules": ["11.6"],
+      "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
+      "side": "RIGHT",
+      "line": 236,
+      "body": "`const size_t Newline = Snippet.find('\\n');` treats the first physical newline as the end of a `//` comment, even when a backslash splices the lines. For example:\n\n```cpp\nvoid f() {\n  int a, // note \\\n    continued\n    b;\n}\n```\n\nThe fix inserts `int` before `continued`, so the comment consumes the type and leaves `b;` as an expression. GCC accepts the input and rejects the reconstructed fix with “'b' was not declared in this scope”.",
+      "suggestion": "Use Clang's lexer to find the end of the comment token, or withhold the fix when a line splice makes the boundary uncertain. Add a regression test for a continued `//` comment.",
+      "suggested_comment": "A backslash at the end of a `//` line continues the comment, so inserting the type on the next physical line comments it out. Could you use the lexer to find the end of the comment or skip the fix for line splices? Please add a regression test with the declarator after the continuation line."
+    },
+    {
+      "id": "ast-2",
+      "severity": "suggestion",
+      "category": "AST",
+      "rules": ["11.6", "5.3"],
+      "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 275,
+      "line": 276,
+      "body": "`stripLeadingComments(FirstLine).empty()` also succeeds on a blank first line. For `int a,` followed by `/* for b */ b;` on the next line, `stripLeadingComments(DeclSnippet)` moves the block comment onto a separate line before `int b;` instead of retaining `int /* for b */ b;`. The same happens if `// for a` follows the comma.",
+      "suggestion": "Stop moving comments before the first block comment that shares a line with the next declarator. Add `CHECK-FIXES` for both a bare comma and a comma with a trailing line comment.",
+      "suggested_comment": "If the line after the comma reads `/* for b */ b;`, this also moves `/* for b */` off the declarator's line. Could we keep `int /* for b */ b;` and test that with and without a trailing `// for a` after the comma?"
+    },
+    {
+      "id": "style-1",
+      "severity": "nit",
+      "category": "Style",
+      "rules": ["1.2"],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/readability/isolate-declaration.cpp",
+      "side": "RIGHT",
+      "line": 31,
+      "body": "The new blank lines at 31 and 37 each contain two spaces.",
+      "suggestion": "Remove the trailing spaces from both lines.",
+      "suggested_comment": "Please remove the trailing spaces here and on line 37."
+    }
+  ]
+}

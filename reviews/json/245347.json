@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "pr": 245347,
+  "head_sha": "2d4c6ff0b7a2abb0d1914ad6b9671b980a429e3a",
+  "reviewed_at": "2026-12-15",
+  "verdict": "REQUEST CHANGES",
+  "summary": "The check now consults the template body for writes to locals and pointees that disappear when a pack is empty. The tests cover ordinary functions and a generic lambda, but a local whose deduced type depends on a template argument can still receive an unsafe `const` fix.",
+  "findings": [
+    {
+      "id": "dependent-auto-pack-write",
+      "severity": "critical",
+      "category": "AST",
+      "rules": ["11.1", "11.6"],
+      "path": "clang-tools-extra/clang-tidy/misc/ConstCorrectnessCheck.cpp",
+      "side": "RIGHT",
+      "line": 234,
+      "body": "`return PatternVar->getType()->isDependentType() ? nullptr : PatternVar;` discards the pattern even when it contains a write. In the new `f` test, make the first parameter `T x` with a separate `class T` and replace `auto n = sizeof(x);` with `auto n = x + 0;`. The pattern type is dependent, but `f(0)` has an `int` local and no write. The null result bypasses the guard at lines 349–352. Applying `auto const n = x + 0;` then makes `((n += sizeof(xs)), ...);` ill-formed in `f(0, 1)`.",
+      "suggestion": "Keep the pattern available to check for writes inside pack expansions even for dependent locals. Add this pair of instantiations as a regression test alongside the existing non-dependent case.",
+      "suggested_comment": "What if the first parameter of `f` is `T x` and the initializer is `auto n = x + 0;`? Returning null here lets `f(0)` suggest `const` even though that breaks `f(0, 1)`. Could we check for pack writes in this case too and add a regression test?"
+    },
+    {
+      "id": "release-note",
+      "severity": "critical",
+      "category": "Docs",
+      "rules": ["7.1"],
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "body": "The PR changes which warnings and fixes users receive, but the existing `misc-const-correctness` entry does not mention empty pack expansions.",
+      "suggestion": "Add a bullet under “Changes in existing checks” describing the false positives for locals and pointees written only in a pack expansion.",
+      "suggested_comment": "Please add a bullet to the existing `misc-const-correctness` release notes for locals and pointees written only in a pack expansion."
+    },
+    {
+      "id": "repeated-pattern-traversal",
+      "severity": "suggestion",
+      "category": "Style",
+      "rules": ["8.8"],
+      "path": "clang-tools-extra/clang-tidy/misc/ConstCorrectnessCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 229,
+      "line": 231,
+      "body": "`match(stmt(forEachDescendant(varDecl().bind(\"var\"))), *PatternBody, Context)` collects every declaration for each candidate. `PatternVariableLookedUp` only shares the result between the value and pointee checks for one variable, so checking N eligible locals in the same body still collects at least N² matches.",
+      "suggestion": "Consider building a source-location lookup once per pattern body and reusing it across candidates, with the same lifetime as `ScopesCache`.",
+      "suggested_comment": "This collects every `VarDecl` in the pattern again for each candidate local. Could we index them by source location once per pattern body?"
+    }
+  ]
+}

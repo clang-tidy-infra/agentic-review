@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "pr": 234722,
+  "head_sha": "cbeb77d06ce113b1300a88e82395dddd6e1225c4",
+  "reviewed_at": "2026-12-15",
+  "verdict": "COMMENT",
+  "summary": "The check now warns about embedded NULs when constructing `std::basic_string_view` or passing an explicit allocator to `std::basic_string`. The release note covers both changes. Two non-blocking suggestions concern user-defined views and overload selection in the tests.",
+  "findings": [
+    {
+      "id": "view-array-reference",
+      "severity": "suggestion",
+      "category": "AST",
+      "rules": ["11.1"],
+      "path": "clang-tools-extra/clang-tidy/bugprone/StringLiteralWithEmbeddedNulCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 40,
+      "line": 42,
+      "body": "`hasAnyName(\"basic_string\", \"basic_string_view\")` also matches unrelated view classes. A `lib::basic_string_view` constructor taking `const char (&)[N]` can retain all `N - 1` characters in `\"abc\\0def\"`. The literal still matches, so the check can report truncation where none occurred. A C++17 `static_assert` confirmed the seven-character result; clang-tidy was unavailable.",
+      "suggestion": "Restrict the new view case to constructors taking a character pointer.",
+      "suggested_comment": "Could we restrict the new view case to constructors taking a character pointer? A user-defined `basic_string_view` taking `const char (&)[N]` can preserve all `N - 1` characters, including embedded NULs."
+    },
+    {
+      "id": "view-count-overload",
+      "severity": "suggestion",
+      "category": "Test",
+      "rules": ["5.22"],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/string-literal-with-embedded-nul.cpp",
+      "side": "RIGHT",
+      "start_line": 29,
+      "line": 30,
+      "body": "The unconstrained mock `basic_string_view(It first, End last);` wins overload resolution for the explicit lengths on lines 121 and 131 in C++20 and later. GCC assembly confirmed the calls select `<const char *, int>` and `<const wchar_t *, int>` rather than the count overload, which C++17 does exercise.",
+      "suggestion": "Use `std::size_t{7}` in both explicit-length view tests so the non-template count overload wins.",
+      "suggested_comment": "Could you use `std::size_t{7}` in both explicit-length view tests? With `7`, the unconstrained iterator constructor wins in C++20 and later because it accepts `int` without a conversion."
+    }
+  ]
+}
