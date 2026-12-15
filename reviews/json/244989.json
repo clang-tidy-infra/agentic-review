@@ -3,65 +3,68 @@
   "version": 1,
   "pr": 244989,
   "head_sha": "e427a9620dbb3d86d91d1533b785b080c8497788",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "REQUEST CHANGES",
-  "summary": "The check now validates individual expansions and substituted argument copies before converting a macro cluster. The new namespace and linkage support still allows fixes that change name lookup, break syntax or change a function's linkage.",
+  "summary": "AI-generated review\n\nThe check now validates individual expansions and substituted argument copies before converting a macro cluster. The new namespace and linkage support still allows fixes that change name lookup, break syntax or change a function's linkage.",
   "findings": [
     {
       "id": "shadowed-enumerator",
       "severity": "critical",
-      "category": "AST",
-      "rules": ["4.8", "11.1"],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/modernize/MacroToEnumCheck.cpp",
       "side": "RIGHT",
       "start_line": 601,
       "line": 602,
       "body": "`!isWithinNamespace(State.CommonUseNamespace, State.DefinitionNamespace)` checks ancestry, not which declaration the replacement name finds. In this example the literal is a complete expression in a child namespace, but after conversion `COUNT` resolves to `Child::COUNT` and the assertion fails:\n\n```cpp\nnamespace Values {\nnamespace Child { constexpr int COUNT = 2; }\n#define COUNT 1\nnamespace Child { static_assert(COUNT == 1, \"\"); }\n}\n```",
       "suggestion": "Reject the cluster if a nearer declaration hides the proposed enumerator at any use. Check each use before merging namespaces and add this reopened-child regression.",
-      "suggested_comment": "A child namespace can already have a `COUNT` declared before the parent's `#define COUNT 1`. Reopening that child and using `COUNT` will pick up the child's value after conversion. Could we check for hiding at each use and add a regression for this?"
+      "suggested_comment": "AI-generated review\n\nA child namespace can already have a `COUNT` declared before the parent's `#define COUNT 1`. Reopening that child and using `COUNT` will pick up the child's value after conversion. Could we check for hiding at each use and add a regression for this?"
     },
     {
       "id": "container-introducers",
       "severity": "critical",
-      "category": "AST",
-      "rules": ["4.8", "11.6"],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/modernize/MacroToEnumCheck.cpp",
       "side": "RIGHT",
       "line": 811,
       "body": "`unless(anyOf(linkageSpecDecl(), namespaceDecl()))` exempts the whole declaration, including its introducer. With `extern \"C\"`, `#define COUNT 1` and `int value() { return COUNT; }` on successive lines, the inserted enum takes the linkage specification and `value` acquires C++ linkage. Likewise, placing the definition between `namespace Values` and `{ int value = COUNT; }` inserts an enum before the opening brace, which is invalid syntax.",
       "suggestion": "Exempt only the interiors of braced containers. Invalidate unbraced linkage specifications and the portions before opening braces. Add negative tests checking that both definitions remain unchanged, since a syntax check alone misses the linkage change.",
-      "suggested_comment": "A `#define` between `extern \"C\"` and an unbraced function definition turns into an enum that takes the linkage specification away from the function. A definition before a namespace's opening brace also produces invalid syntax. Could we allow only the interiors of braced containers and test both cases?"
+      "suggested_comment": "AI-generated review\n\nA `#define` between `extern \"C\"` and an unbraced function definition turns into an enum that takes the linkage specification away from the function. A definition before a namespace's opening brace also produces invalid syntax. Could we allow only the interiors of braced containers and test both cases?"
     },
     {
       "id": "release-note",
-      "severity": "critical",
+      "severity": "suggestion",
       "category": "Docs",
       "rules": ["7.1"],
       "path": "clang-tools-extra/docs/ReleaseNotes.md",
       "body": "The check page now says “Every observed expansion in the translation unit must form a complete expression,” but the release notes do not mention the changed diagnostics or the newly eligible namespace and linkage cases.",
       "suggestion": "Add a `modernize-macro-to-enum` entry under “Changes in existing checks” covering both changes.",
-      "suggested_comment": "Please add a release note for `modernize-macro-to-enum` covering the new expansion checks and the namespace and linkage cases that can now be converted."
+      "suggested_comment": "AI-generated review\n\nPlease add a release note for `modernize-macro-to-enum` covering the new expansion checks and the namespace and linkage cases that can now be converted."
     },
     {
       "id": "narrow-before-ancestor",
       "severity": "suggestion",
-      "category": "AST",
+      "category": "Impl",
       "rules": ["3.1", "3.12"],
       "path": "clang-tools-extra/clang-tidy/modernize/MacroToEnumCheck.cpp",
       "side": "RIGHT",
       "line": 815,
       "body": "`expr(hasAncestor(decl().bind(\"use\")))` searches for an enclosing declaration for every expression. The callback immediately discards expressions unless both endpoints are macro locations.",
       "suggestion": "Put the two `isMacroID()` tests in a narrowing matcher before `hasAncestor` so ordinary expressions skip the ancestor search and callback.",
-      "suggested_comment": "Could we check both endpoints with `isMacroID()` in a matcher before `hasAncestor`? That would skip the ancestor search and callback for ordinary expressions."
+      "suggested_comment": "AI-generated review\n\nCould we check both endpoints with `isMacroID()` in a matcher before `hasAncestor`? That would skip the ancestor search and callback for ordinary expressions."
     },
     {
       "id": "title-check-name",
       "severity": "nit",
-      "category": "Style",
+      "category": "Docs",
       "rules": ["10.6"],
       "body": "“Validate macro expansions before enum conversion” omits the check name.",
       "suggestion": "Use `[clang-tidy] Validate expansions in modernize-macro-to-enum`.",
-      "suggested_comment": "Could you include `modernize-macro-to-enum` in the PR title so the change is easier to find by check name?"
+      "suggested_comment": "AI-generated review\n\nNit: Could you include `modernize-macro-to-enum` in the PR title so the change is easier to find by check name?"
     }
   ]
 }

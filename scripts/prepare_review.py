@@ -4,28 +4,17 @@
 Usage: scripts/prepare_review.py PR_NUMBER --skills DIR --out DIR
                                  [--previous-sha SHA]
 
-Follows Steps 1-3 of the clang-tidy-review skill (fetch PR data, load
-guidelines, partition the diff) and saves the results as files, so each review
-agent gets a path instead of a pasted diff:
-
-  pr.json                     PR metadata, including headRefOid
-  full.diff                   the whole PR diff
-  test.diff impl.diff docs.diff   diff slices per agent group
-  guidelines/{test,ast,docs,style}.md   guideline sections per agent
-  since.diff                  how the PR's files changed from --previous-sha to
-                              the head (updates only)
+All three passes share one head, full diff, discussion and skill snapshot.
 """
 
 import argparse
 import difflib
 import json
-import re
+import shutil
 import subprocess
 from pathlib import Path
 
 REPO = "llvm/llvm-project"
-SECTIONS = {"test": [5], "ast": [3, 4, 11], "docs": [6, 7],
-            "style": [0, 1, 2, 8, 9, 10]}
 
 
 def gh(*args):
@@ -38,17 +27,21 @@ def raw(path, sha):
     try:
         return gh("api", f"repos/{REPO}/contents/{path}?ref={sha}", "-H",
                   "Accept: application/vnd.github.raw").splitlines(True)
-    except subprocess.CalledProcessError:
-        return []
+    except subprocess.CalledProcessError as error:
+        if "HTTP 404" in error.stderr:
+            return []
+        raise
 
 
-def group(path):
-    if path.startswith(("clang-tools-extra/test/", "clang-tools-extra/unittests/")):
-        return "test"
-    if path.startswith("clang-tools-extra/docs/") or path.endswith((".rst", ".md")):
-        return "docs"
-    # Include build files, scripts and configuration in the style review.
-    return "impl"
+def discussion(pr):
+    for endpoint in (f"pulls/{pr}/comments", f"pulls/{pr}/reviews", f"issues/{pr}/comments"):
+        pages = gh("api", f"repos/{REPO}/{endpoint}?per_page=100", "--paginate", "--slurp")
+        for page in json.loads(pages):
+            for item in page:
+                if item["body"]:
+                    yield {"url": item["html_url"], "author": (item["user"] or {}).get("login"),
+                           "path": item.get("path"), "line": item.get("line") or item.get("original_line"),
+                           "body": item["body"]}
 
 
 def main():
@@ -60,36 +53,32 @@ def main():
     parser.add_argument("--previous-sha")
     args = parser.parse_args()
     out = Path(args.out)
-    (out / "guidelines").mkdir(parents=True, exist_ok=True)
+    skill = (Path(args.skills) / "skills/clang-tidy-review").resolve()
+    revision = subprocess.check_output(["git", "-C", skill, "rev-parse", "HEAD"], text=True).strip()
+    pr = str(args.pr)
+    for _ in range(3):
+        info = json.loads(gh("pr", "view", pr, "-R", REPO, "--json",
+                             "title,body,url,files,additions,deletions,author,headRefOid,state"))
+        diff = gh("pr", "diff", pr, "-R", REPO)
+        comments = list(discussion(pr))
+        head = gh("pr", "view", pr, "-R", REPO, "--json", "headRefOid", "--jq", ".headRefOid")
+        if head.strip() == info["headRefOid"]:
+            break
+    else:
+        raise SystemExit(f"PR #{pr} kept changing during fetch; retry preparation")
 
-    meta = gh("pr", "view", str(args.pr), "-R", REPO, "--json",
-              "title,body,url,files,additions,deletions,author,headRefOid")
-    (out / "pr.json").write_text(meta)
-    diff = gh("pr", "diff", str(args.pr), "-R", REPO)
+    (out / "references").mkdir(parents=True, exist_ok=True)
+    shutil.copy(skill / "SKILL.md", out)
+    for ref in ("review-guidelines.md", "robust-check-guidelines.md"):
+        shutil.copy(skill / "references" / ref, out / "references")
+    info["rules_sha"] = revision
+    (out / "pr.json").write_text(json.dumps(info, indent=2))
+    (out / "comments.json").write_text(json.dumps(comments, indent=2, ensure_ascii=False))
     (out / "full.diff").write_text(diff)
-
-    slices = {"test": [], "impl": [], "docs": []}
-    for chunk in re.split(r"(?m)^(?=diff --git )", diff):
-        m = re.match(r'diff --git "?a/.+? "?b/(.+)', chunk)
-        if m:
-            slices[group(m.group(1))].append(chunk)
-    for name, chunks in slices.items():
-        (out / f"{name}.diff").write_text("".join(chunks))
-
-    refs = Path(args.skills) / ".claude/skills/clang-tidy-review/references"
-    text = (refs / "review-guidelines.md").read_text()
-    parts = {int(m.group(1)): m.group(0) for m in re.finditer(
-        r"(?ms)^## (\d+)\..*?(?=^## \d+\.|\Z)", text)}
-    for name, numbers in SECTIONS.items():
-        body = "\n".join(parts[n] for n in numbers)
-        if name == "test":
-            body += "\n" + (refs / "robust-check-guidelines.md").read_text()
-        (out / "guidelines" / f"{name}.md").write_text(body)
 
     if args.previous_sha:
         # Diff each PR file between the two heads. A commit compare would also
         # include everything the author merged in from main.
-        info = json.loads(meta)
         since = []
         for f in info["files"]:
             path = f["path"]

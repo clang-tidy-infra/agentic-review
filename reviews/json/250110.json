@@ -2,58 +2,62 @@
   "version": 1,
   "pr": 250110,
   "head_sha": "da0843f31abe1ea3178a4196564af7f68187de5c",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "REQUEST CHANGES",
-  "summary": "The check now separates the shared type from the first pointer or reference and keeps multiple stars on later names. The new source slicing can still produce invalid aliases for member pointers and for a shared type followed by a line comment.",
+  "summary": "AI-generated review\n\nThe check now separates the shared type from the first pointer or reference and keeps multiple stars on later names. The new source slicing can still produce invalid aliases for member pointers and for a shared type followed by a line comment.",
   "findings": [
     {
       "id": "nested-comma",
       "severity": "critical",
-      "category": "AST",
-      "rules": ["4.8"],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/modernize/UseUsingCheck.cpp",
       "side": "RIGHT",
       "start_line": 411,
       "line": 412,
       "body": "`lexer::findPreviousAnyTokenKind` searches for the nearest `tok::TokenKind::comma` without tracking nesting. In `typedef int *P, Pair<int, long>::*M;` with a two-parameter class template `Pair`, it stops inside the template arguments. The fix becomes `using M = int long>::*;`.",
       "suggestion": "Find the separator by scanning forward from the previous declarator's end, as `getSuffixTextInfo` already does. Add a member-pointer regression with two template arguments.",
-      "suggested_comment": "In `typedef int *P, Pair<int, long>::*M;` the nearest comma belongs to `Pair`, so the fix emits `using M = int long>::*;`. Could you look forward from the end of the previous declarator instead, as `getSuffixTextInfo` does?"
+      "suggested_comment": "AI-generated review\n\nIn `typedef int *P, Pair<int, long>::*M;` the nearest comma belongs to `Pair`, so the fix emits `using M = int long>::*;`. Could you look forward from the end of the previous declarator instead, as `getSuffixTextInfo` does?"
     },
     {
       "id": "shared-base-line-comment",
       "severity": "critical",
-      "category": "AST",
-      "rules": ["11.6"],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/modernize/UseUsingCheck.cpp",
       "side": "RIGHT",
       "line": 488,
       "body": "`StringRef(*Base).rtrim().str()` removes the newline after a line comment. For `typedef int // units` followed on the next line by `*P, *Q;`, the second alias becomes `using Q = int // units *;`. The comment swallows both the star and the semicolon.",
       "suggestion": "Trim only horizontal whitespace from the shared type, as the final `TypeExpr` cleanup does, and check that the second star stays on a new line.",
-      "suggested_comment": "With `typedef int // units` followed by `*P, *Q;` on the next line, `rtrim()` puts the star and semicolon for `Q` inside the comment. Could you trim only spaces and tabs here?"
+      "suggested_comment": "AI-generated review\n\nWith `typedef int // units` followed by `*P, *Q;` on the next line, `rtrim()` puts the star and semicolon for `Q` inside the comment. Could you trim only spaces and tabs here?"
     },
     {
       "id": "member-pointer-spacing",
       "severity": "critical",
-      "category": "AST",
-      "rules": ["4.8"],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/modernize/UseUsingCheck.cpp",
       "side": "RIGHT",
       "line": 525,
       "body": "`SpellOutBase ? \" \" + QualifierStr : QualifierStr` omits the separator when reusing a plain first alias. With `struct C {}; typedef int I, C::*M;`, trimming the declarator leaves `C::*` and the fix joins the identifiers into `using M = IC::*;`.",
       "suggestion": "Preserve a token boundary when the declarator starts with an identifier. Check for `using M = I C::*;` while retaining the compact `I**` spelling for ordinary pointers.",
-      "suggested_comment": "For `typedef int I, C::*M;` this joins `I` and `C` into `IC::*`. Could you keep a space before the class name so the result is `using M = I C::*;`?"
+      "suggested_comment": "AI-generated review\n\nFor `typedef int I, C::*M;` this joins `I` and `C` into `IC::*`. Could you keep a space before the class name so the result is `using M = I C::*;`?"
     },
     {
       "id": "const-pointer-test",
       "severity": "suggestion",
-      "category": "Test",
+      "category": "Correctness",
       "rules": ["5.3"],
       "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-using.cpp",
       "side": "RIGHT",
       "line": 614,
       "body": "`typedef int Int, **PtrPtr;` checks multiple stars, but the new `const` cases qualify the pointee, not the pointer. They would still pass if the check dropped the `const` in `* const`.",
       "suggestion": "Add `typedef int Value, * const FixedPtr;` and check for `using FixedPtr = Value* const;`.",
-      "suggested_comment": "Could you add `typedef int Value, * const FixedPtr;` and check for `using FixedPtr = Value* const;`? The other `const` cases qualify the pointee rather than the pointer."
+      "suggested_comment": "AI-generated review\n\nCould you add `typedef int Value, * const FixedPtr;` and check for `using FixedPtr = Value* const;`? The other `const` cases qualify the pointee rather than the pointer."
     }
   ]
 }

@@ -3,69 +3,73 @@
   "version": 1,
   "pr": 235711,
   "head_sha": "7c4f4fdc5165ad108fd5d697df6cf874f622cc80",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "REQUEST CHANGES",
-  "summary": "The repeatable `--experimental-sarif-base-uri` option records nested bases and selects the longest matching prefix for each artifact. Stripping that prefix can turn a valid filename into a URI with a different scheme, and the parser accepts malformed base URIs.",
+  "summary": "AI-generated review\n\nThe repeatable `--experimental-sarif-base-uri` option records nested bases and selects the longest matching prefix for each artifact. Stripping that prefix can turn a valid filename into a URI with a different scheme, and the parser accepts malformed base URIs.",
   "findings": [
     {
       "id": "style-1",
       "severity": "critical",
-      "category": "Style",
-      "rules": ["RFC 3986 §4.2"],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang/lib/Basic/Sarif.cpp",
       "side": "RIGHT",
       "line": 264,
       "body": "`return FileURI.substr(BestMatchLength);` changes the meaning of `file:///repo/gen:a.cpp` under `file:///repo/`. The writer leaves `:` unescaped, so a reader interprets `gen:a.cpp` as an absolute URI with scheme `gen` and ignores the base. Nested base entries use the same helper.",
       "suggestion": "Prefix the suffix with `./` when its first segment contains `:`, using owned storage for the new string. Test that both an artifact and a nested base resolve back to their original URIs.",
-      "suggested_comment": "Stripping `file:///repo/` from `file:///repo/gen:a.cpp` leaves `gen:a.cpp`, which a URI reader treats as having scheme `gen`. Could you prepend `./` when the first segment contains a colon and test this for both files and nested bases?"
+      "suggested_comment": "AI-generated review\n\nStripping `file:///repo/` from `file:///repo/gen:a.cpp` leaves `gen:a.cpp`, which a URI reader treats as having scheme `gen`. Could you prepend `./` when the first segment contains a colon and test this for both files and nested bases?"
     },
     {
-      "id": "test-1",
-      "severity": "suggestion",
-      "category": "Test",
-      "rules": ["5.10"],
-      "path": "clang-tools-extra/test/clang-tidy/infrastructure/export-SARIF-baseURI.cpp",
+      "id": "validate-before-truncation",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/tool/ClangTidyMain.cpp",
       "side": "RIGHT",
-      "line": 1,
-      "body": "`ln -s %t/real %t/project` makes all the SARIF assertions depend on permission to create directory symlinks, which Windows builders need not have. The Windows-specific URI substitution on line 3 cannot help if setup fails.",
-      "suggestion": "Use a real directory for the main test and isolate the symlink case in a test gated on symlink support.",
-      "suggested_comment": "Windows builders may not have permission to create directory symlinks. Could you use a regular directory here and gate a separate symlink case on symlink support?"
+      "line": 796,
+      "body": "`parseBaseUris(SarifBaseUri);` runs after the output check opens and truncates the SARIF file. With `--experimental-sarif-export=out.sarif --experimental-sarif-base-uri=ROOT=`, the command erases the previous report before rejecting the empty value, without analyzing any input.",
+      "suggestion": "Validate the bases after the informational modes but before opening the export file. Seed the file with known text and check that an invalid base leaves it intact.",
+      "suggested_comment": "AI-generated review\n\nAn empty base such as `ROOT=` fails only after the output check truncates the previous report. Could you move validation before opening the file and test that the old contents survive?"
     },
     {
       "id": "test-2",
       "severity": "suggestion",
-      "category": "Test",
+      "category": "Correctness",
       "rules": ["5.2"],
       "path": "clang-tools-extra/test/clang-tidy/infrastructure/export-SARIF-baseURI.cpp",
       "side": "RIGHT",
       "line": 3,
       "body": "The only invocation uses distinct IDs and puts the input under `TESTDIR`. `not clang-tidy` already expects failure from source diagnostics, so it does not test option rejection or the absolute URI fallback.",
       "suggestion": "Add separate runs with clean input for duplicate IDs and missing values, checking `Invalid or duplicate SARIF base URI:`. With only an unrelated base configured, check for an absolute artifact URI and no `uriBaseId`.",
-      "suggested_comment": "Could you check the option diagnostic for duplicate IDs and missing values with an otherwise clean input? Please also cover an artifact outside all bases and verify it keeps its absolute URI without a `uriBaseId`."
+      "suggested_comment": "AI-generated review\n\nCould you check the option diagnostic for duplicate IDs and missing values with an otherwise clean input? Please also cover an artifact outside all bases and verify it keeps its absolute URI without a `uriBaseId`."
     },
     {
       "id": "style-2",
       "severity": "suggestion",
-      "category": "Style",
-      "rules": ["RFC 3986 §§2–3"],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang/lib/Basic/Sarif.cpp",
       "side": "RIGHT",
       "line": 215,
       "body": "`StringRef Rest = URI.split(\"://\").second;` discards the scheme before validation. Both `1bad://host/src` and `file:///my repo` pass the remaining checks and reach `originalUriBaseIds` despite the invalid scheme and raw space, respectively.",
       "suggestion": "Validate the scheme and encoded URI components before accepting the base. Test rejection of these inputs and acceptance of `file:///my%20repo`.",
-      "suggested_comment": "Both `1bad://host/src` and `file:///my repo` pass this check and end up in the SARIF output. Could you validate the scheme and URI encoding too, keeping `file:///my%20repo` valid?"
+      "suggested_comment": "AI-generated review\n\nBoth `1bad://host/src` and `file:///my repo` pass this check and end up in the SARIF output. Could you validate the scheme and URI encoding too, keeping `file:///my%20repo` valid?"
     },
     {
       "id": "docs-1",
       "severity": "nit",
       "category": "Docs",
-      "rules": ["7.9"],
+      "rules": ["6.7"],
       "path": "clang-tools-extra/docs/clang-tidy/index.rst",
       "side": "RIGHT",
       "line": 190,
       "body": "The claim that values with `'://' are used verbatim` conflicts with `create()` adding a trailing slash and rejecting queries and fragments.",
       "suggestion": "Update both the option help and the index to describe directory URI normalization and restrictions.",
-      "suggested_comment": "Could you mention in both the help and the index that the writer adds a trailing slash and rejects queries and fragments rather than using the URI verbatim?"
+      "suggested_comment": "AI-generated review\n\nNit: Could you mention in both the help and the index that the writer adds a trailing slash and rejects queries and fragments rather than using the URI verbatim?"
     }
   ]
 }

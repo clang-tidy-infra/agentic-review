@@ -3,270 +3,122 @@
   "version": 1,
   "pr": 251420,
   "head_sha": "bb702f8321d563f344dcdab8efa0ea5ebc086035",
-  "reviewed_at": "2026-12-12",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-15",
   "verdict": "REQUEST CHANGES",
-  "summary": "The PR adds `bugprone-dataflow-dead-code`. The check runs the clang dataflow\nframework over every non-template function definition and reports the\n`then`/`else` branch of an `if` whose boolean condition is proven always\nfalse/true. To do this, it adds a new public model,\n`clang/Analysis/FlowSensitive/Models/DeadCodeModel.{h,cpp}`. The model is a\n`NoopLattice` analysis with an empty `transfer()` plus a `DeadCodeDiagnoser`\nthat rebuilds the `if` condition as a `Formula` and asks `Env.proves()`.\n\nThe idea is useful and the code is small and readable. The main problem is\nfalse positives, which matter most for a `bugprone-` check. The framework does\nnot invalidate values across calls, so out-parameters and fields changed by\ncalls look constant. The condition can also be judged in a CFG block that is\nonly reached through a short-circuit edge. On top of that, the release notes\nare missing. The PR also adds a public `clang/Analysis` model with no unit\ntests, so dataflow maintainers need to sign off on it.",
+  "summary": "AI-generated review\n\n`bugprone-dataflow-dead-code` uses Boolean flow conditions to find unreachable `if` and `else` branches. It can flag live code after a call that changes a flag, on a short-circuit path or at a label reached by `goto`.",
   "findings": [
     {
       "id": "ast-1",
-      "suggested_comment": "In `bool Ok = false; compute(&Ok); if (Ok) use();`, the call can set `Ok`, but the analysis still treats it as false. Please invalidate values a call can modify or skip the warning when they escape. Could you cover out-parameters, reference captures and calls that modify fields?",
       "severity": "critical",
-      "category": "AST",
-      "rules": [
-        "11.1"
-      ],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang/lib/Analysis/FlowSensitive/Models/DeadCodeModel.cpp",
       "side": "RIGHT",
       "line": 147,
-      "body": "Calls that may write a `bool` cause false positives. `DeadCodeModel::transfer` is empty, and the built-in transfer (`Transfer.cpp`, `VisitCallExpr`) only calls `transferInlineCall`, which does nothing because context-sensitive analysis is disabled in `DataflowDeadCodeCheck.cpp:54`. No value reachable through a pointer or reference argument, `this` or a global is invalidated after a call. So `evaluateCondition(If->getCond(), State.Env)` treats it as unchanged. Common code like the following would be flagged:\n```cpp\nbool Ok = false;\ncompute(&Ok);            // or compute(Ok) with bool&, or a [&] lambda call\nif (Ok)\n  use();                 // \"unreachable code\"\n```\nThe same happens to `if (!Ready) { init(); if (Ready) ... }` on a member that `init()` sets. The PR description blames context sensitivity for possible false positives, but this is a different gap. It would remain for every callee whose body is not available.",
-      "suggestion": "Before reporting, havoc (assign fresh `BoolValue`s to) every bool storage location that escapes to a non-const pointer/reference argument, plus fields of `*this` and globals on non-const calls. Alternatively, do not diagnose a condition that reads a location that escaped earlier. Add negative tests for out-params, by-reference lambdas and member-modifying method calls."
+      "body": "In `bool ok = false; compute(&ok); if (ok) use();`, an external `void compute(bool *);` can set `ok`. The built-in `VisitCallExpr` does not invalidate the pointee, `transferInlineCall` returns with context sensitivity disabled, and the model's own `transfer` is empty. `evaluateCondition(If->getCond(), State.Env)` therefore still sees `false`.",
+      "suggestion": "Give locations the call may modify fresh symbolic values or skip proofs that depend on them. Add a no-warning test with an out-parameter and no visible callee body.",
+      "suggested_comment": "AI-generated review\n\nIn `bool ok = false; compute(&ok); if (ok) use();`, the call can set `ok`, but the analysis retains `false`. Could you invalidate values the call may change and add this as a no-warning test with only a declaration of `compute`?"
     },
     {
       "id": "ast-2",
-      "suggested_comment": "If `y == x`, could evaluating `x && y` in the RHS block make the `else` look unreachable? We already assume `x` there. Please test both `&&` and `||` and consider checking reachability at the branch successors instead.",
       "severity": "critical",
-      "category": "AST",
-      "rules": [
-        "11.1"
-      ],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang/lib/Analysis/FlowSensitive/Models/DeadCodeModel.cpp",
       "side": "RIGHT",
-      "line": 171,
       "start_line": 133,
-      "body": "The verdict for an `if` comes from the first CFG element *anywhere inside its condition* where `Env.proves` succeeds. For `x && y` / `x || y`, the RHS sits in its own CFG block, and that block is only reached on the short-circuit edge. There, the flow condition already assumes `x` is true (for `&&`) or false (for `||`), because the framework's `TerminatorVisitor::VisitBinaryOperator` adds the LHS to the flow condition. Take the PR's own `testCorrelatedVariables` with `if (x && y)` instead of `if (x && !y)`. At the `x` element, `x && y` (with `y == x`) is unknown. At the `y` element, `x` is assumed true, so the condition is \"proven\" true and the reachable `else` is reported. `||` with a then-branch has the same problem. I found this by reading the code and did not run it, so please add the test to confirm.",
-      "suggestion": "Evaluate the condition only in an environment that has not passed through the condition's own short-circuit edges, for example at the element for the outermost LHS. A simpler and more robust approach: report a branch as dead when its successor CFG block has no state or an unsatisfiable flow condition, using the per-block results of `runDataflowAnalysis`. That would also remove `getEnclosingIf` (see below). Add `if (x && y)` / `if (x || y)` tests with correlated `x`/`y` as negative tests."
+      "line": 147,
+      "body": "`getEnclosingIf(StmtElt->getStmt(), Ctx)` accepts either operand of a logical expression. For a Boolean parameter `x`, consider `bool y = x; if (x && y) foo(); else bar();`. The framework assumes `x` on entry to the right operand, so there `x && y` is provably true. Using that proof for the entire `if` marks `bar()` unreachable even though `x == false` takes the short-circuit path straight to it.",
+      "suggestion": "Check all incoming paths to the branch before reporting it. Add no-warning tests for the example and its `x || y` counterpart, where the right operand assumes `!x`.",
+      "suggested_comment": "AI-generated review\n\nIn `bool y = x; if (x && y) foo(); else bar();`, the right operand runs only when `x` is true, but `bar()` is reachable when `x` is false. Could you check all paths into the branch and cover both `&&` and `||`?"
+    },
+    {
+      "id": "correctness-19",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang/lib/Analysis/FlowSensitive/Models/DeadCodeModel.cpp",
+      "side": "RIGHT",
+      "line": 167,
+      "body": "`Branch = If->getThen();` treats a false condition as proof that the first statement cannot execute. In `void f(bool jump) { bool x = false; if (jump) goto L; if (x) { L: foo(); } }`, the condition is false whenever evaluated, but `jump` can take control directly to `L`. The diagnostic points at that reachable label.",
+      "suggestion": "Check the target statement's CFG reachability, including incoming jumps, or conservatively skip labeled targets. Add this case with no warning expected.",
+      "suggested_comment": "AI-generated review\n\nIn `bool x = false; if (jump) goto L; if (x) { L: foo(); }`, the jump reaches `foo()` without evaluating `x`. Please account for incoming jumps or skip labeled targets and add a no-warning test."
     },
     {
       "id": "docs-3",
-      "suggested_comment": "Please add `bugprone-dataflow-dead-code` before `bugprone-macro-condition` under New checks, with a link to the check page and its opening sentence.",
-      "severity": "critical",
+      "severity": "suggestion",
       "category": "Docs",
-      "rules": [
-        "7.1"
-      ],
+      "rules": ["7.1"],
       "path": "clang-tools-extra/docs/ReleaseNotes.md",
-      "body": "The PR adds a new check but has no release-notes entry. The \"New checks\" section currently has `bugprone-macro-condition`, `llvm-invalid-regex-pattern`, ...",
-      "suggestion": "Add an entry in alphabetical order, with the same one-line description as the doc page:\n```\n- New {doc}`bugprone-dataflow-dead-code\n  <clang-tidy/checks/bugprone/dataflow-dead-code>` check.\n\n  Finds unreachable `if` and `else` branches using path-sensitive dataflow\n  analysis.\n```"
-    },
-    {
-      "id": "ast-4",
-      "suggested_comment": "Do we want to warn on `DISABLED` or `if constexpr (false)`? These are often deliberate debug or configuration switches. I'd skip literal and macro conditions by default and document how to suppress the warning.",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "11.5"
-      ],
-      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/dataflow-dead-code.cpp",
-      "side": "RIGHT",
-      "line": 83,
-      "start_line": 80,
-      "body": "The test expects a warning inside the `DISABLED(...)` macro, which is `do { if (false) { int x = 0; } } while (false)`. A literal `if (false)` / `if (true)`, and constant conditions coming from macros, are almost always intentional (debug toggles, config macros). Clang's `-Wunreachable-code` deliberately stays silent on these. Warning on them will be noisy.",
-      "suggestion": "By default, do not diagnose when the condition is a literal or comes from a macro expansion, or put this behind an option. Then document how to silence the check (6.14). Question: is warning on `if constexpr (false)` in a non-template function intended? It goes through the same path, because `IgnoreParenImpCasts` strips the `ConstantExpr`."
-    },
-    {
-      "id": "ast-5",
-      "suggested_comment": "Could the warning say whether the condition is always true or always false and point to it with a note? It's hard to tell why a branch is dead from ‘unreachable code’ alone.",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "4.2",
-        "4.4"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/DataflowDeadCodeCheck.cpp",
-      "side": "RIGHT",
-      "line": 90,
-      "body": "`diag(Loc, \"unreachable code\")` does not say why the code is unreachable. In a path-sensitive check, users need to know which condition is always true or false.",
-      "suggestion": "For example, `\"this branch is never executed because the condition is always %select{false|true}0\"`, plus a note on `If->getCond()`. That means carrying the `IfStmt`/condition location in `DiagnosticEntry`."
-    },
-    {
-      "id": "ast-6",
-      "suggested_comment": "Can we get the `IfStmt` from `CFGBlock::getTerminatorStmt()` instead? Walking parents for every `CFGStmt` also forces Clang to build a parent map for the whole translation unit.",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "3.21"
-      ],
-      "path": "clang/lib/Analysis/FlowSensitive/Models/DeadCodeModel.cpp",
-      "side": "RIGHT",
-      "line": 120,
-      "start_line": 92,
-      "body": "The diagnoser calls `getEnclosingIf()` for *every* `CFGStmt` in every function, and that walks up `Ctx.getParents(*Curr)` (`// FIXME : handle cases with multiple parents`). The parent map is expensive and builds lazily for the whole TU.",
-      "suggestion": "Find the `IfStmt` from the CFG instead (`CFGBlock::getTerminatorStmt()`), or collect the function's `IfStmt`s once by traversing down before running the analysis. The block-reachability approach suggested in the second critical issue avoids parent lookups completely."
-    },
-    {
-      "id": "style-7",
-      "suggested_comment": "With `NoopLattice` and an empty `transfer()`, could the diagnoser live in clang-tidy instead? If we expose a public model, please add `DeadCodeModelTest.cpp` alongside the other dataflow tests. Could you also request a dataflow maintainer's review and add `[clang-tidy]` to the title?",
-      "severity": "suggestion",
-      "category": "Style",
-      "rules": [
-        "10.1",
-        "10.5",
-        "10.11"
-      ],
-      "path": "clang/include/clang/Analysis/FlowSensitive/Models/DeadCodeModel.h",
-      "side": "RIGHT",
-      "line": 1,
-      "body": "The PR adds a new public clang library model, but `clang/unittests/Analysis/FlowSensitive/` gets no test. Every existing model there has one (`ChromiumCheckModelTest.cpp`, `UncheckedOptionalAccessModelTest.cpp`, ...). The title starts with `[clang][dataflow]` only, without `[clang-tidy]`, although most of the user-facing change is a clang-tidy check.",
-      "suggestion": "Add a `DeadCodeModelTest.cpp`, or move the diagnoser into clang-tidy. Question: with a `NoopLattice` and an empty `transfer()`, does this need to live in `clang/Analysis` at all? Either way, please get a dataflow maintainer to sign off, and use a title such as `[clang-tidy][clang][dataflow] Add bugprone-dataflow-dead-code check`."
-    },
-    {
-      "id": "style-8",
-      "suggested_comment": "Would `bugprone-unreachable-branch` make this easier to find without knowing how it's implemented? Could the docs explain what this catches beyond `bugprone-redundant-branch-condition` and `-Wunreachable-code`?",
-      "severity": "suggestion",
-      "category": "Style",
-      "rules": [
-        "9.3"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/BugproneTidyModule.cpp",
-      "side": "RIGHT",
-      "line": 161,
-      "body": "Question: `dataflow` in the check name describes how the check works, not what it finds. Something like `bugprone-unreachable-branch` would be easier to discover. How does the scope relate to the existing `bugprone-redundant-branch-condition` (\"Finds condition variables in nested `if` statements that were also checked in the outer `if` statement and were not changed\") and to clang's `-Wunreachable-code`? Please describe the overlap in the docs, or reference those warnings."
-    },
-    {
-      "id": "test-9",
-      "suggested_comment": "Could you add no-warning cases for skipped templates and a loop where `First` changes after the first iteration? I'd also like to see lambdas, header code, `else if` chains and conditions with initializers covered. Please mark any known false positives with a FIXME.",
-      "severity": "suggestion",
-      "category": "Test",
-      "rules": [
-        "5.2",
-        "5.3",
-        "robust-check"
-      ],
-      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/dataflow-dead-code.cpp",
-      "side": "RIGHT",
-      "line": 1,
-      "body": "Most tests are positive. Negative and edge cases are missing:\n- Templates: the check skips both instantiations and `isTemplated()` functions. Add a function template and a class-template member with an always-false branch, and assert that they produce no warning.\n- Lambdas: `bugprone-unchecked-optional-access` excludes lambdas with a `FIXME` because the framework does not support them well. This check matches lambda call operators. Add tests, or exclude them the same way.\n- `else if` chains (where the diagnostic lands on the nested `if`), and `if` with an init-statement or a condition variable.\n- `if` statements inside loops, for example `bool First = true; for (...) { if (First) {...} First = false; }`.\n- Code in a header, and the false-positive patterns from the critical issues (out-params, member calls, short-circuit), as negative tests or FIXME-marked tests.",
-      "suggestion": "Add these cases. Keep known false positives as `FIXME` tests (5.20)."
+      "body": "The check is registered as `bugprone-dataflow-dead-code` but is missing from “New checks”.",
+      "suggestion": "Link to `clang-tidy/checks/bugprone/dataflow-dead-code` and reuse the check page's first sentence.",
+      "suggested_comment": "AI-generated review\n\nPlease add `bugprone-dataflow-dead-code` under “New checks” with a link to the page and its opening sentence."
     },
     {
       "id": "docs-10",
-      "suggested_comment": "Please mention that this only runs on C++ and skips templates, `switch` and `?:`. Could you also wrap at 80 columns, link issue #248376 with Markdown and use ‘check’ instead of ‘checker’?",
       "severity": "suggestion",
       "category": "Docs",
-      "rules": [
-        "6.5",
-        "6.7",
-        "6.22"
-      ],
+      "rules": ["6.7"],
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/dataflow-dead-code.md",
       "side": "RIGHT",
-      "line": 31,
       "start_line": 27,
-      "body": "The \"Limitations\" list is incomplete. It does not mention that template code is never analyzed, that `switch` and `?:` are ignored (the PR description says so), or that only C++ is supported. Lines 29-31 are 83, 86 and 197 characters long. The bare URL may not render as a link in MyST. The page says \"checker\" where the rest of the docs say \"check\".",
-      "suggestion": "Wrap lines at 80 columns, list all limitations from the PR description, use `[#248376](https://github.com/llvm/llvm-project/issues/248376)`, and write \"The check is experimental...\"."
+      "line": 31,
+      "body": "The limitations omit the C++ language gate and the exclusions for template patterns and instantiations in `FuncDecl->isTemplated()` and `unless(isTemplateInstantiation())`.",
+      "suggestion": "Explain that the check runs only in C++ and skips function template definitions and their implicit instantiations.",
+      "suggested_comment": "AI-generated review\n\nCould you mention that the check runs only in C++ and skips function template definitions and their implicit instantiations?"
     },
     {
-      "id": "style-11",
-      "suggested_comment": "Please run `clang-format` on `registerMatchers` to fix the indentation of the matcher and `.bind(FuncID)`.",
+      "id": "ast-5",
       "severity": "suggestion",
-      "category": "Style",
-      "rules": [
-        "1.1"
-      ],
+      "category": "Impl",
+      "rules": ["4.2", "4.4"],
       "path": "clang-tools-extra/clang-tidy/bugprone/DataflowDeadCodeCheck.cpp",
       "side": "RIGHT",
-      "line": 73,
-      "start_line": 67,
-      "body": "`registerMatchers` is not clang-formatted, so the formatting CI job will fail. `clang-format --style=LLVM` produces:\n```cpp\nFinder->addMatcher(functionDecl(isDefinition(), unless(isImplicit()),\n                                unless(isExpansionInSystemHeader()),\n                                unless(isTemplateInstantiation()))\n                       .bind(FuncID),\n                   this);\n```"
+      "line": 90,
+      "body": "`diag(Loc, \"unreachable code\")` points to a statement without identifying the controlling condition. For an `else` far from its `if`, the user has to work backwards to find the proof.",
+      "suggestion": "Carry the condition location and proven value in `DiagnosticEntry` and add a note there saying whether it is always true or false.",
+      "suggested_comment": "AI-generated review\n\nCould you add a note at the controlling condition saying whether it is always true or false? An `else` can be far from its `if`."
     },
     {
-      "id": "docs-12",
-      "suggested_comment": "Could you add the MyST `{title}` block for `clang-tidy - bugprone-dataflow-dead-code` at the top, like in `unchecked-optional-access.md`?",
-      "severity": "nit",
-      "category": "Docs",
-      "rules": [
-        "0"
-      ],
-      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/dataflow-dead-code.md",
+      "id": "ast-4",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": ["11.5"],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/dataflow-dead-code.cpp",
       "side": "RIGHT",
-      "line": 1,
-      "body": "Every other check page starts with a ``` ```{title} clang-tidy - bugprone-<name> ``` ``` block (see `unchecked-optional-access.md`, `dangling-handle.md`, `macro-condition.md`). This page has none."
+      "start_line": 81,
+      "line": 82,
+      "body": "`DISABLED(\"macro\");` expects a warning for `if (false)` written in the macro body. A deliberately disabled logging macro would produce a warning at each use.",
+      "suggestion": "Could the check skip literal conditions supplied by a macro body by default? Keep a separate test for a caller-supplied condition whose value follows from earlier control flow.",
+      "suggested_comment": "AI-generated review\n\nCould we skip `if (false)` written in a macro body by default? Otherwise a disabled logging macro can warn at every use."
     },
     {
       "id": "docs-13",
-      "suggested_comment": "Please reuse the opening sentence from the check page and add the usual link to the user-facing documentation below it.",
       "severity": "nit",
       "category": "Docs",
-      "rules": [
-        "7.9"
-      ],
+      "rules": ["12.3"],
       "path": "clang-tools-extra/clang-tidy/bugprone/DataflowDeadCodeCheck.h",
       "side": "RIGHT",
       "line": 17,
-      "body": "`/// Finds unreachable branches using the dataflow framework.` does not match the doc's first sentence. The header also lacks the usual `/// For the user-facing documentation see:` link to `https://clang.llvm.org/extra/clang-tidy/checks/bugprone/dataflow-dead-code.html`."
+      "body": "`/// Finds unreachable branches using the dataflow framework.` lacks the usual link to the check page.",
+      "suggestion": "Add `https://clang.llvm.org/extra/clang-tidy/checks/bugprone/dataflow-dead-code.html` below the summary.",
+      "suggested_comment": "AI-generated review\n\nNit: Could you add the usual link to the check page below this summary?"
     },
     {
-      "id": "style-14",
-      "suggested_comment": "Could you pass `{}` here and replace the commented-out `ContextSensitiveOptions` with a FIXME pointing to #248376?",
+      "id": "docs-12",
       "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "6.27",
-        "8.13"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/DataflowDeadCodeCheck.cpp",
+      "category": "Docs",
+      "rules": ["6.6"],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/dataflow-dead-code.md",
       "side": "RIGHT",
-      "line": 56,
-      "start_line": 54,
-      "body": "Commented-out code `// clang::dataflow::ContextSensitiveOptions{2}` sits inside `DataflowAnalysisContext::Options({ ... })`. Pass `{}` and keep the explanation as a `// FIXME:` that references #248376."
-    },
-    {
-      "id": "style-15",
-      "suggested_comment": "`DeclCXX.h` looks unused, and `using namespace clang::dataflow` already brings both model and diagnoser into scope. Could you drop the redundant imports and use `DeadCodeDiagnoser` directly instead of another alias? The explicitly defaulted constructor also looks unnecessary.",
-      "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "2.31",
-        "8.13"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/DataflowDeadCodeCheck.cpp",
-      "side": "RIGHT",
-      "line": 11,
-      "body": "Also lines 21-30. `#include \"clang/AST/DeclCXX.h\"` is unused. `using namespace clang::dataflow;` makes `using dataflow::DeadCodeDiagnoser;` / `using dataflow::DeadCodeModel;` redundant, and `Diagnoser` is just another alias for `DeadCodeDiagnoser`. In the header, `#include \"clang/ASTMatchers/ASTMatchFinder.h\"` is already pulled in by `../ClangTidyCheck.h`. `DeadCodeDiagnoser();` plus an out-of-line `= default` (`DeadCodeModel.h:49`) can be dropped."
-    },
-    {
-      "id": "style-16",
-      "suggested_comment": "Please use the license header from `UncheckedOptionalAccessCheck.cpp` in the new files so the link points to `https://llvm.org/LICENSE.txt`. Could you also add the guard comment to the closing `#endif` in `DeadCodeModel.h`?",
-      "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "6.26"
-      ],
-      "path": "clang/lib/Analysis/FlowSensitive/Models/DeadCodeModel.cpp",
-      "side": "RIGHT",
-      "line": 4,
-      "start_line": 1,
-      "body": "`See https://llvm.org for license information.` should be `See https://llvm.org/LICENSE.txt for license information.`. New files should use the modern header without filename or `-*- C++ -*-`, as in `UncheckedOptionalAccessCheck.cpp`. The same applies to `DataflowDeadCodeCheck.{cpp,h}`, whose first lines are not 80 columns wide either. `DeadCodeModel.h:56` has a bare `#endif` without the guard comment."
-    },
-    {
-      "id": "style-17",
-      "suggested_comment": "These lambdas are local variables, so please name them `IsEmptyCompoundStmt` and `GetDiagnosticLoc`. The single-statement branches here don't need braces.",
-      "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "9.9",
-        "2.5"
-      ],
-      "path": "clang/lib/Analysis/FlowSensitive/Models/DeadCodeModel.cpp",
-      "side": "RIGHT",
-      "line": 168,
-      "start_line": 149,
-      "body": "Lambdas stored in variables should follow variable naming (`IsEmptyCompoundStmt`, `GetDiagnosticLoc`). The single-statement bodies in `getDiagnosticLoc` and in the `if (CondResult == EvaluatedBool::True) { ... } else if (...) { ... }` chain don't need braces."
-    },
-    {
-      "id": "test-18",
-      "suggested_comment": "How about `onTrue()` and `onFalse()` instead of `foo()` and `bar()` to make the branches easier to follow? Only one check runs, so we can drop the check name after the first `CHECK-MESSAGES`.",
-      "severity": "nit",
-      "category": "Test",
-      "rules": [
-        "5.17",
-        "5.23"
-      ],
-      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/dataflow-dead-code.cpp",
-      "side": "RIGHT",
-      "line": 11,
-      "start_line": 10,
-      "body": "`foo()`/`bar()` say nothing. Names like `onTrue()`/`onFalse()` would read better. Since only one check runs, the `[bugprone-dataflow-dead-code]` suffix can be dropped from all but the first `CHECK-MESSAGES`."
+      "line": 1,
+      "body": "The page opens with `# bugprone-dataflow-dead-code` without the MyST title directive used by `unchecked-optional-access.md`.",
+      "suggestion": "Add a `{title}` block for `clang-tidy - bugprone-dataflow-dead-code` before the heading.",
+      "suggested_comment": "AI-generated review\n\nNit: Please add a `{title}` block for `clang-tidy - bugprone-dataflow-dead-code` above the heading like the one in `unchecked-optional-access.md`."
     }
   ]
 }

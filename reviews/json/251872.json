@@ -3,166 +3,175 @@
   "version": 1,
   "pr": 251872,
   "head_sha": "a1c375ae25ddeb623711ab52387e6ac8af8289d6",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "REQUEST CHANGES",
-  "summary": "`performance-unnecessary-const-ref-param` suggests passing configured types such as `std::string_view` and `std::span` by value. Its fix-it can leave an explicit specialization without a matching primary template or turn a later declaration into a competing overload. Both examples compile with GCC before the proposed edits and fail afterward. The shorter documentation also omits when the check runs and how a called function can retain a reference to the parameter.",
+  "summary": "AI-generated review\n\n`performance-unnecessary-const-ref-param` recommends passing configured types such as `std::string_view` and `std::span` by value. The tests cover many common declarations, but the fix can still break calls and template signatures or return a dangling reference even within one translation unit.",
   "findings": [
     {
-      "id": "ast-1",
-      "suggested_comment": "Rewriting only the primary template leaves an explicit specialization or instantiation with a signature that no longer matches. Could you skip the fix when either exists? Please test both with a defined primary, since a declaration alone doesn't trigger the check.",
-      "severity": "critical",
-      "category": "AST",
-      "rules": [
-        "4.8",
-        "11.6"
-      ],
-      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
-      "side": "RIGHT",
-      "line": 394,
-      "body": "The primary template of a function template is reported and rewritten, but its explicit specializations and explicit instantiations are not. For example:\n```cpp\ntemplate <typename T> void tmpl(const View &V, T) {}\ntemplate <> void tmpl(const View &V, int) {}\n```\nAfter the fix, the primary is `tmpl(View V, T)` and the specialization still says `const View &`. Compiling that code fails with \"template-id 'tmpl<>' for 'void tmpl(const View&, int)' does not match any template declaration\". The `isExplicitTemplateSpecialization()` exclusion only stops the specialization itself from being matched. The existing `specialized` test case does not catch this because its primary template is only declared, never defined.",
-      "suggestion": "Candidates are diagnosed in `onEndOfTranslationUnit`, so every specialization is known by then. In `diagnose()`, if `Function.getDescribedFunctionTemplate()` has any specialization with `TSK_ExplicitSpecialization` or an explicit instantiation kind, either drop the fix-it or skip the parameter. Then add a test with a defined primary template plus a `template <>` specialization, and one with `template void tmpl<int>(const View &, int);`."
-    },
-    {
       "id": "ast-2",
-      "suggested_comment": "`getPreviousDecl()` misses redeclarations after the definition, so the fix can turn a later `void f(const View &);` into a competing overload and make `f(V)` ambiguous. Could you use `Function.redecls()` and add a regression test with that ordering?",
       "severity": "critical",
-      "category": "AST",
-      "rules": [
-        "4.8",
-        "11.6"
-      ],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
       "side": "RIGHT",
       "line": 394,
-      "body": "`for (const FunctionDecl *FD = &Function; FD; FD = FD->getPreviousDecl())` only reaches declarations that come before the definition. A redeclaration after the definition, such as a later `void f(const View &V);` or a friend declaration in a class defined later, is left unchanged and becomes a second overload. After the fix, `void f(View V) {}` followed by `void f(const View &V);` makes every call `f(V)` ambiguous (\"call of overloaded 'f(View&)' is ambiguous\"). The revised documentation still promises to rewrite every visible declaration.",
-      "suggestion": "Iterate over all redeclarations instead: `for (const FunctionDecl *FD : Function.redecls())`. Add a test with a redeclaration after the definition."
+      "body": "`FD = FD->getPreviousDecl()` misses declarations after the definition. In `void f(const View &V) {} void f(const View &); void g(View x) { f(x); }`, rewriting only the definition creates two overloads and makes `f(x)` ambiguous.",
+      "suggestion": "Use `Function.redecls()` and test that both signatures become by-value when the declaration comes last.",
+      "suggested_comment": "AI-generated review\n\n`getPreviousDecl()` misses a later `void f(const View &);`, making calls ambiguous after the definition changes to `void f(View V)`. Could you use `Function.redecls()` and test this ordering?"
     },
     {
-      "id": "ast-3",
-      "suggested_comment": "In a function returning `const View &`, `return Cond ? V : Other;` can leave a dangling reference after the fix. Could `mayEscape` also look through conditional arms and member accesses like `&V.Data`? Please add no-fix tests for both.",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "11.1"
-      ],
+      "id": "ast-1",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
       "side": "RIGHT",
-      "line": 79,
-      "start_line": 66,
-      "body": "`mayEscape` checks `hasUnaryOperand(Ref)`, `hasReturnValue(Ref)` and `hasInitializer(Ref)` for direct references. It misses `return Cond ? V : Other;` in a function returning `const View &`, even for default-listed types. For custom types with public fields it also misses `&V.Data` and `return V.Size;` when the function returns a reference. These uses can leave a pointer or reference to the local copy dangling.",
-      "suggestion": "Match `memberExpr(hasObjectExpression(Ref))` (possibly nested) and `conditionalOperator` arms in addition to `Ref` at these three sites, and add negative tests. If you leave it out, mention it under \"Limitations\" in the docs."
-    },
-    {
-      "id": "style-5",
-      "suggested_comment": "This recompiles every regex in `ValueTypes` for each candidate and each typedef level. Could you build the matcher once in the constructor and reuse it here?",
-      "severity": "suggestion",
-      "category": "Style",
-      "rules": [
-        "8.8"
-      ],
-      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
-      "side": "RIGHT",
-      "line": 181,
-      "body": "`isSpelledWithMemberAlias` builds `namedDecl(matchers::matchesAnyListedRegexName(ValueTypes))` on every call, once per candidate and per typedef level. `MatchesAnyListedRegexNameMatcher` constructs a new `llvm::Regex` for every entry each time.",
-      "suggestion": "Build the matcher once (for example as a member initialized in the constructor) and reuse it."
-    },
-    {
-      "id": "ast-4",
-      "suggested_comment": "These matchers collect calls and function references even in system headers, including functions with no candidate parameters. Could you reuse the unbound type matcher in `hasAnyParameter` to keep `CalleeRefs` and `FunctionRefs` smaller?",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "3.1",
-        "3.12"
-      ],
-      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
-      "side": "RIGHT",
-      "line": 333,
-      "start_line": 326,
-      "body": "The `callExpr(... declRefExpr(to(functionDecl())) ...)` and `declRefExpr(to(functionDecl()))` matchers fire for every call and every function reference in the translation unit, including system headers. Each result is stored in `CalleeRefs`/`FunctionRefs`. The header comment at `UnnecessaryConstRefParamCheck.h:58` (\"Every reference to a function that has a candidate parameter\") describes what the code is meant to do, not what it does.",
-      "suggestion": "Restrict both matchers to functions that could be candidates, for example `to(functionDecl(hasAnyParameter(parmVarDecl(hasType(lValueReferenceType(pointee(qualType(isConstQualified(), anyOf(Listed, hasCanonicalType(Listed))))))))))`, reusing the type matcher without the `bind`. That makes the comment accurate and keeps the sets small on large TUs."
+      "line": 394,
+      "body": "`isExplicitTemplateSpecialization()` excludes the specialization, not the primary. Rewriting `template<class T> void f(const View &V, T) {}` leaves `template<> void f(const View &, int) {}` or `template void f<int>(const View &, int);` without a matching template. The `specialized` test only declares the primary.",
+      "suggestion": "Check the primary's specializations before attaching edits. Test that a defined primary stays unchanged for both an explicit specialization and an explicit instantiation.",
+      "suggested_comment": "AI-generated review\n\nChanging just the primary leaves an explicit specialization or instantiation with a signature that no longer matches. Could you skip the fix in both cases and test with a defined primary rather than just a declaration?"
     },
     {
       "id": "ast-6",
-      "suggested_comment": "What if the definition sees a complete `View` but a header only forward-declares it? A caller that forwards a `const View &` from that header may no longer compile. Should we require `isCompleteAtParam` on every declaration before offering the fix?",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "11.1"
-      ],
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
       "side": "RIGHT",
       "line": 352,
-      "body": "Question: `isCompleteAtParam` only checks the parameter of the definition, but the fix also rewrites declarations in other headers (line 394). Suppose `declarations.h` only forward-declares `View`, and the `.cpp` that defines the function includes `view.h`. After the fix, a caller in another TU that only sees the forward declaration and passes along a `const View &` it received would fail to compile, because a by-value argument needs a complete type at the call. Should each rewritten declaration pass the same `isCompleteAtParam` test, and the fix-it be dropped otherwise?"
+      "body": "`!isCompleteAtParam(*Param, *Result.SourceManager, Includes)` checks only the definition. In `struct View; void f(const View &V); void g(const View &x) { f(x); } struct View {}; void f(const View &V) {}`, both declarations of `f` become by-value, but `View` is still incomplete at the call.",
+      "suggestion": "Require completeness at every declaration before offering any edits. Add this forwarding call as a no-fix test.",
+      "suggested_comment": "AI-generated review\n\nIn `struct View; void f(const View &V); void g(const View &x) { f(x); } struct View {}; void f(const View &V) {}`, the type is complete at the definition but not at the call. Could you check completeness at every declaration before offering the fix?"
+    },
+    {
+      "id": "correctness-12",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
+      "side": "RIGHT",
+      "line": 249,
+      "body": "`if (isAsciiIdentifierContinue(Next))` misses a UTF-8 parameter name immediately after `&`. For `void f(const View &π) {}`, the unnamed-parameter branch removes the preceding space as well as `&`, producing `void f(Viewπ) {}`.",
+      "suggestion": "Use the parameter name location to detect an adjacent identifier and test that the result is `void f(View π) {}`.",
+      "suggested_comment": "AI-generated review\n\n`const View &π` takes the unnamed-parameter branch and becomes `Viewπ`. Could you use the parameter location to preserve the separator before non-ASCII names?"
+    },
+    {
+      "id": "correctness-13",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
+      "side": "RIGHT",
+      "line": 366,
+      "body": "`AddressTaken.contains(C.Function->getCanonicalDecl())` compares the primary template against the distinct declaration of an instantiation. With `template<class T> void f(const View &V, T) {}` and `void (*p)(const View &, int) = &f<int>;`, changing the primary breaks the pointer initializer.",
+      "suggestion": "Record the primary template's function declaration too when a specialization has a non-call use. Test that taking `&f<int>` preserves the original signature.",
+      "suggested_comment": "AI-generated review\n\n`void (*p)(const View &, int) = &f<int>;` takes the address of the specialization, not the primary template. Could you also record its primary in `AddressTaken` so rewriting the template doesn't break the initializer?"
+    },
+    {
+      "id": "correctness-14",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
+      "side": "RIGHT",
+      "line": 398,
+      "body": "`Diag << Fixes;` does not account for competing overloads. In `void f(const View &V) {} void f(View &&); void g() { f(View{}); }`, the call selects the rvalue overload. Changing the first overload to `void f(View V)` makes the call ambiguous.",
+      "suggestion": "Withhold the fix when a sibling overload takes the same type by rvalue reference with otherwise identical parameters. Cover the rvalue call in a regression test.",
+      "suggested_comment": "AI-generated review\n\nWith `void f(const View &V) {}` and `void f(View &&);`, changing the first signature to `void f(View V)` makes `f(View{})` ambiguous. Could you suppress the fix for this overload pair?"
+    },
+    {
+      "id": "ast-3",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
+      "side": "RIGHT",
+      "line": 71,
+      "body": "`hasReturnValue(Ref)` only recognizes a direct reference after stripping parentheses and implicit casts. In `extern View Other; const View &choose(const View &V, bool B) { return B ? V : Other; }`, the true branch returns a reference to the local copy after the fix. The same problem affects `return V.Size;` in a function returning `const unsigned long &`.",
+      "suggestion": "Follow conditional arms and member accesses back to the parameter when checking for escapes. Add negative tests for both reference returns.",
+      "suggested_comment": "AI-generated review\n\nIn a function returning `const View &`, `return B ? V : Other;` can return a dangling reference after the fix. Could you follow conditional arms and member accesses like `V.Size` in `mayEscape` and test both cases?"
+    },
+    {
+      "id": "style-5",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": ["8.8"],
+      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
+      "side": "RIGHT",
+      "line": 181,
+      "body": "`namedDecl(matchers::matchesAnyListedRegexName(ValueTypes))` inside the typedef loop constructs a fresh `llvm::Regex` per pattern at each alias level, including for common aliases like `std::string_view`.",
+      "suggestion": "Build the name matcher once per check instance and reuse it for registration and alias checks.",
+      "suggested_comment": "AI-generated review\n\nThis rebuilds every regex in `ValueTypes` at each typedef level. Could you construct the matcher once per check and reuse it here and during registration?"
+    },
+    {
+      "id": "ast-4",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": ["3.1"],
+      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 326,
+      "line": 333,
+      "body": "Both registrations use `declRefExpr(to(functionDecl()))`, so `FunctionRefs` and `CalleeRefs` retain references even to functions with no parameters until the translation unit ends. The header describes only functions with candidate parameters.",
+      "suggestion": "Share a cheap prefilter such as `hasAnyParameter(parmVarDecl(hasType(lValueReferenceType())))` between the two registrations. Avoid filtering by alias spelling, which can differ across declarations.",
+      "suggested_comment": "AI-generated review\n\nBoth matchers retain references even to functions with no parameters. Could you restrict them to functions with at least one lvalue reference parameter to reduce storage?"
     },
     {
       "id": "docs-10",
-      "suggested_comment": "Could you give `count` a body in both examples? A declaration alone won't trigger the warning because the matcher requires a definition.",
       "severity": "suggestion",
       "category": "Docs",
-      "rules": [
-        "6.9"
-      ],
+      "rules": ["6.9"],
       "path": "clang-tools-extra/docs/clang-tidy/checks/performance/unnecessary-const-ref-param.md",
       "side": "RIGHT",
-      "line": 26,
-      "body": "The example shows only `size_t count(const std::string_view &Text, char C);`. The text now goes straight to \"The fix-it rewrites every declaration\", but `isDefinition()` in the matcher means the declaration alone produces no warning.",
-      "start_line": 25,
-      "suggestion": "Show a definition in both examples or explain that the check reports parameters at the function definition."
+      "line": 16,
+      "body": "`size_t count(const std::string_view &Text, char C);` alone produces no diagnostic because the matcher requires `isDefinition()`.",
+      "suggestion": "Show a function body in both examples or state that the check needs a visible definition.",
+      "suggested_comment": "AI-generated review\n\nCould you give `count` a body in both examples? A declaration alone won't trigger the warning because the matcher requires a definition."
     },
     {
       "id": "docs-11",
-      "suggested_comment": "Please mention the lifetime risk even within one translation unit. If `save(V)` stores `&V`, that pointer dangles when the function returns after the fix. This would fit under Limitations alongside the build warning.",
       "severity": "suggestion",
       "category": "Docs",
-      "rules": [
-        "6.7"
-      ],
+      "rules": ["6.7"],
       "path": "clang-tools-extra/docs/clang-tidy/checks/performance/unnecessary-const-ref-param.md",
       "side": "RIGHT",
-      "line": 45,
-      "body": "The warning that the fix-it \"may break builds if the function is used in multiple translation units\" omits a lifetime risk within one translation unit. In `void f(const std::string_view &V) { save(V); }`, `mayEscape` cannot tell whether `save` stores `&V`. After the rewrite that pointer dangles when `f` returns.",
       "start_line": 44,
-      "suggestion": "Restore a short Limitations section before Options that mentions references retained by callees alongside the warning about other translation units."
-    },
-    {
-      "id": "style-7",
-      "suggested_comment": "Is it intentional to exclude form feed and vertical tab? If so, `isSpaceOrTab` would make that clear. Otherwise we could reuse `clang::isHorizontalWhitespace`.",
-      "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "8.2"
-      ],
-      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryConstRefParamCheck.cpp",
-      "side": "RIGHT",
-      "line": 59,
-      "body": "Is `static bool isHorizontalSpace(char C) { return C == ' ' || C == '\\t'; }` intentionally limited to spaces and tabs? `clang::isHorizontalWhitespace` also accepts form feed and vertical tab. Consider `isSpaceOrTab` if the narrower behavior matters, or reuse the Clang predicate otherwise."
-    },
-    {
-      "id": "docs-9",
-      "suggested_comment": "Please hyphenate ‘cheap-to-copy types’ here and in the matching descriptions in the header and release notes.",
-      "severity": "nit",
-      "category": "Docs",
-      "rules": [
-        "6.21"
-      ],
-      "path": "clang-tools-extra/docs/clang-tidy/checks/performance/unnecessary-const-ref-param.md",
-      "side": "RIGHT",
-      "line": 6,
-      "body": "\"cheap to copy types\" is a compound adjective before a noun, so it should be \"cheap-to-copy types\". The same wording appears in `ReleaseNotes.md:200` and `UnnecessaryConstRefParamCheck.h:20`; keep all three identical (7.9) if you change it."
+      "line": 45,
+      "body": "The warning about builds involving `multiple translation units` misses a lifetime risk in one file. In `void f(const std::string_view &V) { save(V); }`, the check cannot tell whether `save` retains `&V`. After the rewrite that pointer dangles after the call.",
+      "suggestion": "Mention that users should check whether callees keep references to the parameter before applying the fix.",
+      "suggested_comment": "AI-generated review\n\nCould you mention the lifetime risk when a callee keeps a reference to the parameter? If `save(V)` stores `&V`, the pointer dangles once the call to the rewritten function ends."
     },
     {
       "id": "test-8",
-      "suggested_comment": "`Inputs/Headers/std/string` already provides `basic_string_view` and `string_view`. Could you include that and keep just the `span` mock here?",
       "severity": "nit",
-      "category": "Test",
-      "rules": [
-        "5.8"
-      ],
+      "category": "Correctness",
+      "rules": ["5.8"],
       "path": "clang-tools-extra/test/clang-tidy/checkers/performance/unnecessary-const-ref-param-default.cpp",
       "side": "RIGHT",
       "line": 5,
-      "body": "The `basic_string_view` mock is defined inline, but the shared `Inputs/Headers/std/string` mock already provides `std::basic_string_view`/`std::string_view`. Consider including it and keeping only the `span` mock inline, since there is no shared `span` header."
+      "body": "The inline `namespace std {` duplicates `basic_string_view`, `string_view`, `wstring_view` and `string` from the shared `Inputs/Headers/std/string` mock.",
+      "suggestion": "Include `<string>` and keep only the `span` mock here.",
+      "suggested_comment": "AI-generated review\n\nNit: Could you include the shared `<string>` mock for the string and view types and keep only `span` here?"
+    },
+    {
+      "id": "docs-9",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": ["6.21"],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/performance/unnecessary-const-ref-param.md",
+      "side": "RIGHT",
+      "line": 6,
+      "body": "The phrase `cheap to copy types` reads more clearly with a hyphenated modifier.",
+      "suggestion": "Use `cheap-to-copy types` here and in the matching header and release note.",
+      "suggested_comment": "AI-generated review\n\nNit: Please hyphenate `cheap-to-copy types` here and in the matching header and release note."
     }
   ]
 }

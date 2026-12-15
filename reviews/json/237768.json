@@ -2,45 +2,60 @@
   "version": 1,
   "pr": 237768,
   "head_sha": "38ab81541bb29ffc6dac2103c04023392f05fff2",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "REQUEST CHANGES",
-  "summary": "`PushLikeFunctions` maps custom insertion methods to emplacement methods and checks the temporary against the container's `value_type`. The tests cover forwarding references and inherited methods, but a configured operator can crash the diagnostic in assertion-enabled builds.",
+  "summary": "AI-generated review\n\n`PushLikeFunctions` maps custom insertion methods to emplacement methods and checks the temporary against the container's `value_type`. The tests cover forwarding references and inherited methods, but a configured operator can crash the diagnostic in assertion-enabled builds.",
   "findings": [
     {
       "id": "operator-diagnostic-name",
       "severity": "critical",
-      "category": "AST",
-      "rules": ["3.26"],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/modernize/UseEmplaceCheck.cpp",
       "line": 420,
       "side": "RIGHT",
       "body": "`Diag << PushLikeReplacement << Call->getMethodDecl()->getName();` assumes a simple identifier. With `Vector::operator()=emplaceBack`, an explicit `V.operator()(Something(1, 2))` matches when `Vector` has `using value_type = Something;` and `void operator()(Something &&);`. The qualified name retains `operator()`, but `NamedDecl::getName()` asserts `Name.isIdentifier()` or returns an empty string with assertions disabled.",
       "suggestion": "Use `getNameAsString()` for the diagnostic or exclude non-identifier methods. Add a regression for the explicit member call, not the shorthand `V(...)`.",
-      "suggested_comment": "With `Vector::operator()=emplaceBack`, an explicit `V.operator()(Something(1, 2))` can reach this diagnostic and hit the identifier assertion in `getName()`. Could you use `getNameAsString()` or filter out non-identifier methods and add a regression for that call?"
+      "suggested_comment": "AI-generated review\n\nWith `Vector::operator()=emplaceBack`, an explicit `V.operator()(Something(1, 2))` can reach this diagnostic and hit the identifier assertion in `getName()`. Could you use `getNameAsString()` or filter out non-identifier methods and add a regression for that call?"
     },
     {
       "id": "extra-mapping-separator",
       "severity": "suggestion",
-      "category": "AST",
-      "rules": ["11.6"],
+      "category": "Impl",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/modernize/UseEmplaceCheck.cpp",
       "line": 158,
       "side": "RIGHT",
       "body": "`Function.trim().empty() || Replacement.trim().empty()` accepts `Vector::append==emplaceBack`. After `Entry.split('=')`, the replacement starts with `=`, so applying the fix to the first test case produces `V.=emplaceBack(1, 2);`.",
       "suggestion": "Reject extra separators through the existing configuration diagnostic and test that a malformed entry cannot generate a fix.",
-      "suggested_comment": "A typo like `Vector::append==emplaceBack` passes this check and produces `V.=emplaceBack(1, 2);`. Could you diagnose an extra `=` here and skip that entry?"
+      "suggested_comment": "AI-generated review\n\nA typo like `Vector::append==emplaceBack` passes this check and produces `V.=emplaceBack(1, 2);`. Could you diagnose an extra `=` here and skip that entry?"
     },
     {
       "id": "implicit-construction-docs",
       "severity": "suggestion",
       "category": "Docs",
-      "rules": ["6.22"],
+      "rules": ["6.7"],
       "path": "clang-tools-extra/docs/clang-tidy/checks/modernize/use-emplace.md",
       "line": 183,
       "side": "RIGHT",
       "body": "The option says the check `only reports a call whose argument is an explicitly-constructed` temporary. With `void append(Something &&);` and a converting `Something(int)` constructor, `V.append(1)` materializes a `Something` too. The guard at `UseEmplaceCheck.cpp:385` skips this only when `IgnoreImplicitConstructors` is enabled, which it isn't by default.",
       "suggestion": "Describe the `value_type` requirement without promising explicit construction, and mention `IgnoreImplicitConstructors`. Cover the non-template overload with both settings.",
-      "suggested_comment": "`V.append(1)` can implicitly construct a `Something` for `append(Something &&)` and still match by default. Could you mention `IgnoreImplicitConstructors` here instead of saying the temporary must always be explicit?"
+      "suggested_comment": "AI-generated review\n\n`V.append(1)` can implicitly construct a `Something` for `append(Something &&)` and still match by default. Could you mention `IgnoreImplicitConstructors` here instead of saying the temporary must always be explicit?"
+    },
+    {
+      "id": "release-note-grouping",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": ["7.3"],
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "line": 381,
+      "side": "RIGHT",
+      "body": "The new `PushLikeFunctions` bullet repeats the `modernize-use-emplace` heading immediately after the null pointer fix.",
+      "suggestion": "Group both changes under one check entry with two sub-bullets, like the following `modernize-use-equals-default` entry.",
+      "suggested_comment": "AI-generated review\n\nNit: Could you group this option and the preceding null pointer fix under one `modernize-use-emplace` entry with two sub-bullets?"
     }
   ]
 }

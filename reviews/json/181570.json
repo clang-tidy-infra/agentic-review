@@ -3,262 +3,173 @@
   "version": 1,
   "pr": 181570,
   "head_sha": "49c5c13a3f621c6bfc38f23bcb269f7a350aeafe",
-  "reviewed_at": "2026-12-12",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-15",
   "verdict": "REQUEST CHANGES",
-  "summary": "The PR adds `bugprone-smart-ptr-initialization` and the alias\n`cert-mem56-cpp`. Both look for raw pointers that are handed to a second\nowning smart pointer (CERT MEM56-CPP). The check has two modes:\n\n- The default \"permissive\" mode reuses the CFG machinery of\n  `UseAfterMoveCheck`. It flags a local raw-pointer variable that is passed to\n  a second `shared_ptr`/`unique_ptr` constructor or `reset()` without being\n  reassigned in between. It also always flags `sp(this)` and\n  `sp(other.get())`.\n- `StrictMode` flags every constructor or `reset()` argument that is not a\n  `new` expression, a `release()` call, a null constant, or a ternary built\n  from those. Smart pointers with custom deleters are skipped.\n\nThe PR says the code was mostly written with AI tools, and it shows. There is\na pimpl class hierarchy with friends and virtuals that a simple `bool` would\nreplace. There is dead matcher code with a leftover \"Actually, for simplicity,\nlet's just...\" comment. Stale FIXMEs in the tests hide a real strict-mode\nfalse positive. Two problems block the merge. First, a virtual function is\ndeclared but never defined, so a Debug (`-O0`) build of clang-tidy should fail\nto link. Second, the `static` local matchers ignore the options of every check\ninstance after the first.\n\nThe tests are broad (branches, loops, lambdas, aliases, macros, templates,\nternaries, the CERT examples) and CI is green. The docs need restructuring to\nmatch the Markdown format of the other check pages.\n\nQuestion for the author: the description reports 1288 warnings on LLVM. Which\nmode was that, and how many of a sample were true double-ownership bugs? A\ncount that high in default mode suggests false positives, for example from the\n`.get()` and custom-deleter case described below.",
+  "summary": "AI-generated review\n\n`bugprone-smart-ptr-initialization` and its `cert-mem56-cpp` alias detect competing owners of a raw pointer and offer stricter checks on pointer sources. The implementation has a missing virtual definition, shares options between instances and can both miss double ownership and warn when no deletion can occur.",
   "findings": [
     {
       "id": "ast-1",
-      "suggested_comment": "Could you make `getCheckTraversalKind()` pure virtual? Without a definition for this key function, I'd expect a Debug build to fail to link the base class vtable.",
       "severity": "critical",
-      "category": "AST",
-      "rules": [
-        "8.1",
-        "11.15"
-      ],
+      "category": "Impl",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 404,
-      "body": "The base class declares\n`virtual std::optional<TraversalKind> getCheckTraversalKind() const;`\nwithout `= 0` and never defines it. Under the Itanium ABI this function is\nthe key function of `SmartPtrInitializationCheckImpl`, so no TU emits that\nclass's vtable. The inline base constructor and destructor still reference\nthe vtable. I reproduced the pattern with a 4-line program: it links with\n`g++ -O2 -fno-rtti`, which explains the green Release CI, but `g++ -O0\n-fno-rtti` fails with `undefined reference to 'vtable for Base'`. I did not\nbuild LLVM in Debug, but a Debug build of clang-tidy should hit the same\nlink error.",
-      "suggestion": "Make it pure (`... const = 0;`), or remove the hierarchy entirely (see the\ndesign suggestion below)."
+      "body": "`virtual std::optional<TraversalKind> getCheckTraversalKind() const;` is the key function of `SmartPtrInitializationCheckImpl` under the Itanium ABI but has no definition. No translation unit emits the base vtable, leaving unresolved references when an unoptimized build retains the base constructor's vtable store.",
+      "suggestion": "Make the method pure virtual with `const = 0;` since both modes override it. Check a Debug link.",
+      "suggested_comment": "AI-generated review\n\nCould you make `getCheckTraversalKind()` pure virtual? The missing key function definition leaves the base vtable undefined on Itanium ABI builds that retain the constructor's vtable store."
     },
     {
       "id": "ast-2",
-      "suggested_comment": "These statics capture the first check instance's pointer lists, so the CERT alias can silently pick up the wrong options. Please drop `static` from the matcher locals in both the constructor and `reset` helpers.",
       "severity": "critical",
-      "category": "AST",
-      "rules": [
-        "3.18"
-      ],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 46,
-      "body": "`smartPtrCtorTakingRawPointer()` and `smartPtrResetTakingRawPointer()`\n(line 58) build their matchers in function-local statics:\n`static const auto IsSharedPtr = hasAnyName(SharedPointers);`.\n`hasAnyName` copies the names, so the statics hold the `SharedPointers` /\n`UniquePointers` of whichever check instance first called the function.\nThe registered matchers and `OwnershipTransferFinder::getOwnershipTransfers`\ncall these functions, so every later instance silently uses the first\ninstance's lists. That happens when both `bugprone-smart-ptr-initialization`\nand `cert-mem56-cpp` are enabled with different `CheckOptions`, and in\nclangd when files have different `.clang-tidy` configs.",
-      "suggestion": "Drop `static` from all four locals in both functions. They are cheap to\nbuild. `IsSharedPtr`/`IsUniquePtr` only feed `IsSmartPtr`, so\n`hasAnyName` could also be called once on the concatenated list."
+      "body": "`static const auto IsSharedPtr = hasAnyName(SharedPointers);` captures the first instance's list. Both transfer helpers cache the entire matcher chain, so enabling the check and its CERT alias with disjoint pointer lists makes the second instance track the wrong types.",
+      "suggestion": "Build the constructor and reset matchers per instance, including the predicates derived from both lists. Test both names together with different options.",
+      "suggested_comment": "AI-generated review\n\nThese static matchers keep the first instance's pointer lists even if the CERT alias has different settings. Please build both transfer matchers per instance and test the two configurations together."
     },
     {
       "id": "ast-3",
-      "suggested_comment": "`HasCustomDeleterInReset` never reaches the matcher, so strict mode still warns on `p2.reset(&getA(), noop_deleter)`. Could you check the second argument against `DefaultDeleters` and re-enable the commented tests now that the mock supports this overload?",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "11.1",
-        "5.20"
-      ],
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 628,
-      "body": "In `StrictMode`, `reset()` with a custom deleter is not excluded.\n`HasCustomDeleterInReset` (which has the `hasArgument(1, anything())`\nbranch) is built but never used. `ResetCallMatcher` only checks whether the\nsmart pointer's type has a default deleter, and `std::shared_ptr<A>` always\ndoes. So `p2.reset(&getA(), noop_deleter)` warns, which contradicts the\ndocs (\"Smart pointers with custom deleters ... are always ignored in this\nmode and will never produce any diagnostics\"). The tests that would show\nthis are commented out with `// FIXME: mock shared_ptr must support reset\nwith custom deleter` (`smart-ptr-initialization-strict-mode.cpp:133`,\n`...-strict-mode-ternary.cpp:89` and `:253`). This PR already adds\n`template<typename D> void reset(T *p, D d) {}` to the mock, and\n`test_function_return_reset` in the default-deleter test uses it, so those\nFIXMEs are stale.",
-      "suggestion": "Uncomment those test lines. Then exclude `reset` calls whose second\nargument is not one of `DefaultDeleters` (mirroring\n`SharedPtrWithCustomDeleter` for the constructor). Remove\n`HasCustomDeleterInReset`/`SmartPtrWithCustomDeleterType` and the\n\"Actually, for simplicity, let's just check...\" comment at line 636."
+      "body": "Strict mode builds `HasCustomDeleterInReset` but never uses it. `SmartPtrWithDefaultDeleter` accepts the one-parameter `std::shared_ptr<A>` regardless of the call's deleter, so `p2.reset(&getA(), noop_deleter)` reaches the warning despite the documented exemption.",
+      "suggestion": "Check the second argument against `DefaultDeleters`, not just its presence. Enable the commented scalar reset cases now that the mock supports them, and keep the explicit default-deleter warning.",
+      "suggested_comment": "AI-generated review\n\nThe reset matcher ignores the deleter in `p2.reset(&getA(), noop_deleter)`. Could you check it against `DefaultDeleters` and enable the commented scalar tests now that the mock supports this overload?"
     },
     {
       "id": "ast-4",
-      "suggested_comment": "Would calling `void log(int *)` with `log(a)` between two transfers suppress the warning here? Passing the pointer by value can't reassign `a`. Could you test that case and require a non-const lvalue reference for this reinitialization path?",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "11.9",
-        "5.22"
-      ],
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
-      "line": 88,
-      "body": "Question: I think the \"non-const lvalue\" reinit treats any by-value pointer\nargument as a reinitialization, but I have not run it to confirm.\n`forEachArgumentWithParam` matches `Arg->IgnoreParenCasts()`\n(ASTMatchers.h:5258), so for `void log(int *)` the call `log(a)` strips the\n`LValueToRValue` cast and matches `DeclRefMatcher`. The parameter type\n`int *` passes `unless(parmVarDecl(hasType(references(qualType(isConstQualified())))))`.\nThe result would be that\n`std::shared_ptr<int> p1(a); log(a); std::shared_ptr<int> p2(a);` gives no\nwarning. `UseAfterMoveCheck` gets away with the same matcher because a\nby-value class argument is a `CXXConstructExpr`, which the cast stripping\ndoes not remove. A raw pointer is passed directly.",
-      "suggestion": "Require a non-const lvalue reference parameter, for example\n`parmVarDecl(hasType(lValueReferenceType(unless(pointee(isConstQualified())))))`,\nand add a by-value call between two transfers to\n`smart-ptr-initialization.cpp`."
+      "line": 90,
+      "body": "`unless(parmVarDecl(hasType(` excludes references to const but accepts by-value parameters. The pinned `forEachArgumentWithParam` strips casts before matching, so with `void observe(int *);`, `std::shared_ptr<int> a(p); observe(p); std::shared_ptr<int> b(p);` records a saving reinitialization even though the call cannot reassign the caller's pointer through its parameter.",
+      "suggestion": "Require a mutable lvalue reference in this branch. Expect a warning at `b(p)` and keep the existing `int *&` negative case.",
+      "suggested_comment": "AI-generated review\n\nA by-value `void observe(int *)` between transfers matches this condition and hides the second owner. Could you require a non-const lvalue reference here and add a by-value regression case?"
+    },
+    {
+      "id": "unevaluated-reset",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
+      "side": "RIGHT",
+      "line": 503,
+      "body": "`else if (ResetWithThisExpr)` emits directly without checking evaluation. For two `std::shared_ptr<int>` objects, `bool b = noexcept(dst.reset(src.get()));` matches `dangerous-reset` even though no reset runs. The strict matcher also accepts this call.",
+      "suggestion": "Exclude unevaluated operands from direct diagnostics in both modes. Test that the `noexcept` expression stays silent while the standalone call warns.",
+      "suggested_comment": "AI-generated review\n\n`noexcept(dst.reset(src.get()))` cannot transfer ownership but matches this branch. Could you skip unevaluated calls and test this in both modes?"
     },
     {
       "id": "ast-5",
-      "suggested_comment": "`std::shared_ptr<T>(sp.get(), [](T *) {})` won't delete the object, but permissive mode warns anyway. Could we honor custom deleters in both modes and cover a no-op deleter in the default tests?",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "11.1"
-      ],
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
-      "line": 469,
-      "body": "Permissive mode never looks at deleters. `DefaultDeleters` is only used in\nstrict mode, and the docs say custom deleters are ignored only \"when\n`StrictMode`\". So the common non-owning idiom\n`std::shared_ptr<T>(sp.get(), [](T *) {})` (or with `boost::null_deleter`)\nis flagged by `SmartPtrConstructorMatcher`. The same goes for\n`std::shared_ptr<T>(this, NoopDeleter{})`, and for two flow-sensitive\ntransfers of a local that both use a no-op deleter. These are false\npositives.",
-      "suggestion": "Apply the custom-deleter exclusion in both modes, or at least for the\n`.get()`/`this` matchers, and add permissive-mode tests with a no-op\ndeleter."
+      "line": 479,
+      "body": "`ignoringParenCasts(SmartPtrGetCallMatcher)` checks only argument zero. In default mode `std::shared_ptr<int> view(owner.get(), [](int *) {});` triggers the double-deletion warning even though the second deleter does nothing.",
+      "suggestion": "Exclude known non-deleting transfers from the direct and CFG paths. Test the empty lambda alongside the one-argument constructor that should warn.",
+      "suggested_comment": "AI-generated review\n\n`std::shared_ptr<int> view(owner.get(), [](int *) {});` cannot delete the pointee a second time. Could you account for no-op deleters in default mode and test this case?"
+    },
+    {
+      "id": "unrelated-release",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
+      "side": "RIGHT",
+      "line": 558,
+      "body": "`cxxMemberCallExpr(callee(cxxMethodDecl(hasName(\"release\"))))` trusts any method named `release`. With `struct Pool { int *release(); };`, strict mode silently accepts `std::shared_ptr<int> p(pool.release());` even though the documented exception is for unique owners.",
+      "suggestion": "Restrict the receiver to `UniquePointers` for direct and conditional arguments. Test an unrelated `Pool` alongside `std::unique_ptr`.",
+      "suggested_comment": "AI-generated review\n\nAn unrelated `Pool::release()` returning `int *` also passes this test. Could you match the receiver against the configured unique pointer types in both direct and conditional expressions?"
     },
     {
       "id": "ast-6",
-      "suggested_comment": "Could you add a note pointing to the first ownership transfer? That would save users hunting through a long function to find the other owner.",
       "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "4.3",
-        "4.4"
-      ],
+      "category": "Impl",
+      "rules": ["4.4"],
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
-      "line": 370,
-      "body": "The flow-sensitive warning is reported at the second transfer, but nothing\npoints to the first one. In long functions the user has to search for it.\n`UseAfterMoveCheck`, which this code follows, emits a \"move occurred here\"\nnote.",
-      "suggestion": "Store the first transfer in `OwnershipTransfer` and emit a note such as\n\"pointer was first passed to a smart pointer here\". Test it with\n`CHECK-MESSAGES: note:` lines (5.14)."
-    },
-    {
-      "id": "style-7",
-      "suggested_comment": "Could we store `StrictMode` as a bool and split matcher registration into two private helpers instead of keeping a virtual hierarchy? The permissive matchers all force `TK_AsIs` anyway, so the traversal override and wrappers could go too.",
-      "severity": "suggestion",
-      "category": "Style",
-      "rules": [
-        "8.2",
-        "8.4",
-        "3.5"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.h",
-      "side": "RIGHT",
-      "line": 16,
-      "body": "The `SmartPtrInitializationCheckImpl` / `...PermissiveMode` /\n`...StrictMode` hierarchy, with forward declarations and `friend`s in the\nheader, a heap-allocated `Impl`, and virtual `registerMatchers`, `check`,\n`getCheckTraversalKind` and `isStrictMode`, is a lot of machinery for one\nboolean option. It also causes the vtable problem above. Separately,\npermissive mode returns `TK_IgnoreUnlessSpelledInSource` from\n`getCheckTraversalKind()` (line 510) but wraps every matcher in\n`traverse(TK_AsIs, ...)` (lines 437, 492, 493), so the override has no\neffect.",
-      "suggestion": "Store `const bool StrictMode;` in the check, and branch to two private\n`registerStrictMatchers`/`registerPermissiveMatchers` functions (and two\n`check` paths, keyed on bound node names). Drop the\n`getCheckTraversalKind` override and the explicit `traverse()` calls,\nsince `TK_AsIs` is the default."
-    },
-    {
-      "id": "style-8",
-      "suggested_comment": "`IsSharedPtrRecord` and `IsUniquePtrRecord` look unused. Could you share the smart pointer matcher fragments and move the common ancestor check outside the constructor and `reset` alternatives?",
-      "severity": "suggestion",
-      "category": "Style",
-      "rules": [
-        "8.2",
-        "3.14"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
-      "side": "RIGHT",
-      "line": 465,
-      "body": "The code has dead and duplicated matcher code. `IsSharedPtrRecord` and\n`IsUniquePtrRecord` at lines 465-466 are unused. The\n`IsSharedPtr`/`IsUniquePtr`/`IsSmartPtr`/`IsSmartPtrRecord` block is\nrebuilt in four places. The\n`on(hasType(hasUnqualifiedDesugaredType(recordType(hasDeclaration(classTemplateSpecializationDecl(IsSmartPtr))))))`\nfragment appears three times. In the permissive matcher at lines 442-458,\nthe `anyOf(hasAncestor(compoundStmt(hasParent(lambdaExpr()...))), hasAncestor(functionDecl(...)))`\nblock is repeated in both `anyOf` arms.",
-      "suggestion": "Build these fragments once, for example as members built in\n`registerMatchers`. Move the \"containing function\" `anyOf` outside the\n`cxxConstructExpr`/`cxxMemberCallExpr` alternatives:\n`expr(anyOf(Ctor, Reset), anyOf(hasAncestor(...), hasAncestor(...)))`."
-    },
-    {
-      "id": "docs-9",
-      "suggested_comment": "The title renders twice here. Could you follow the alias page's `{title}` block and single heading, then put Options last and use `{option}` directives and links as in `use-after-move.md`?",
-      "severity": "suggestion",
-      "category": "Docs",
-      "rules": [
-        "6.6",
-        "6.4",
-        "6.10"
-      ],
-      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
-      "side": "RIGHT",
-      "line": 1,
-      "body": "The page does not follow the format of the other converted check pages or\nof its own alias page. `# clang-tidy - bugprone-smart-ptr-initialization`\nfollowed by `## bugprone-smart-ptr-initialization` renders as two visible\nheadings. The other pages (and `cert/mem56-cpp.md` in this PR) use a\n`` ```{title} clang-tidy - ... ``` `` block and a single `# name` heading.\nOptions are written as bold bullets (`- **SharedPointers**`) instead of the\n`` ```{option} SharedPointers `` directive that `use-after-move.md` uses,\nand references such as `` `StrictMode` `` and `` `DefaultDeleters` `` are\nplain backticks instead of the {option} role. The `## Options` section\n(line 27) comes before `## Limitations` (line 62) and `## References`.",
-      "suggestion": "Use the `{title}` block plus `# bugprone-smart-ptr-initialization`, one\n`{option}` directive per option, and the {option} role for references.\nMove `## Options` to the end."
-    },
-    {
-      "id": "docs-10",
-      "suggested_comment": "Could you show that permissive mode also warns when a constructor or `reset` takes `this` or `other.get()` directly? It would help to show the safe alternatives alongside the warnings, like `shared_from_this()` or copying the existing smart pointer.",
-      "severity": "suggestion",
-      "category": "Docs",
-      "rules": [
-        "6.8",
-        "6.9"
-      ],
-      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
-      "side": "RIGHT",
-      "line": 11,
-      "body": "The page does not mention that permissive mode also unconditionally flags\n`std::shared_ptr<T>(this)`, `sp.reset(this)` and\n`std::shared_ptr<T>(other.get())` (the `dangerous-ctor`/`dangerous-reset`\nmatchers). The tests cover these cases, the docs don't. The only example\nshows bad code with no fix.",
-      "suggestion": "Document all three detected patterns, and for each show the fix: copy the\nexisting smart pointer, use `std::make_shared`/`std::make_unique`, or use\n`enable_shared_from_this`/`shared_from_this()` (as in the CERT compliant\nexamples in `cert/mem56-cpp.cpp`)."
+      "line": 548,
+      "body": "`emitDiagnostic(*Transfer, &Check);` identifies only the second transfer. For transfers in different branches the user must reconstruct which earlier owner the CFG found.",
+      "suggestion": "Pass the first transfer location to the diagnostic, emit a note there and check both locations with `CHECK-NOTES`.",
+      "suggested_comment": "AI-generated review\n\nCould you add a note pointing to the first transfer and check its location with `CHECK-NOTES`? That would help identify the competing owner across branches."
     },
     {
       "id": "test-11",
-      "suggested_comment": "Does strict mode still catch `using ptr_a_t = A *;` without desugaring the type? Please add a case for that and a run with custom pointer and deleter lists. It would also be good to exercise `boost::shared_ptr` and a transfer in a header.",
       "severity": "suggestion",
-      "category": "Test",
-      "rules": [
-        "5.22",
-        "robust-check"
-      ],
+      "category": "Correctness",
+      "rules": ["5.22"],
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/smart-ptr-initialization.cpp",
       "side": "RIGHT",
       "line": 1,
-      "body": "Several matcher paths and options are untested:\n- The `SharedPointers`/`UniquePointers`/`DefaultDeleters` options have no\n  test with a custom type, and the default `::boost::shared_ptr` is not\n  exercised.\n- Strict mode has no test with a typedef'd pointer. Its\n  `PointerArg = expr(anyOf(hasType(pointerType()), hasType(arrayType())))`\n  (line 572) lacks the `hasUnqualifiedDesugaredType` that the permissive\n  comment at line 417 says is needed for `using ptr_a_t = A*;`, so I expect\n  a false negative there.\n- No test puts the matched code in a header.\n- No test has a by-value call between two transfers (see above).",
-      "suggestion": "Add a RUN line with custom `SharedPointers`/`UniquePointers` values, a\nstrict-mode `ptr_a_t` case, and a header case."
+      "body": "The runs vary `StrictMode` but never supply a custom `DefaultDeleters` list. The explicit `std::default_delete` cases would still pass if the check ignored that option.",
+      "suggestion": "Pass `MyDelete<int>{}` to a shared pointer constructor with a local raw pointer in strict mode. Expect silence by default and a warning with `DefaultDeleters` set to `::MyDelete`.",
+      "suggested_comment": "AI-generated review\n\nCould you test a custom deleter in strict mode both with and without its name in `DefaultDeleters`? Only the listed case should warn for a local raw pointer."
     },
     {
-      "id": "test-12",
-      "suggested_comment": "Please translate or drop this comment and keep the global pointer examples as live code with a FIXME. Could you also spell out what's missing from the array `release()` mock or fix it and enable those tests?",
+      "id": "docs-10",
       "severity": "suggestion",
-      "category": "Test",
-      "rules": [
-        "5.20",
-        "6.23",
-        "6.27"
-      ],
-      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/smart-ptr-initialization.cpp",
+      "category": "Docs",
+      "rules": ["6.8"],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
       "side": "RIGHT",
-      "line": 286,
-      "body": "The tests contain leftovers that should be cleaned up:\n- A non-English comment: `// Это должно вызвать предупреждение`.\n- A `/* ... */` block of commented-out global-scope tests at lines 355-369\n  under `// FIXME: support it`.\n- `// FIXME: WTF with our mock unique_ptr?` with commented-out `release()`\n  tests in `smart-ptr-initialization-strict-mode-array.cpp:36` and `:81`.",
-      "suggestion": "Translate or remove the comment. Keep the global-pointer false negative\nas live code with a `FIXME` (it is a documented limitation and needs no\nCHECK line). Fix the mock for `unique_ptr<T[]>::release()`, or state\nplainly what is missing."
+      "line": 23,
+      "body": "The example ends at `std::shared_ptr<int> p2(i);` without showing how to share ownership. It also omits the default warnings for `this` and `other.get()` that need no previous local transfer.",
+      "suggestion": "Show `std::shared_ptr<int> p2(p1);` and explain when to copy the existing owner or use `shared_from_this()`.",
+      "suggested_comment": "AI-generated review\n\nPlease show `std::shared_ptr<int> p2(p1);` as the safe alternative. Could you also explain the default warnings for `this` and `other.get()`?"
     },
     {
-      "id": "ast-13",
-      "suggested_comment": "Calling `A[10]` a raw pointer is misleading. Could we just say `passing %0` and use `ownership transfer` instead of `construction` in the loop note so it covers `reset()` too?",
-      "severity": "nit",
-      "category": "AST",
-      "rules": [
-        "4.2"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
+      "id": "docs-9",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["6.4"],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
       "side": "RIGHT",
-      "line": 370,
-      "body": "For array arguments the message reads \"passing a raw pointer 'A[10]' to\n'std::shared_ptr<A[]>' constructor\". The note at line 391 says \"the second\nconstruction happens in a later loop iteration\" even when the transfer is a\n`reset()` call.",
-      "suggestion": "Consider \"passing %0 ...\" or a `%select`, and \"ownership transfer\" instead\nof \"construction\" in the note."
-    },
-    {
-      "id": "style-14",
-      "suggested_comment": "Could you use `IgnoreImplicit()` and `IgnoreParens()` rather than stripping wrappers by hand? A message like `expected a conditional operator` would also make the `Cond` assertion clearer.",
-      "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "8.2",
-        "11.16"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
-      "side": "RIGHT",
-      "line": 329,
-      "body": "`stripWrappers` hand-rolls what `Expr::IgnoreImplicit()` combined with\n`IgnoreParens()` already does. Also, `assert(Cond);` at line 703 has no\nmessage.",
-      "suggestion": "Use the existing `Expr` helpers, and write\n`assert(Cond && \"expected a conditional operator\")`."
+      "line": 29,
+      "body": "Bold bullets such as `- **SharedPointers**` do not define MyST option targets, and the references to `StrictMode` and `DefaultDeleters` are plain code spans.",
+      "suggestion": "Define each option with an `{option}` directive and link the references with the corresponding role.",
+      "suggested_comment": "AI-generated review\n\nCould you define these options with MyST `{option}` directives so the references to `StrictMode` and `DefaultDeleters` can link to them?"
     },
     {
       "id": "test-15",
-      "suggested_comment": "The mock already has move assignment, and `keep = a` only needs copy assignment. Please drop the `const shared_ptr&&` overload and match the surrounding spacing on `shared_ptr &operator=(const shared_ptr &)`.",
       "severity": "nit",
-      "category": "Test",
-      "rules": [
-        "5.8"
-      ],
+      "category": "Correctness",
+      "rules": ["5.8"],
       "path": "clang-tools-extra/test/clang-tidy/checkers/Inputs/Headers/std/memory",
       "side": "RIGHT",
       "line": 89,
-      "body": "The added `shared_ptr& operator= (const shared_ptr&&)` is an unusual\nsignature. The mock already has `shared_ptr &operator=(shared_ptr &&)` a\nfew lines below. Only the copy assignment is needed for `keep = a`.",
-      "suggestion": "Drop the `const shared_ptr&&` overload and format the copy assignment like\nthe surrounding code (`shared_ptr &operator=(const shared_ptr &)`)."
-    },
-    {
-      "id": "test-16",
-      "suggested_comment": "Could you change `smaprt` to `smart` in both test names and `discowered` to `discovered` in the permissive test?",
-      "severity": "nit",
-      "category": "Test",
-      "rules": [
-        "5.17",
-        "6.21"
-      ],
-      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/smart-ptr-initialization-strict-mode-ternary.cpp",
-      "side": "RIGHT",
-      "line": 40,
-      "body": "There are typos in test names: `test_smaprt_ptr_constructor` (also\n`test_smaprt_ptr_reset` at line 93), and `test_discowered_in_wild` in\n`smart-ptr-initialization.cpp:458`."
+      "body": "`shared_ptr& operator= (const shared_ptr&&)` adds a nonstandard overload to the shared mock. It already has move assignment, and `keep = a;` needs only copy assignment.",
+      "suggestion": "Drop the const-rvalue overload and keep the copy assignment.",
+      "suggested_comment": "AI-generated review\n\nNit: Could you drop the `const shared_ptr&&` overload? The mock already has move assignment and `keep = a;` only needs the copy overload."
     },
     {
       "id": "docs-17",
-      "suggested_comment": "Please mention that `StrictMode` also accepts null constants and ternaries of allowed expressions. Could you clean up the stray `, which`, the repeated limitations wording and the missing verb in `when StrictMode`? Please also use the alias page's CERT link, trim trailing spaces and add a final newline.",
       "severity": "nit",
       "category": "Docs",
-      "rules": [
-        "6.21",
-        "6.20"
-      ],
+      "rules": ["6.21"],
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
       "side": "RIGHT",
-      "line": 75,
-      "body": "There are several wording and formatting slips:\n- Line 76 starts with a stray `, which`.\n- \"This version of check does not ...\" is repeated three times.\n- \"ignored when `StrictMode`\" (line 45) is missing a verb.\n- Lines 30, 36, 41, 48, 52 and 57 have trailing whitespace (Markdown hard\n  breaks).\n- The file has no final newline.\n- The References link uses the retired `wiki.sei.cmu.edu` URL, while\n  `cert/mem56-cpp.md` uses `cmu-sei.github.io`.\n- The `StrictMode` description lists `new` and `release()` as the only\n  allowed sources, but null constants and ternaries of those are also\n  accepted.",
-      "suggestion": "Fix these, for example \"The check does not currently track ...\". Use\nthe same CERT URL on both pages."
+      "line": 49,
+      "body": "“only allows raw pointers from `new` expressions or” leaves out accepted conditional expressions such as `flag ? new A() : nullptr`.",
+      "suggestion": "Mention null constants and nested conditionals whose branches are all allowed.",
+      "suggested_comment": "AI-generated review\n\nNit: Could you mention that strict mode also accepts null constants and conditionals such as `flag ? new A() : nullptr`?"
     }
   ]
 }

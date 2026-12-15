@@ -3,8 +3,9 @@
   "version": 1,
   "pr": 249248,
   "head_sha": "819915c12e292301ed8e51744f7a5ce655320293",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "APPROVE",
-  "summary": "`concurrency-mt-unsafe` now requires `hasExternalFormalLinkage()` in addition to a listed function name. The regression test pairs calls to external `sleep` and `gmtime` with calls to anonymous-namespace functions of the same signatures, and covers a file-local `static` overload of `dirname`.",
+  "summary": "AI-generated review\n\n`concurrency-mt-unsafe` now requires `hasExternalFormalLinkage()` as well as a listed name. This excludes the anonymous-namespace and file-local functions in the regression test while preserving warnings for external `sleep`, `gmtime` and `dirname`.",
   "findings": []
 }

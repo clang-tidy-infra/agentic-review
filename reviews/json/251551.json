@@ -3,88 +3,36 @@
   "version": 1,
   "pr": 251551,
   "head_sha": "216404dd0a0b06ee497d4a3ff7339710401fb3de",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
-  "verdict": "APPROVE",
-  "summary": "`bugprone-unchecked-expected-access` uses dataflow analysis to warn when it cannot prove that a `std::expected` or `tl::expected` holds the value or error being accessed. `IgnoreValueCalls` suppresses warnings for `value()` without disabling checks on dereferences or `error()`. The smoke tests cover both expected types and distinguish guarded from unguarded access. The remaining documentation, coverage and style issues are nonblocking.",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\n`bugprone-unchecked-expected-access` checks value and error accesses on `std::expected` and `tl::expected`. The constructor matcher misses an unchecked access when the call itself initializes a reference member.",
   "findings": [
     {
-      "id": "docs-1",
-      "suggested_comment": "The release notes explain the guard requirement nicely. Could you use that same sentence in the class comment and the check page after the note?",
-      "severity": "suggestion",
-      "category": "Docs",
-      "rules": [
-        "7.9",
-        "6.1"
-      ],
-      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "id": "correctness-7",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/bugprone/UncheckedExpectedAccessCheck.cpp",
       "side": "RIGHT",
-      "line": 177,
-      "body": "The\nthree one-line descriptions of the check do not match. The release notes\nsay \"Finds accesses to the value (or error) of a `std::expected` or\n`tl::expected` object that are not guarded by a check that the object holds\na value (or error).\" The check doc\n(`unchecked-expected-access.md:10`) says \"This check identifies unsafe\naccesses to values and errors contained in ...\". The class comment\n(`UncheckedExpectedAccessCheck.h:17`) says \"Warns when the code is\naccessing the value (or error) of a ... without assuring that it contains a\nvalue (or error).\"",
-      "suggestion": "Pick one sentence and use it in all three places. The release-notes\nwording works well for this. Using it in the doc paragraph would also\ndrop the \"This check ...\" opening. The `*Note*` paragraph above it can\nstay, because it matches `unchecked-optional-access.md`."
-    },
-    {
-      "id": "test-2",
-      "suggested_comment": "Does anything in this test require C++17? The mock looks compatible with `-std=c++11-or-later`, which would also cover `tl::expected` users on C++11 and C++14.",
-      "severity": "suggestion",
-      "category": "Test",
-      "rules": [
-        "5.4"
-      ],
-      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/unchecked-expected-access-tl.cpp",
-      "side": "RIGHT",
-      "line": 1,
-      "body": "This test uses `-std=c++17-or-later`. The check only requires\n`LangOpts.CPlusPlus`, and `tl::expected` exists to support C++11/14/17. The\nmock (`auto map(F &&f) const -> expected<decltype(f(**this)), E>`) and the\ntest body (non-generic lambdas) seem to be valid C++11.",
-      "suggestion": "Use `-std=c++11-or-later` unless something here really needs C++17, so the\npre-C++17 modes that `tl::expected` users are on get coverage."
-    },
-    {
-      "id": "style-3",
-      "suggested_comment": "Could you move the constructor and `storeOptions` definitions to the `.cpp` like `UncheckedOptionalAccessCheck` does?",
-      "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "8.1"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/UncheckedExpectedAccessCheck.h",
-      "side": "RIGHT",
-      "line": 27,
-      "body": "The constructor, which reads `Options.get(\"IgnoreValueCalls\", false)`, and\nthe `storeOptions` override at line 33 are defined inline in the header.\n`UncheckedOptionalAccessCheck` declares both in its header and defines them\nin the `.cpp`. Consider moving them there too."
+      "line": 40,
+      "body": "`withInitializer(HasExpectedCallDescendant)` searches below the initializer expression, not at its root. In `struct S { const int &r; S(const std::expected<int, int> &e) : r(e.error()) {} };` the call returns `const int &` and binds directly to `r`. Unlike the test's `int x;` initialized by `x(*e)`, there is no lvalue-to-rvalue conversion above the call. The empty body cannot trigger analysis either, so the unchecked error access goes undiagnosed.",
+      "suggestion": "Match the call itself as well as descendants with `withInitializer(expr(anyOf(Call, hasDescendant(Call))))`, where `Call` is `UncheckedExpectedAccessModel::callToExpectedClass()`. Add the reference case expecting a warning at `error`.",
+      "suggested_comment": "AI-generated review\n\nIn `struct S { const int &r; S(const std::expected<int, int> &e) : r(e.error()) {} };`, the call is the initializer itself, so `hasDescendant` misses it. Could you match the root as well and add a test expecting a warning at `error`?"
     },
     {
       "id": "docs-5",
-      "suggested_comment": "`swap` returns `void`, so there's no result to check. Please describe it separately: the analysis doesn't track how swapping changes the state of either object.",
       "severity": "nit",
       "category": "Docs",
-      "rules": [
-        "6.21"
-      ],
+      "rules": ["6.21"],
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/unchecked-expected-access.md",
       "side": "RIGHT",
-      "line": 64,
-      "body": "The phrase \"`swap`, `and_then` and `or_else` are not modeled yet, so accessing their result without a check of its own is diagnosed\" treats all three operations alike. `swap` returns `void`. Describe its effect separately: the analysis does not model how `swap` changes the state of the two objects."
-    },
-    {
-      "id": "test-6",
-      "suggested_comment": "Could you add an unguarded access through `#define DEREF(x) *x` to check where the warning lands for a macro expansion?",
-      "severity": "nit",
-      "category": "Test",
-      "rules": [
-        "robust-check"
-      ],
-      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/unchecked-expected-access.cpp",
-      "body": "No test covers an access spelled inside a macro, for example\n`#define DEREF(x) *x`. One such case would pin down where the warning is\nreported when `Diag.Loc` points into a macro expansion. Optional for a\nsmoke test."
-    },
-    {
-      "id": "style-4",
-      "suggested_comment": "How about adding `/// Options for UncheckedExpectedAccessDiagnoser.` above the struct to match the other types in this header?",
-      "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "6.24"
-      ],
-      "path": "clang/include/clang/Analysis/FlowSensitive/Models/UncheckedExpectedAccessModel.h",
-      "side": "RIGHT",
-      "line": 71,
-      "body": "Every other type in this header has a `///` doc comment, but the new\n`struct UncheckedExpectedAccessModelOptions {` has only a field comment.\nConsider adding a one-line `///` comment such as \"Options for\n`UncheckedExpectedAccessDiagnoser`.\""
+      "start_line": 64,
+      "line": 65,
+      "body": "The phrase “accessing their result” includes `swap`, which returns `void`. The limitation concerns the state of the two objects after the swap.",
+      "suggestion": "Describe `swap` separately and keep the result guidance for `and_then` and `or_else`.",
+      "suggested_comment": "AI-generated review\n\nNit: `swap` returns `void`, so there is no result to check. Could you describe the effect on the two objects separately from `and_then` and `or_else`?"
     }
   ]
 }

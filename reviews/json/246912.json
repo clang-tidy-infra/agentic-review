@@ -2,33 +2,47 @@
   "version": 1,
   "pr": 246912,
   "head_sha": "9af2671b00dff1ab5cb69e0a523c76c48edea238",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "REQUEST CHANGES",
-  "summary": "The shared name matcher now retries patterns containing `<` against class specializations with their template arguments. The fallback always prints a qualified name, so anchored unqualified patterns still fail for templates in namespaces.",
+  "summary": "AI-generated review\n\nThe shared matcher retries `AllowedTypes` patterns containing `<` against a specialization with its template arguments. The fallback includes the namespace even when the pattern requests an unqualified name, so an exact match can still trigger a warning.",
   "findings": [
     {
       "id": "unqualified-specialization",
       "severity": "critical",
-      "category": "AST",
-      "rules": ["11.1"],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/utils/Matchers.h",
       "side": "RIGHT",
       "line": 147,
       "body": "`ND.getNameForDiagnostic(OS, ND.getASTContext().getPrintingPolicy(), true);` ignores `MatchUnqualified`. For `lib::Allowed<Other>` with global `Other`, the pattern `^Allowed<Other>$` sees first `Allowed` and then `lib::Allowed<Other>`. Neither matches, so the check warns despite the documented rule that entries without `::` match only the type name.",
       "suggestion": "Pass `Mode != MatchMode::MatchUnqualified` as the qualification flag. Keep the leading `::` for fully qualified patterns and test an anchored unqualified pattern against a namespaced template.",
-      "suggested_comment": "Could you pass `Mode != MatchMode::MatchUnqualified` instead of `true` here? Otherwise `^Allowed<Other>$` sees `lib::Allowed<Other>` rather than `Allowed<Other>` and fails to suppress the warning. Please cover that case with a namespaced template."
+      "suggested_comment": "AI-generated review\n\nCould you pass `Mode != MatchMode::MatchUnqualified` instead of `true` here? Otherwise `^Allowed<Other>$` sees `lib::Allowed<Other>` rather than `Allowed<Other>` and fails to suppress the warning. Please cover that case with a namespaced template."
     },
     {
       "id": "nested-alias-coverage",
       "severity": "suggestion",
-      "category": "Test",
+      "category": "Correctness",
       "rules": ["5.3", "5.22"],
       "path": "clang-tools-extra/test/clang-tidy/checkers/performance/unnecessary-value-param-allowed-template-types.cpp",
       "side": "RIGHT",
       "line": 2,
       "body": "`Allowed<Expensive>;Regexed<.*>;Expensive` only exercises global types with simple arguments. It does not verify the new documentation's distinction between `Foo<std::basic_string<char>>` and `Foo<std::string>` or the fully qualified fallback.",
       "suggestion": "Define `types::Text` as an alias for `types::Buffer<Other>` using a local class template with a member of the argument type. Check that `^Allowed<types::Buffer<Other>>$` suppresses a warning for `Allowed<types::Text>` while an alias-only pattern for a different wrapper does not. Include a leading `^::` case too.",
-      "suggested_comment": "Could you mirror the documented string example with a local alias for a nested specialization? Check that the underlying spelling matches and the alias spelling does not, and include a `^::` pattern to exercise fully qualified matching."
+      "suggested_comment": "AI-generated review\n\nCould you mirror the documented string example with a local alias for a nested specialization? Check that the underlying spelling matches and the alias spelling does not, and include a `^::` pattern to exercise fully qualified matching."
+    },
+    {
+      "id": "shared-matcher-release-note",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["7.5"],
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "side": "RIGHT",
+      "line": 412,
+      "body": "The entry names only `performance-unnecessary-value-param`, but `performance-unnecessary-copy-initialization` also calls the changed matcher for `AllowedTypes` and `ExcludedContainerTypes`. Users of those options can see warnings disappear too.",
+      "suggestion": "Describe specialization matching as a shared change and mention the affected copy-initialization options.",
+      "suggested_comment": "AI-generated review\n\nCould you mention that the matcher also affects `AllowedTypes` and `ExcludedContainerTypes` in `performance-unnecessary-copy-initialization`? Patterns with template arguments can now suppress warnings there too."
     }
   ]
 }

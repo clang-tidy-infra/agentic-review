@@ -3,22 +3,9 @@
   "version": 1,
   "pr": 251325,
   "head_sha": "a4e417161d2b7c0e36f671988739b49c0fb6bdee",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "APPROVE",
-  "summary": "`bugprone-exception-escape` now rejects deleted definitions with `unless(isDeleted())` before any matcher branch can send them to the exception analyzer. The existing test runs the new deleted move constructors, move assignment operators and destructors under all three option values while retaining expected warnings for non-deleted functions.",
-  "findings": [
-    {
-      "id": "release-note-option-values",
-      "severity": "nit",
-      "category": "Docs",
-      "rules": ["6.22"],
-      "path": "clang-tools-extra/docs/ReleaseNotes.md",
-      "side": "RIGHT",
-      "start_line": 238,
-      "line": 239,
-      "body": "The release note says ``functions when {option}`TreatFunctionsWithoutSpecificationAsThrowing` is enabled.`` The option takes `None`, `OnlyUndefined` or `All`, not a Boolean.",
-      "suggestion": "Replace “is enabled” with “is set to `OnlyUndefined` or `All`” to identify the configurations that produced false positives.",
-      "suggested_comment": "Could you say “is set to `OnlyUndefined` or `All`” instead of “is enabled”? That tells readers which settings produced the false positives."
-    }
-  ]
+  "summary": "AI-generated review\n\n`bugprone-exception-escape` now rejects deleted definitions with `unless(isDeleted())` before any matcher branch can send them to the exception analyzer. The existing test runs the new deleted move constructors, move assignment operators and destructors under all three option values while retaining expected warnings for non-deleted functions.",
+  "findings": []
 }

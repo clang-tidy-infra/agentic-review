@@ -3,31 +3,33 @@
   "version": 1,
   "pr": 242936,
   "head_sha": "9f3f03a760d0fe5a72133106555e022a5a72e80a",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "COMMENT",
-  "summary": "The check still warns but withholds both brace insertions when their locations fall in different recorded preprocessor regions. The regression test checks both macro settings against each fixed output, but the directive record skips system headers.",
+  "summary": "AI-generated review\n\nThe check still warns but withholds both brace insertions when their locations fall in different recorded preprocessor regions. The regression test checks both macro settings against each fixed output, but the directive record skips system headers.",
   "findings": [
     {
       "id": "system-header-regions",
       "severity": "suggestion",
-      "category": "AST",
-      "rules": ["4.8"],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/readability/BracesAroundStatementsCheck.cpp",
       "side": "RIGHT",
       "start_line": 179,
       "line": 181,
       "body": "`if (!ConditionalDirectiveRecord->areInDifferentConditionalDirectiveRegion(` treats matching regions as safe, but `PPConditionalDirectiveRecord::addCondDirectiveLoc` ignores system headers (`clang/lib/Lex/PPConditionalDirectiveRecord.cpp:65-67`). With `--system-headers --header-filter=.*`, put the test's `conditional_body` in an `-isystem` header. Neither directive boundary is recorded, so fixing with `-DFOO=1` can still put `{` after `if (i > 0)` and `}` after `foo();`, leaving an unmatched `{` with `-UFOO`.",
       "suggestion": "Consider withholding the pair when either insertion is in a system header. Add a header regression that keeps the diagnostic and checks the source stays unchanged.",
-      "suggested_comment": "`PPConditionalDirectiveRecord` skips directives in system headers, so `conditional_body` in an `-isystem` header can still get an unmatched brace when `--system-headers` is enabled and `FOO` changes. Could we skip the fix when either insertion is in a system header and cover that case in a header test?"
+      "suggested_comment": "AI-generated review\n\n`PPConditionalDirectiveRecord` skips directives in system headers, so `conditional_body` in an `-isystem` header can still get an unmatched brace when `--system-headers` is enabled and `FOO` changes. Could we skip the fix when either insertion is in a system header and cover that case in a header test?"
     },
     {
       "id": "title-check-name",
       "severity": "nit",
-      "category": "Style",
+      "category": "Docs",
       "rules": ["10.6"],
       "body": "`[clang-tidy] Avoid brace fixes across conditional compilation regions` omits the check name.",
       "suggestion": "Use `[clang-tidy] Avoid cross-region fixes in readability-braces-around-statements`.",
-      "suggested_comment": "Could you include `readability-braces-around-statements` in the title so the fix is easy to find by check name?"
+      "suggested_comment": "AI-generated review\n\nNit: Could you include `readability-braces-around-statements` in the title so the fix is easy to find by check name?"
     }
   ]
 }

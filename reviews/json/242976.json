@@ -2,9 +2,10 @@
   "version": 1,
   "pr": 242976,
   "head_sha": "4621830a09729bc4338911d5ed3de548375147bd",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "COMMENT",
-  "summary": "The new paragraph explains why a coroutine that retains only an `F&&` can invoke a lambda too late. That warning fits the by-value `this auto` example, but the option also exempts reference parameters that never copy the closure.",
+  "summary": "AI-generated review\n\nThe new paragraph explains why a coroutine that retains only an `F&&` can invoke a lambda too late. That warning fits the by-value `this auto` example, but the option also exempts reference parameters that never copy the closure.",
   "findings": [
     {
       "id": "by-value-closure-lifetime",
@@ -17,16 +18,16 @@
       "line": 73,
       "body": "“The closure object is copied into the frame” and “still copies from a destroyed closure” assume a by-value explicit object parameter. The matcher exempts every explicit object member function. With `this auto&`, even a call made while the closure is alive can leave a dangling reference if the coroutine accesses captures after the closure dies.",
       "suggestion": "Introduce the paragraph with “For a by-value explicit object parameter such as `this auto`” and note that `this auto&` keeps a reference, so the closure must stay alive through the last access to its captures.",
-      "suggested_comment": "Could you scope the copy explanation to a by-value parameter like `this auto`? The check also exempts `this auto&`, which keeps a reference and needs the closure to stay alive through the last access to its captures."
+      "suggested_comment": "AI-generated review\n\nCould you scope the copy explanation to a by-value parameter like `this auto`? The check also exempts `this auto&`, which keeps a reference and needs the closure to stay alive through the last access to its captures."
     },
     {
       "id": "title-check-name",
       "severity": "nit",
-      "category": "Style",
+      "category": "Docs",
       "rules": ["10.6"],
       "body": "“Qualify the AllowExplicitObjectParameters rationale” names the option but not the check.",
       "suggestion": "For example: `[clang-tidy] Clarify lifetime limits in cppcoreguidelines-avoid-capturing-lambda-coroutines`.",
-      "suggested_comment": "Could you include `cppcoreguidelines-avoid-capturing-lambda-coroutines` in the title so the change is easier to find by check name?"
+      "suggested_comment": "AI-generated review\n\nNit: Could you include `cppcoreguidelines-avoid-capturing-lambda-coroutines` in the title so the change is easier to find by check name?"
     }
   ]
 }

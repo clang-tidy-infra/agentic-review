@@ -3,133 +3,96 @@
   "version": 1,
   "pr": 228604,
   "head_sha": "568081d8171862925a16286566f7f89e1f3a5aa1",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "REQUEST CHANGES",
-  "summary": "The new `bugprone-rethrow-caught-exception` check detects throws that copy or move exceptions caught by reference and recommends a bare `throw;`. The check handles many subtle AST cases correctly, but its fix-it can produce uncompilable source when preprocessor directives occur inside the replacement range.",
+  "summary": "AI-generated review\n\nThe new check recommends a bare `throw;` when code copies or moves an exception caught by reference. The fix can remove an opening preprocessor directive and leave the source uncompilable.",
   "findings": [
     {
       "id": "ast-1",
-      "suggested_comment": "If `e` is inside `#if 1`, the fix can delete the opening directive and leave an unmatched `#else` and `#endif`. Could you check the whole range with `rangeContainsExpansionsOrDirectives()` and the operand's macro locations before offering a fix? Please test that this case and `throw (ID(e));` stay unchanged.",
       "severity": "critical",
-      "category": "AST",
-      "rules": [
-        "4.8"
-      ],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
       "side": "RIGHT",
       "line": 129,
-      "body": "`utils::rangeContainsMacroExpansion(Throw->getSourceRange(), &SM)` checks the range endpoints but does not detect intervening preprocessor directives. I independently reproduced this with the supplied `clang-tidy -fix` on valid C++:\n\n```cpp\nvoid f() {\n  try {} catch (int &e) {\n    throw\n#if 1\n      e\n#else\n      42\n#endif\n      ;\n  }\n}\n```\n\nThe replacement at line 136 removes `#if 1` and `e`, leaving `#else` and `#endif` unmatched. Clang accepts the original and rejects the fixed source with both `#else without #if` and `#endif without #if`. I also confirmed that `throw (ID(e));` with `#define ID(x) x` is rewritten despite the stated intention to avoid macro expansions.",
-      "suggestion": "Retain the diagnostic but suppress the fix when `utils::lexer::rangeContainsExpansionsOrDirectives()` detects directives in the replacement range. Check the matched operand's macro locations as well. Add regression cases for conditional compilation and parenthesized macro operands that verify the original source remains unchanged."
-    },
-    {
-      "id": "ast-2",
-      "suggested_comment": "Should we skip the fix for reference-to-pointer catches? If an `int *` is caught as `void *const &p`, replacing `throw p;` with `throw;` can send it to a different outer handler.",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "11.1"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
-      "side": "RIGHT",
-      "line": 120,
-      "body": "Should reference-to-pointer catches receive automatic fixes? `CaughtCanon != ThrownCanon` compares the catch parameter with the throw operand, but the handler itself can bind to a converted pointer temporary. I verified that throwing an `int *`, catching it as `void *const &p`, and executing `throw p;` reaches an outer `catch (void *)`. After applying the fix, the same program reaches `catch (int *)` instead.",
-      "suggestion": "Consider withholding automatic fixes for reference-to-pointer catches where handler matching can introduce a pointer conversion, or document this behavior explicitly if intentional."
-    },
-    {
-      "id": "ast-3",
-      "suggested_comment": "`throw std::move(e);` can trigger this even when the copy constructor is deleted. Could the warning say we're throwing a new exception rather than a copy?",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "4.4"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
-      "side": "RIGHT",
-      "line": 124,
-      "body": "The diagnostic says `\"throwing a copy of the caught %0 exception\"` even when `MoveOfVar` matches a move-only exception. I reproduced this with a deleted copy constructor, a defaulted move constructor, and `throw std::move(e);`.",
-      "suggestion": "Use wording that covers both operations, such as “throwing a new exception from the caught %0 exception; use a bare 'throw' to rethrow the original exception”."
+      "body": "`utils::rangeContainsMacroExpansion(Throw->getSourceRange(), &SM)` checks macro locations at the endpoints, not directives between them. Both `throw` and `e` below are file tokens. Replacing the range through `e` with `throw` deletes `#if 1` but leaves `#else` and `#endif` unmatched.\n\n```cpp\nvoid f() {\n  try {} catch (int &e) {\n    throw\n#if 1\n      e\n#else\n      42\n#endif\n      ;\n  }\n}\n```",
+      "suggestion": "Keep the warning but skip the edit if `utils::lexer::rangeContainsExpansionsOrDirectives()` finds a directive. Test that the conditional stays intact under `CHECK-FIXES`.",
+      "suggested_comment": "AI-generated review\n\nWhen `#if 1` separates `throw` from `e`, the replacement removes the opening directive but leaves `#else` and `#endif` unmatched. Could you check the whole range with `rangeContainsExpansionsOrDirectives()` and test that the warning leaves this code unchanged?\n\n```cpp\nvoid f() {\n  try {} catch (int &e) {\n    throw\n#if 1\n      e\n#else\n      42\n#endif\n      ;\n  }\n}\n```"
     },
     {
       "id": "ast-4",
-      "suggested_comment": "Can we print the catch type as written and reserve the canonical type for the comparison? Seeing `type-parameter-0-0` instead of `T` in the warning is confusing.",
       "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "4.4"
-      ],
+      "category": "Impl",
+      "rules": ["4.4"],
       "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
       "side": "RIGHT",
       "line": 126,
-      "body": "`Diag << ThrownCanon` exposes Clang's internal canonical template parameter spelling. The supplied binary reports `throwing a copy of the caught 'type-parameter-0-0' exception` for `catch (const T &e) { throw e; }`, and the new template test explicitly expects that spelling.",
-      "suggestion": "Keep canonical types for comparison, but use the source-facing catch type for the diagnostic or omit the type when it is dependent."
+      "body": "`Diag << ThrownCanon;` prints an internal name in templates. The test at `rethrow-caught-exception.cpp:346` expects `type-parameter-0-0` where the programmer wrote `T`.",
+      "suggestion": "Keep the canonical type for comparison but print the catch type as written or omit the dependent type. Update the template expectation accordingly.",
+      "suggested_comment": "AI-generated review\n\nCould we print the catch type as written and reserve the canonical type for the comparison? The template test expects `type-parameter-0-0` instead of the user's `T`."
     },
     {
-      "id": "docs-5",
-      "suggested_comment": "Please mention moves as well as copies here, in the header and in the release notes. The check also catches `throw std::move(e);` for move-only exceptions.",
+      "id": "ast-3",
       "severity": "suggestion",
-      "category": "Docs",
-      "rules": [
-        "7.9"
-      ],
-      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/rethrow-caught-exception.md",
+      "category": "Impl",
+      "rules": ["4.2"],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
       "side": "RIGHT",
-      "line": 6,
-      "body": "The summary describes only copies, although the implementation explicitly matches `std::move` and diagnoses move-only exceptions. The header and Release Notes share this description.",
-      "suggestion": "Describe the check consistently as flagging expressions that copy or move an exception caught by reference instead of rethrowing the active exception."
+      "line": 124,
+      "body": "`throwing a copy of the caught %0 exception` describes a copy even for `throw std::move(e);` with a deleted copy constructor and a defaulted move constructor. The check page, header and release note also describe only copies in their summaries.",
+      "suggestion": "Describe throwing a new exception in the warning and mention both copies and moves in the summaries. Add a move-only example to the diagnostic test.",
+      "suggested_comment": "AI-generated review\n\n`throw std::move(e);` can construct a new exception even when copying is deleted. Could the warning say we're throwing a new exception and the summaries mention both copies and moves?"
     },
     {
-      "id": "docs-6",
-      "suggested_comment": "An immediately invoked lambda can rethrow the same exception. Could we explain under Limitations that a callable might run later, with a different exception active or none at all? The capture-initializer caveat would fit there too.",
+      "id": "ast-2",
       "severity": "suggestion",
-      "category": "Docs",
-      "rules": [
-        "6.7"
-      ],
-      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/rethrow-caught-exception.md",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
       "side": "RIGHT",
-      "line": 30,
-      "body": "The statement that a bare `throw;` inside a lambda or block “would not rethrow the same exception” is too strong. An immediately invoked lambda inside the handler can rethrow the original exception.",
-      "suggestion": "Explain that callable bodies are excluded because they may execute when a different exception is active or no exception is active. Group these exclusions and the capture-initializer limitation under a `## Limitations` heading."
+      "line": 120,
+      "body": "Should the fix apply when the handler binds a converted pointer? In `try { throw static_cast<int *>(0); } catch (void *const &p) { throw p; }`, `CaughtCanon != ThrownCanon` compares two `void *` types. With outer handlers for `int *` then `void *`, the original selects the second, but a bare rethrow selects the first.",
+      "suggestion": "Consider withholding the edit for references to pointers or explicitly document and test this change in handler selection if intended.",
+      "suggested_comment": "AI-generated review\n\nShould we skip the fix for reference-to-pointer catches? When an `int *` is caught as `void *const &p`, changing `throw p;` to `throw;` can select a different outer handler."
     },
     {
       "id": "test-7",
-      "suggested_comment": "Could you test `throw std::move(e);` in a `catch (T &e)` with both `int` and a move-only type? Neither instantiation warns today, so a FIXME would help if dependent calls are out of scope.",
       "severity": "suggestion",
-      "category": "Test",
-      "rules": [
-        "5.22"
-      ],
+      "category": "Correctness",
+      "rules": ["5.22"],
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/rethrow-caught-exception.cpp",
       "side": "RIGHT",
       "line": 341,
-      "body": "The template test covers a dependent direct throw, while `rethrowMove` covers only a concrete type. I confirmed that `template<class T> void h() { try {} catch (T &e) { throw std::move(e); } }` produces no diagnostic when instantiated with both a move-only class and `int`. The equivalent nondependent move is diagnosed.",
-      "suggestion": "Add a dependent `std::move` regression case with multiple instantiations. If dependent calls are intentionally unsupported, record that limitation with a FIXME test."
+      "body": "`rethrowTemplate` tests `throw Err;` and `rethrowMove` uses a concrete type. Does `catch (T &e) { throw std::move(e); }` warn? The dependent call may lack the resolved `functionDecl` required by `MoveOfVar`, and `TK_IgnoreUnlessSpelledInSource` skips implicit instantiations.",
+      "suggestion": "Instantiate this pattern with `int` and a move-only type and check for one warning and a bare rethrow. If dependent calls are deliberately excluded, record that limitation in the test.",
+      "suggested_comment": "AI-generated review\n\nCould you test `catch (T &e) { throw std::move(e); }` with both `int` and a move-only type? The dependent call might not have a resolved callee in the template pattern."
+    },
+    {
+      "id": "docs-6",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["6.7"],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/rethrow-caught-exception.md",
+      "side": "RIGHT",
+      "line": 30,
+      "body": "The claim that a bare rethrow in a lambda or block `would not rethrow the same exception` is too broad. An immediately invoked lambda inside the handler can rethrow the same exception.",
+      "suggestion": "Explain that a callable might run later with a different exception active or none at all.",
+      "suggested_comment": "AI-generated review\n\nAn immediately invoked lambda can rethrow the same exception. Could you explain that the check skips callable bodies because they might run later with a different exception active or none at all?"
     },
     {
       "id": "style-8",
-      "suggested_comment": "Please use `dyn_cast_if_present<CXXCatchStmt>` here since `dyn_cast_or_null` is deprecated.",
       "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "2.26"
-      ],
+      "category": "Impl",
+      "rules": ["2.20"],
       "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
       "side": "RIGHT",
       "line": 97,
-      "body": "Prefer `dyn_cast_if_present<CXXCatchStmt>` over `dyn_cast_or_null<CXXCatchStmt>`. LLVM's `Casting.h` explicitly marks the latter compatibility wrapper as deprecated."
-    },
-    {
-      "id": "style-9",
-      "suggested_comment": "This guard reads more directly as `if (FileRange.isInvalid())`.",
-      "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "2.11"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
-      "side": "RIGHT",
-      "line": 134,
-      "body": "`CharSourceRange` provides `isInvalid()`, so `if (FileRange.isInvalid())` expresses the guard directly."
+      "body": "LLVM's `Casting.h` marks `dyn_cast_or_null` as a deprecated compatibility wrapper.",
+      "suggestion": "Use `dyn_cast_if_present<CXXCatchStmt>` for this nullable result.",
+      "suggested_comment": "AI-generated review\n\nNit: Please use `dyn_cast_if_present<CXXCatchStmt>` here since `dyn_cast_or_null` is deprecated."
     }
   ]
 }

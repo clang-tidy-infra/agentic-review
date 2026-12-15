@@ -3,120 +3,96 @@
   "version": 1,
   "pr": 225804,
   "head_sha": "b3dbdde73f35dad8f9ca383b712145117f203043",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
   "verdict": "REQUEST CHANGES",
-  "summary": "This PR adds `ReportAccessOnlyUseForTypes` to `bugprone-use-after-move`, allowing configured pointer-like types to suppress diagnostics for non-access uses. The implementation covers common access patterns, but implicit conversions still trigger false positives, including comparisons and boolean checks that the option is intended to suppress.",
+  "summary": "AI-generated review\n\n`ReportAccessOnlyUseForTypes` limits use-after-move warnings for configured types to member accesses, dereferences and subscripts. The filter still counts implicit conversions and overloaded multiplication as accesses, so it can report a guard instead of the operation it guards.",
   "findings": [
     {
       "id": "ast-1",
-      "suggested_comment": "The implicit `operator bool` in `if (h)` counts as a member access here, so the warning lands on the guard and we miss `h.foo()` afterward. Please exclude implicit conversions from access-only matching and test the guard, comparisons and argument passing.",
       "severity": "critical",
-      "category": "AST",
-      "rules": [
-        "11.1"
-      ],
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/UseAfterMoveCheck.cpp",
       "side": "RIGHT",
       "line": 471,
-      "body": "`if (Member || Operator || Access)` accepts implicit conversion-function calls as member accesses. The existing `memberExpr().bind(\"member-expr\")` matcher binds the implicit `.operator bool` in the following example, even when `::H` is configured:\n\n```cpp\nstruct H {\n  explicit operator bool() const;\n  void foo();\n};\n\nvoid f(H h) {\n  consume(std::move(h));\n  if (h)\n    h.foo();\n}\n```\n\nThe supplied clang-tidy warns on `if (h)` instead of `h.foo()`. Because the check reports only the first use after a move, this also obscures the actual member access. I independently reproduced warnings on `!h`, `i == 0` and `take(i)` where the latter two expressions invoke an implicit `operator int()`.",
-      "suggestion": "Exclude implicit conversion-function member expressions from the access-only classification while preserving explicitly written member accesses and actual dereferences. Add regression tests for contextual boolean conversions, comparisons and argument passing through implicit conversions, including a guard followed by a genuine access."
-    },
-    {
-      "id": "style-2",
-      "suggested_comment": "The moved variable's type doesn't change between CFG blocks. Could you compute `ReportAccessOnly` once from `Arg->getDecl()` before the loop and pass the bool to the finder? That also avoids casting a `ValueDecl` back to `ValueDecl`.",
-      "severity": "suggestion",
-      "category": "Style",
-      "rules": [
-        "8.8"
-      ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/UseAfterMoveCheck.cpp",
-      "side": "RIGHT",
-      "line": 442,
-      "body": "`reportAccessOnlyUse()` constructs and evaluates the type matcher for every visited CFG block, although the moved variable's type is invariant throughout the analysis. The `dyn_cast<ValueDecl>` is also unnecessary because `getUsesAndReinits()` already receives a `const ValueDecl *`.",
-      "suggestion": "Compute `ReportAccessOnly` once from `Arg->getDecl()` before the `CodeBlocks` loop in `UseAfterMoveCheck::check()` and pass the boolean to `UseAfterMoveFinder` instead of the configuration list."
+      "body": "`if (Member || Operator || Access)` accepts the implicit member expression for a conversion function. With `::H` listed and `explicit operator bool() const` on `H`, `std::move(h); if (h) h.foo();` binds the conversion under `TK_AsIs`. The finder stops at the guard before reaching `h.foo()`.",
+      "suggestion": "Exclude implicit conversion calls from member access without excluding explicit calls or real dereferences. Test the guard followed by `h.foo()` and a comparison through `operator int()`.",
+      "suggested_comment": "AI-generated review\n\nFor a listed handle with `operator bool`, the implicit member expression in `if (h)` counts as an access before `h.foo()`. Could you exclude implicit conversions and test that only `h.foo()` warns?"
     },
     {
       "id": "ast-3",
-      "suggested_comment": "This treats `h * 2` as a dereference just like `*h`. Could you require `argumentCountIs(1)` for `operator*` in the access-only path without changing `->` or `[]`?",
-      "severity": "suggestion",
-      "category": "AST",
-      "rules": [
-        "11.1"
-      ],
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/UseAfterMoveCheck.cpp",
       "side": "RIGHT",
-      "line": 495,
-      "body": "The new access-only branch accepts every operator bound by `hasAnyOverloadedOperatorName(\"*\", \"->\", \"[]\")`. This includes binary multiplication. I confirmed that a configured handle defining both `int operator*() const` and `int operator*(int) const` produces warnings for both `*h` and `h * 2`. Only the former is a dereference.",
-      "suggestion": "Restrict overloaded `operator*` to `argumentCountIs(1)` for access-only classification, while retaining the existing handling of `operator->` and `operator[]` and preserving unconfigured behavior."
+      "line": 471,
+      "body": "The `Operator` branch accepts `hasArgument(0, DeclRefMatcher)` for both unary and binary `operator*`. With `int operator*(int) const` on the configured `SmartHandle`, `std::move(s); s * 2;` matches even though multiplication does not dereference `s`.",
+      "suggestion": "Require one argument for overloaded `*` in access-only mode. Test that `s * 2` stays silent alongside the existing `(*s).foo()` warning.",
+      "suggested_comment": "AI-generated review\n\nThis also accepts binary multiplication like `s * 2`. Could you check the arity of `operator*` in access-only mode and test both overloads?"
     },
     {
       "id": "style-4",
-      "suggested_comment": "Could you skip these two `findAll` traversals when `ReportAccessOnly` is false? The existing `DeclRefMatcher` already collects everything we need in that case.",
       "severity": "suggestion",
-      "category": "Style",
-      "rules": [
-        "8.8"
-      ],
+      "category": "Impl",
+      "rules": ["8.8"],
       "path": "clang-tools-extra/clang-tidy/bugprone/UseAfterMoveCheck.cpp",
       "side": "RIGHT",
       "line": 504,
-      "body": "Both new `findAll` traversals run for every CFG statement even when the option is empty or the moved type does not match. In those cases, the callback ignores the `access` binding and the existing `findAll(DeclRefMatcher)` already collects the references.",
-      "suggestion": "Skip the two additional traversals when `ReportAccessOnly` is false. Consider combining the built-in dereference and subscript matchers into a single traversal."
+      "body": "Both new `findAll` searches run for every CFG statement even with the default empty option. The fallback branch ignores the `access` binding and the existing search already collects those references.",
+      "suggestion": "Skip the built-in dereference and subscript searches when `ReportAccessOnly` is false.",
+      "suggested_comment": "AI-generated review\n\nCould you skip these two searches when `ReportAccessOnly` is false? The default path already has the references and ignores `access`."
     },
     {
-      "id": "docs-5",
-      "suggested_comment": "Listing `Base` also covers `Derived *` because the pointee gets the same `isSameOrDerivedFrom` check. Could you mention pointers to derived classes here?",
+      "id": "style-2",
       "severity": "suggestion",
-      "category": "Docs",
-      "rules": [
-        "6.22"
-      ],
-      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/use-after-move.md",
+      "category": "Impl",
+      "rules": ["8.8"],
+      "path": "clang-tools-extra/clang-tidy/bugprone/UseAfterMoveCheck.cpp",
       "side": "RIGHT",
-      "line": 276,
-      "body": "The wording “a pointer to a listed type” omits pointers to derived classes. The implementation applies `isSameOrDerivedFrom` to pointees as well as class objects, and `derivedPointerPassIsNotUse()` already exercises this behavior.",
-      "suggestion": "Describe the option as applying to classes that match or derive from a listed type, and to pointers to any such class."
+      "line": 444,
+      "body": "`reportAccessOnlyUse(MovedValueDecl, *Context,` rebuilds and runs the configured type matcher in every visited CFG block for the same declaration.",
+      "suggestion": "Compute the flag from `Arg->getDecl()` before the `CodeBlocks` loop and pass it to the finder instead of the list.",
+      "suggested_comment": "AI-generated review\n\nThe moved variable has the same type throughout the search. Could you compute `ReportAccessOnly` once before the `CodeBlocks` loop and pass it to the finder?"
     },
     {
       "id": "docs-6",
-      "suggested_comment": "Is this option meant to override the smart pointer and `null_after_move` exceptions? Listing a handle makes `n.get()` warn where it was previously silent. If that's intentional, please call it out here with an example.",
       "severity": "suggestion",
       "category": "Docs",
-      "rules": [
-        "6.7"
-      ],
+      "rules": ["6.7"],
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/use-after-move.md",
       "side": "RIGHT",
       "line": 278,
-      "body": "The option overrides the smart-pointer exception documented in the existing “Use” section. The `ReportAccessOnly` branch bypasses `isSpecifiedAfterMove()`, so configuring a type can introduce diagnostics rather than merely restrict them. I confirmed that `n.get()` on a moved-from `null_after_move`-annotated handle is silent by default but warns when the handle is listed.",
-      "suggestion": "Document the precedence over standard smart-pointer and `null_after_move` semantics, including that ordinary member calls such as `get()` become reportable. If this behavior is unintended, preserve the existing exception instead."
+      "body": "Is the option meant to override the smart-pointer exception in the Use section? The configured branch bypasses `isSpecifiedAfterMove`, so listing a `null_after_move` handle makes even `h.get()` reportable.",
+      "suggestion": "Document and test the precedence for standard and annotated smart pointers, or retain their existing exemption if the option should only suppress warnings.",
+      "suggested_comment": "AI-generated review\n\nShould listing a `null_after_move` handle make `h.get()` reportable? Please clarify how this option interacts with the existing smart-pointer exception."
     },
     {
-      "id": "test-7",
-      "suggested_comment": "Could you give `SmartHandle` a binary `operator*` too and check that `s * 2` stays silent while `(*s).foo()` warns?",
+      "id": "docs-5",
       "severity": "suggestion",
-      "category": "Test",
-      "rules": [
-        "5.22"
-      ],
-      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/use-after-move.cpp",
+      "category": "Docs",
+      "rules": ["6.7"],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/use-after-move.md",
       "side": "RIGHT",
-      "line": 2165,
-      "body": "`smartHandleDerefIsUse()` covers unary `operator*`, but the current tests cannot distinguish dereference from binary multiplication.",
-      "suggestion": "Add a negative case for `s * 2` using a binary overload alongside the existing positive `(*s).foo()` case."
+      "line": 276,
+      "body": "“a pointer to a listed type” omits derived pointees. `pointsTo(RecordIsListed)` also uses `isSameOrDerivedFrom`, as exercised by `derivedPointerPassIsNotUse()`.",
+      "suggestion": "Say that listing a class covers that class, its derived classes and pointers to either.",
+      "suggested_comment": "AI-generated review\n\nListing `Base` also covers `Derived *`. Could you mention pointers to derived classes here?"
     },
     {
       "id": "style-8",
-      "suggested_comment": "Could you `continue` early for a missing `DeclRef` or a different CFG block? That would flatten the filtering and leave just one `DeclRefs->insert(DeclRef)` call.",
       "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "2.32"
-      ],
+      "category": "Impl",
+      "rules": ["2.25"],
       "path": "clang-tools-extra/clang-tidy/bugprone/UseAfterMoveCheck.cpp",
       "side": "RIGHT",
       "line": 464,
-      "body": "The new filtering logic introduces three nested conditions and duplicates `DeclRefs->insert(DeclRef)`. An early `continue` for a missing reference or mismatched CFG block would simplify the option-dependent filtering and allow a single insertion point."
+      "body": "The block check nests both filters and duplicates `DeclRefs->insert(DeclRef)`.",
+      "suggestion": "Continue early for missing references or other blocks, then use one insertion point.",
+      "suggested_comment": "AI-generated review\n\nNit: Could you continue early for a missing reference or a different block so the filters can share one insertion?"
     }
   ]
 }

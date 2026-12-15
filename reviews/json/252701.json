@@ -3,27 +3,28 @@
   "version": 1,
   "pr": 252701,
   "head_sha": "3788fae80dd71367ef645532965b7170ac0f5f01",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
   "reviewed_at": "2026-12-15",
-  "verdict": "APPROVE",
-  "summary": "`readability-string-compare` still warns on `left->compare(right) == 0` but skips all edits when `->` is overloaded. The new `ArrowOnly` regression checks both the warning and the unchanged expression, while existing tests retain coverage of raw-pointer fixes.",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\n`readability-string-compare` still warns on `left->compare(right) == 0` but skips all edits when `->` is overloaded. The code and regression test look sound, but the PR description still contains placeholders instead of an explanation of the fix and test results.",
   "findings": [
     {
       "id": "description-placeholders",
       "severity": "suggestion",
-      "category": "Style",
+      "category": "Docs",
       "rules": ["10.4"],
       "body": "The Problem, Fix and Testing sections still contain instructions such as ``[Explain why the check still warns but skips the automatic edit for an overloaded `operator->`. Mention that ordinary pointer fixes still work.]`` rather than the author's account of the change.",
       "suggestion": "Replace the prompts with the failing example, why an overloaded arrow need not have a matching dereference operator, and the tests actually run.",
-      "suggested_comment": "Could you replace the bracketed prompts in the PR description with the failing example, why the fix is unsafe for overloaded arrows, and which tests you ran?"
+      "suggested_comment": "AI-generated review\n\nCould you replace the bracketed prompts in the PR description with the failing example, why the fix is unsafe for overloaded arrows, and which tests you ran?"
     },
     {
       "id": "title-check-name",
       "severity": "nit",
-      "category": "Style",
+      "category": "Docs",
       "rules": ["10.6"],
       "body": "The title describes the symptom but omits the check name.",
       "suggestion": "For example: `[clang-tidy] Skip fixes for overloaded arrows in readability-string-compare`.",
-      "suggested_comment": "Could you include `readability-string-compare` in the title so the fix is easier to find by check name?"
+      "suggested_comment": "AI-generated review\n\nNit: Could you include `readability-string-compare` in the title so the fix is easier to find by check name?"
     }
   ]
 }
