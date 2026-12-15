@@ -43,6 +43,83 @@ blockquote { margin: 4px 0 8px; padding: 0 12px; color: #57606a;
 nav { margin-bottom: 16px; font-size: 14px; }
 """
 
+REVIEW_TABLE = """
+<style>
+.search { margin-bottom: 16px; }
+.search input { width: min(100%, 380px); padding: 8px 12px; font: inherit;
+                border: 1px solid #8c959f; border-radius: 6px; }
+.search output { margin-left: 10px; color: #57606a; font-size: 14px; }
+.reviews { overflow-x: auto; }
+.reviews table { table-layout: fixed; min-width: 610px; }
+.reviews th:first-child { width: 5em; }
+.reviews th:nth-child(3) { width: 10em; }
+.reviews th:last-child { width: 8em; }
+.reviews td:nth-child(2) { overflow-wrap: anywhere; }
+.reviews td:last-child { white-space: nowrap; }
+th button { border: 0; padding: 0; background: none; cursor: pointer;
+            font: inherit; color: inherit; white-space: nowrap; }
+th button:hover, th[aria-sort] button { color: #0969da; }
+th button::after { content: ' ↕'; color: #57606a; }
+th[aria-sort=ascending] button::after { content: ' ↑'; color: inherit; }
+th[aria-sort=descending] button::after { content: ' ↓'; color: inherit; }
+</style>
+<div class="search" hidden>
+  <input type="search" aria-label="Search by PR number or title"
+         placeholder="Search by PR number or title">
+  <output></output>
+</div>
+<div class="reviews">
+<table>
+  <thead><tr><th>PR</th><th>Title</th><th>Verdict</th>
+    <th aria-sort="descending">Last update</th></tr></thead>
+  <tbody>{rows}</tbody>
+</table>
+</div>
+<script type="module">
+const search = document.querySelector('.search');
+const input = search.querySelector('input');
+const table = document.querySelector('.reviews table');
+const body = table.tBodies[0];
+const rows = Array.from(body.rows);
+
+function filterReviews() {
+  const query = input.value.trim().toLowerCase();
+  let matches = 0;
+  for (const row of rows) {
+    row.hidden = !row.cells[0].textContent.includes(query) &&
+                 !row.cells[1].textContent.toLowerCase().includes(query);
+    if (!row.hidden) matches++;
+  }
+  search.querySelector('output').textContent = !query ? '' :
+    matches ? `${matches} of ${rows.length}` : 'No matching reviews';
+}
+
+search.hidden = false;
+input.addEventListener('input', filterReviews);
+filterReviews();
+
+const collator = new Intl.Collator('en', {numeric: true});
+for (const column of [0, 2, 3]) {
+  const header = table.tHead.rows[0].cells[column];
+  const button = document.createElement('button');
+  button.textContent = header.textContent;
+  header.replaceChildren(button);
+  button.addEventListener('click', () => {
+    const ascending = header.getAttribute('aria-sort') !== 'ascending';
+    table.querySelector('[aria-sort]').removeAttribute('aria-sort');
+    header.setAttribute('aria-sort', ascending ? 'ascending' : 'descending');
+    rows.sort((a, b) => {
+      const order = collator.compare(a.cells[column].textContent,
+                                     b.cells[column].textContent);
+      if (order) return ascending ? order : -order;
+      return collator.compare(b.cells[0].textContent, a.cells[0].textContent);
+    });
+    body.replaceChildren(...rows);
+  });
+}
+</script>
+"""
+
 
 def load(path):
     """Front matter dict and Markdown body of a review file."""
@@ -98,8 +175,7 @@ def main():
         "<h1>clang-tidy PR reviews</h1>"
         f"<p>{len(rows)} reviews of llvm/llvm-project pull requests."
         " Each day we check open clang-tidy PRs active in the last 48 hours.</p>"
-        "<table><tr><th>PR</th><th>Title</th><th>Verdict</th>"
-        "<th>Last update</th></tr>" + "".join(rows) + "</table>"
+        + REVIEW_TABLE.replace("{rows}", "".join(rows)) +
         "<h2>Review button on GitHub</h2><ol>"
         '<li>Install <a href="https://violentmonkey.github.io/get-it/">'
         "Violentmonkey</a>.</li>"
