@@ -20,7 +20,8 @@ The script never posts to GitHub.
 
 Agents save [Markdown](reviews/) for readers and [JSON](reviews/json/) for
 tools. CI checks the [schema](review.schema.json) and matches each JSON review
-to its Markdown header. Older Markdown-only reviews can be transcribed later.
+to its Markdown header. A daily Amp task checks every Markdown review and
+fills in missing or outdated JSON copies without reviewing the PR again.
 
 ## Reviews
 
@@ -29,6 +30,10 @@ to its Markdown header. Older Markdown-only reviews can be transcribed later.
 |---|---|---|---|
 | [#251872](https://github.com/llvm/llvm-project/pull/251872) | [[clang-tidy] Add performance-unnecessary-const-ref-param check](reviews/251872.md) | REQUEST CHANGES | 2026-12-15 |
 | [#251551](https://github.com/llvm/llvm-project/pull/251551) | [[clang-tidy] Add `bugprone-unchecked-expected-access` check [PR 5/5]](reviews/251551.md) | APPROVE | 2026-12-15 |
+| [#228604](https://github.com/llvm/llvm-project/pull/228604) | [[clang-tidy] Add `bugprone-rethrow-caught-exception` check](reviews/228604.md) | REQUEST CHANGES | 2026-12-15 |
+| [#225804](https://github.com/llvm/llvm-project/pull/225804) | [[clang-tidy] Add `ReportAccessOnlyUseForTypes` option to `bugprone-use-after-move`](reviews/225804.md) | REQUEST CHANGES | 2026-12-15 |
+| [#209657](https://github.com/llvm/llvm-project/pull/209657) | [[clang-tidy] Add performance-substr-self-assignment check](reviews/209657.md) | REQUEST CHANGES | 2026-12-15 |
+| [#189962](https://github.com/llvm/llvm-project/pull/189962) | [[clang-tidy] Add `modernize-use-bit-cast` check](reviews/189962.md) | REQUEST CHANGES | 2026-12-15 |
 | [#251420](https://github.com/llvm/llvm-project/pull/251420) | [[clang][dataflow] Add bugprone-dataflow-dead-code checker](reviews/251420.md) | REQUEST CHANGES | 2026-12-12 |
 | [#239430](https://github.com/llvm/llvm-project/pull/239430) | [[clang-tidy] Add portability-function-pointer-equality lint](reviews/239430.md) | COMMENT | 2026-12-12 |
 | [#181570](https://github.com/llvm/llvm-project/pull/181570) | [[clang-tidy] Add bugprone-smart-ptr-initialization check](reviews/181570.md) | REQUEST CHANGES | 2026-12-12 |

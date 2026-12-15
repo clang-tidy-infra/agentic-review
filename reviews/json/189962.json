@@ -1,0 +1,202 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 189962,
+  "head_sha": "e9831b19b039af08552bcdf4fe67ae0348261c89",
+  "reviewed_at": "2026-12-15",
+  "verdict": "REQUEST CHANGES",
+  "summary": "The PR adds `modernize-use-bit-cast` to replace `memcpy`-based type punning with `std::bit_cast` in C++20 and later. The check covers many common cases, but I reproduced five fix-it safety issues, including one that introduces undefined behavior.",
+  "findings": [
+    {
+      "id": "ast-1",
+      "severity": "critical",
+      "category": "AST",
+      "rules": [
+        "11.6"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseBitCastCheck.cpp",
+      "side": "RIGHT",
+      "line": 64,
+      "body": "`Record->hasSimpleCopyAssignment() || Record->hasSimpleMoveAssignment()` does not establish that assignment from a `bit_cast` prvalue is valid. Consider:\n\n```cpp\nstruct C {\n  int x;\n  template<class T> C &operator=(T&&) = delete;\n  C(const C&) = default;\n};\n\nvoid copy(C &c, float x) {\n  std::memcpy(&c, &x, sizeof(x));\n}\n```\n\n`C` is trivially copyable and has an implicit copy assignment operator. However, the generated `c = std::bit_cast<C>(x)` selects the deleted forwarding assignment operator. Clang rejects the applied fix.",
+      "suggestion": "Conservatively exclude records with competing assignment operator templates unless assignment from the generated prvalue can be established as valid. Add a regression test for this case."
+    },
+    {
+      "id": "ast-2",
+      "severity": "critical",
+      "category": "AST",
+      "rules": [
+        "4.8"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseBitCastCheck.cpp",
+      "side": "RIGHT",
+      "line": 83,
+      "body": "`canUseDecltypeAsBitCastType()` rejects reference variables but unconditionally accepts `MemberExpr` through `return isa<MemberExpr>(DstExpr);`. This overlooks reference members:\n\n```cpp\nstruct { unsigned i; } y;\nstruct S { decltype(y) &ref; };\n\nvoid copy(float x) {\n  S s{y};\n  std::memcpy(&s.ref, &x, sizeof(x));\n}\n```\n\nThe fix produces `s.ref = std::bit_cast<decltype(s.ref)>(x)`. Because `decltype` of an unparenthesized member access yields the member's declared type, the template argument is a reference. Clang rejects it because the reference type is not trivially copyable.",
+      "suggestion": "Inspect the member's declared `FieldDecl` type before using the `decltype` fallback. Preserve the warning without a fix when the destination type cannot be spelled safely."
+    },
+    {
+      "id": "test-3",
+      "severity": "critical",
+      "category": "Test",
+      "rules": [
+        "5.22"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseBitCastCheck.cpp",
+      "side": "RIGHT",
+      "line": 123,
+      "body": "`return llvm::any_of(Block->body(), IsCurrentBody);` treats every expression statement in a compound statement as discarded. The final expression of a GNU statement expression can supply its value:\n\n```cpp\nvoid *copy(float src, unsigned &dst) {\n  return ({ std::memcpy(&dst, &src, sizeof(src)); });\n}\n```\n\nThe generated `return ({ dst = std::bit_cast<unsigned int>(src); });` changes the result from `void *` to `unsigned int`. The original compiles, but the fixed code does not. Neither `used_return_value_case()` nor `comma_rhs_used_case()` exercises this parent shape.",
+      "suggestion": "Reject a potentially consumed final expression in a `StmtExpr`, or continue examining its enclosing context. Add a negative regression test and a positive control where another expression follows `memcpy` in the same block."
+    },
+    {
+      "id": "ast-4",
+      "severity": "critical",
+      "category": "AST",
+      "rules": [
+        "4.8"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseBitCastCheck.cpp",
+      "side": "RIGHT",
+      "line": 257,
+      "body": "`isBitCastMemcpyCandidate()` checks trivial copyability and size without checking whether the source can safely bind to the reference parameter of `std::bit_cast`. This introduces undefined behavior for packed members:\n\n```cpp\nstruct __attribute__((packed)) Wire {\n  char tag;\n  unsigned bits;\n};\n\nfloat copy(Wire &w) {\n  float f;\n  std::memcpy(&f, &w.bits, sizeof(f));\n  return f;\n}\n```\n\nThe replacement `f = std::bit_cast<float>(w.bits)` binds a reference to a potentially misaligned `unsigned`. With an `alignas(8) Wire` object, the original ran cleanly, while the fixed version triggered UBSan: `reference binding to misaligned address ... for type 'const unsigned int', which requires 4 byte alignment`.",
+      "suggestion": "Reject sources whose storage alignment cannot satisfy the source type's alignment, including members nested inside packed objects. Add a negative packed-member test."
+    },
+    {
+      "id": "ast-5",
+      "severity": "critical",
+      "category": "AST",
+      "rules": [
+        "4.8"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseBitCastCheck.cpp",
+      "side": "RIGHT",
+      "line": 341,
+      "body": "`DstType.getAsString(Policy)` does not guarantee that the printed type is visible or resolves to the intended type at the replacement site. For example:\n\n```cpp\nstruct A {\n  using Word = unsigned;\n  Word bits;\n};\n\nvoid copy(A &a, float x) {\n  std::memcpy(&a.bits, &x, sizeof(x));\n}\n```\n\nThe fix produces `a.bits = std::bit_cast<Word>(x)`, which fails because `Word` is only visible as `A::Word`. A shadowed alias also breaks the fix:\n\n```cpp\nusing Bits = unsigned;\nvoid copy(float src, Bits &dst) {\n  using Bits = unsigned long long;\n  std::memcpy(&dst, &src, sizeof(src));\n}\n```\n\nHere, the generated `std::bit_cast<Bits>(src)` resolves to the local eight-byte type instead of the four-byte destination type. Clang rejects the size constraint.",
+      "suggestion": "Derive the template argument from the destination expression while accounting for references and cv-qualifiers, or use a reliably qualified type spelling. Withhold the fix when neither is safe. Extend `alias_case()` with both scope and shadowing regressions."
+    },
+    {
+      "id": "style-6",
+      "severity": "suggestion",
+      "category": "Style",
+      "rules": [
+        "8.2"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseBitCastCheck.cpp",
+      "side": "RIGHT",
+      "line": 334,
+      "body": "The warning-only path at lines 335–336 and the fix-it path at lines 354–356 duplicate the diagnostic text and location.",
+      "suggestion": "Construct the `DiagnosticBuilder` once before the `UseDecltype` guard, return early when no safe fix is available, and otherwise attach the fix-its to that builder."
+    },
+    {
+      "id": "docs-7",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.7"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/modernize/use-bit-cast.md",
+      "side": "RIGHT",
+      "line": 30,
+      "body": "The matching conditions omit the equal-size requirement. A copy from `float` to `unsigned long long` using `sizeof(src)` satisfies the documented size-argument condition but is correctly rejected by `isMatchingSizeOfExpression()`.",
+      "suggestion": "Explicitly state that the source and destination types must have the same size."
+    },
+    {
+      "id": "test-8",
+      "severity": "suggestion",
+      "category": "Test",
+      "rules": [
+        "5.21"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-bit-cast.cpp",
+      "side": "RIGHT",
+      "line": 1,
+      "body": "All three test drivers use the default `IncludeStyle`. The CTIT run produced no diagnostics and does not establish that the documented alternative style affects insertion correctly.",
+      "suggestion": "Add a `-check-suffix` run with `modernize-use-bit-cast.IncludeStyle` set to `google`, using an include layout where Google and LLVM ordering differ. Check the position of `<bit>` under both configurations."
+    },
+    {
+      "id": "test-9",
+      "severity": "suggestion",
+      "category": "Test",
+      "rules": [
+        "5.22"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-bit-cast.cpp",
+      "side": "RIGHT",
+      "line": 345,
+      "body": "`partial_copy_case()` and `unknown_copy_case()` both reject non-`sizeof` arguments. Neither independently exercises the unrelated-type and unequal-size rejection paths in `isMatchingSizeOfExpression()`.",
+      "suggestion": "Add negative cases for `std::memcpy(&dst, &src, sizeof(int))` and `std::memcpy(&wide, &src, sizeof(src))`, with `float src`, `unsigned int dst`, and `unsigned long long wide`. The supplied binary correctly leaves both unchanged."
+    },
+    {
+      "id": "test-10",
+      "severity": "suggestion",
+      "category": "Test",
+      "rules": [
+        "5.22"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-bit-cast.cpp",
+      "side": "RIGHT",
+      "line": 359,
+      "body": "`non_trivial_case()` uses `NonTrivial` for both operands, so the same-type rejection independently suppresses the warning. The test would still pass if either trivial-copyability check were removed.",
+      "suggestion": "Copy between `NonTrivial` and an equally sized trivial record in each direction to exercise the source and destination restrictions independently."
+    },
+    {
+      "id": "test-11",
+      "severity": "suggestion",
+      "category": "Test",
+      "rules": [
+        "5.22"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-bit-cast.cpp",
+      "side": "RIGHT",
+      "line": 461,
+      "body": "`DO_COPY` expands the entire call, exercising the `Node.getBeginLoc().isMacroID()` guard. The separate macro guards on the source, destination and size expressions remain untested.",
+      "suggestion": "Add otherwise ordinary calls with individually macro-expanded source, destination and `sizeof` arguments."
+    },
+    {
+      "id": "style-12",
+      "severity": "nit",
+      "category": "Style",
+      "rules": [
+        "8.2"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseBitCastCheck.cpp",
+      "side": "RIGHT",
+      "line": 68,
+      "body": "`isSameUnqualifiedCanonicalType()` duplicates `ASTContext::hasSameUnqualifiedType()`, which is already used by `UseAutoCheck.cpp` and `LoopConvertCheck.cpp`. Use the existing utility."
+    },
+    {
+      "id": "docs-13",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "6.4"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/modernize/use-bit-cast.md",
+      "side": "RIGHT",
+      "line": 39,
+      "body": "`IncludeSorter` also accepts `google-objc`, which inserts `#import <bit>`. Include this supported value and qualify the description of the inserted directive."
+    },
+    {
+      "id": "test-14",
+      "severity": "nit",
+      "category": "Test",
+      "rules": [
+        "5.8"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-bit-cast.cpp",
+      "side": "RIGHT",
+      "line": 8,
+      "body": "Consider moving the minimal `std::array` mock into `Inputs/Headers/std/array`, following the shared-header approach introduced for `<cstring>`."
+    },
+    {
+      "id": "test-15",
+      "severity": "nit",
+      "category": "Test",
+      "rules": [
+        "5.12"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-bit-cast.cpp",
+      "side": "RIGHT",
+      "line": 126,
+      "body": "The repeated `CHECK-MESSAGES-NOT` directives are redundant because `check_clang_tidy.py` already passes `-implicit-check-not={{warning|error}}:` to FileCheck. The same applies to `use-bit-cast-overload.cpp:11`. Retain the negative input cases."
+    }
+  ]
+}

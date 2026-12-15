@@ -1,0 +1,126 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 228604,
+  "head_sha": "568081d8171862925a16286566f7f89e1f3a5aa1",
+  "reviewed_at": "2026-12-15",
+  "verdict": "REQUEST CHANGES",
+  "summary": "The new `bugprone-rethrow-caught-exception` check detects throws that copy or move exceptions caught by reference and recommends a bare `throw;`. The check handles many subtle AST cases correctly, but its fix-it can produce uncompilable source when preprocessor directives occur inside the replacement range.",
+  "findings": [
+    {
+      "id": "ast-1",
+      "severity": "critical",
+      "category": "AST",
+      "rules": [
+        "4.8"
+      ],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
+      "side": "RIGHT",
+      "line": 129,
+      "body": "`utils::rangeContainsMacroExpansion(Throw->getSourceRange(), &SM)` checks the range endpoints but does not detect intervening preprocessor directives. I independently reproduced this with the supplied `clang-tidy -fix` on valid C++:\n\n```cpp\nvoid f() {\n  try {} catch (int &e) {\n    throw\n#if 1\n      e\n#else\n      42\n#endif\n      ;\n  }\n}\n```\n\nThe replacement at line 136 removes `#if 1` and `e`, leaving `#else` and `#endif` unmatched. Clang accepts the original and rejects the fixed source with both `#else without #if` and `#endif without #if`. I also confirmed that `throw (ID(e));` with `#define ID(x) x` is rewritten despite the stated intention to avoid macro expansions.",
+      "suggestion": "Retain the diagnostic but suppress the fix when `utils::lexer::rangeContainsExpansionsOrDirectives()` detects directives in the replacement range. Check the matched operand's macro locations as well. Add regression cases for conditional compilation and parenthesized macro operands that verify the original source remains unchanged."
+    },
+    {
+      "id": "ast-2",
+      "severity": "suggestion",
+      "category": "AST",
+      "rules": [
+        "11.1"
+      ],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
+      "side": "RIGHT",
+      "line": 120,
+      "body": "Should reference-to-pointer catches receive automatic fixes? `CaughtCanon != ThrownCanon` compares the catch parameter with the throw operand, but the handler itself can bind to a converted pointer temporary. I verified that throwing an `int *`, catching it as `void *const &p`, and executing `throw p;` reaches an outer `catch (void *)`. After applying the fix, the same program reaches `catch (int *)` instead.",
+      "suggestion": "Consider withholding automatic fixes for reference-to-pointer catches where handler matching can introduce a pointer conversion, or document this behavior explicitly if intentional."
+    },
+    {
+      "id": "ast-3",
+      "severity": "suggestion",
+      "category": "AST",
+      "rules": [
+        "4.4"
+      ],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
+      "side": "RIGHT",
+      "line": 124,
+      "body": "The diagnostic says `\"throwing a copy of the caught %0 exception\"` even when `MoveOfVar` matches a move-only exception. I reproduced this with a deleted copy constructor, a defaulted move constructor, and `throw std::move(e);`.",
+      "suggestion": "Use wording that covers both operations, such as “throwing a new exception from the caught %0 exception; use a bare 'throw' to rethrow the original exception”."
+    },
+    {
+      "id": "ast-4",
+      "severity": "suggestion",
+      "category": "AST",
+      "rules": [
+        "4.4"
+      ],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
+      "side": "RIGHT",
+      "line": 126,
+      "body": "`Diag << ThrownCanon` exposes Clang's internal canonical template parameter spelling. The supplied binary reports `throwing a copy of the caught 'type-parameter-0-0' exception` for `catch (const T &e) { throw e; }`, and the new template test explicitly expects that spelling.",
+      "suggestion": "Keep canonical types for comparison, but use the source-facing catch type for the diagnostic or omit the type when it is dependent."
+    },
+    {
+      "id": "docs-5",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "7.9"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/rethrow-caught-exception.md",
+      "side": "RIGHT",
+      "line": 6,
+      "body": "The summary describes only copies, although the implementation explicitly matches `std::move` and diagnoses move-only exceptions. The header and Release Notes share this description.",
+      "suggestion": "Describe the check consistently as flagging expressions that copy or move an exception caught by reference instead of rethrowing the active exception."
+    },
+    {
+      "id": "docs-6",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.7"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/rethrow-caught-exception.md",
+      "side": "RIGHT",
+      "line": 30,
+      "body": "The statement that a bare `throw;` inside a lambda or block “would not rethrow the same exception” is too strong. An immediately invoked lambda inside the handler can rethrow the original exception.",
+      "suggestion": "Explain that callable bodies are excluded because they may execute when a different exception is active or no exception is active. Group these exclusions and the capture-initializer limitation under a `## Limitations` heading."
+    },
+    {
+      "id": "test-7",
+      "severity": "suggestion",
+      "category": "Test",
+      "rules": [
+        "5.22"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/rethrow-caught-exception.cpp",
+      "side": "RIGHT",
+      "line": 341,
+      "body": "The template test covers a dependent direct throw, while `rethrowMove` covers only a concrete type. I confirmed that `template<class T> void h() { try {} catch (T &e) { throw std::move(e); } }` produces no diagnostic when instantiated with both a move-only class and `int`. The equivalent nondependent move is diagnosed.",
+      "suggestion": "Add a dependent `std::move` regression case with multiple instantiations. If dependent calls are intentionally unsupported, record that limitation with a FIXME test."
+    },
+    {
+      "id": "style-8",
+      "severity": "nit",
+      "category": "Style",
+      "rules": [
+        "2.26"
+      ],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
+      "side": "RIGHT",
+      "line": 97,
+      "body": "Prefer `dyn_cast_if_present<CXXCatchStmt>` over `dyn_cast_or_null<CXXCatchStmt>`. LLVM's `Casting.h` explicitly marks the latter compatibility wrapper as deprecated."
+    },
+    {
+      "id": "style-9",
+      "severity": "nit",
+      "category": "Style",
+      "rules": [
+        "2.11"
+      ],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RethrowCaughtExceptionCheck.cpp",
+      "side": "RIGHT",
+      "line": 134,
+      "body": "`CharSourceRange` provides `isInvalid()`, so `if (FileRange.isInvalid())` expresses the guard directly."
+    }
+  ]
+}

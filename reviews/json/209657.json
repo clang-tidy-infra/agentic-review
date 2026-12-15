@@ -1,0 +1,165 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 209657,
+  "head_sha": "5510ef5fd9ab3aada9889c6ebba4be785993e2d7",
+  "reviewed_at": "2026-12-15",
+  "verdict": "REQUEST CHANGES",
+  "summary": "The PR adds `performance-substr-self-assignment` to diagnose unnecessary temporary strings and rewrite prefix-stripping assignments using `erase()`. The check covers the intended common cases, but three independently reproduced fix-it bugs can change runtime behavior or produce uncompilable code.",
+  "findings": [
+    {
+      "id": "ast-1",
+      "severity": "critical",
+      "category": "AST",
+      "rules": [
+        "4.8"
+      ],
+      "path": "clang-tools-extra/clang-tidy/performance/SubstrSelfAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 51,
+      "body": "The matcher `mapAnyOf(declRefExpr, memberExpr).with(hasDeclaration(NposDecl))` accepts accesses to static `npos` through expressions with side effects. The fix-it discards the entire count expression, including those side effects. For example, `s = s.substr(1, (++i, s).npos);` becomes `s.erase(0, 1);`. I confirmed that the original increments `i` and the replacement does not.",
+      "suggestion": "Suppress the fix-it when the `npos` member access has a side-effecting base, using `Expr::HasSideEffects` or restricting the accepted base expressions. Add a regression test alongside the existing `s.npos` case at test line 67, checking that the warning remains but the assignment is unchanged."
+    },
+    {
+      "id": "ast-2",
+      "severity": "critical",
+      "category": "AST",
+      "rules": [
+        "11.6"
+      ],
+      "path": "clang-tools-extra/clang-tidy/performance/SubstrSelfAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 55,
+      "body": "`callee(cxxMethodDecl(hasName(\"substr\"), ofClass(StringClass)))` constrains the method declaration without checking that the receiver itself has the configured string type. A derived class can inherit `substr` while hiding `erase`:\n\n```cpp\nstruct S : std::string {\n  using std::string::operator=;\n  void erase();\n};\n\nvoid f(S &s) { s = s.substr(1); }\n```\n\nThe original compiles, but the generated `s.erase(0, 1)` fails overload resolution because `S::erase()` hides the base overloads.",
+      "suggestion": "Require the receiver's canonical record declaration to match the bound `string-class` before offering a fix-it. Add a negative regression test for a derived class that hides `erase`."
+    },
+    {
+      "id": "ast-3",
+      "severity": "critical",
+      "category": "AST",
+      "rules": [
+        "4.8"
+      ],
+      "path": "clang-tools-extra/clang-tidy/performance/SubstrSelfAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 110,
+      "body": "The fix-it condition `if (IsPrefixStrip && !AssignExpr->getBeginLoc().isMacroID() && ...)` does not establish that `pos <= s.size()`. The TODO at line 108 acknowledges this, but the check still applies the unsafe replacement. A common example is `s = s.substr(s.find('x'));`. With `s == \"bc\"`, the original throws `std::out_of_range` and preserves the string, whereas `s.erase(0, s.find('x'))` silently empties it.",
+      "suggestion": "Emit a warning without a fix-it unless the position is provably within bounds. Apply the restriction to both prefix-stripping forms and add regression coverage for an unsuccessful `find()`. Documenting the behavioral difference does not make an automatic replacement safe."
+    },
+    {
+      "id": "ast-4",
+      "severity": "suggestion",
+      "category": "AST",
+      "rules": [
+        "3.1"
+      ],
+      "path": "clang-tools-extra/clang-tidy/performance/SubstrSelfAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 57,
+      "body": "`optionally(hasArgument(1, Npos.bind(\"npos-count\")))` admits unsupported calls, leaving `check()` to count explicit arguments and manually identify the truncation form. The existing `argumentCountIs` matcher already excludes trailing `CXXDefaultArgExpr` nodes under `TK_IgnoreUnlessSpelledInSource`.",
+      "suggestion": "Express the supported forms with `anyOf`, `argumentCountIs`, and the `npos` or zero-literal predicates. Bind the relevant form for fix-it selection and remove the redundant callback filtering."
+    },
+    {
+      "id": "ast-5",
+      "severity": "suggestion",
+      "category": "AST",
+      "rules": [
+        "4.2"
+      ],
+      "path": "clang-tools-extra/clang-tidy/performance/SubstrSelfAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 121,
+      "body": "The diagnostic always recommends `'erase'`, including truncation assignments for which the implementation deliberately withholds the fix because the straightforward replacement can throw. For example, `s = s.substr(0, 9)` is valid for a three-character string, while `s.erase(9)` throws.",
+      "suggestion": "Give truncation assignments a separate diagnostic recommending bounds-aware truncation, or omit the specific `erase` recommendation when the check cannot establish that it preserves behavior."
+    },
+    {
+      "id": "docs-6",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.21"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/performance/substr-self-assignment.md",
+      "side": "RIGHT",
+      "line": 8,
+      "body": "The introduction states that creating the temporary incurs an allocation and deallocation and discards the original capacity. Small-string optimization can avoid allocation, and assignment can retain existing storage.",
+      "suggestion": "Explain that the temporary *may* require an allocation and that assigning it back *may* discard the original capacity."
+    },
+    {
+      "id": "docs-7",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.8"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/performance/substr-self-assignment.md",
+      "side": "RIGHT",
+      "line": 30,
+      "body": "The recommended manual rewrite `s.resize(std::min(count, s.size()))` fails to compile when `count` is an `int`, although the original `substr(0, count)` accepts that type. I reproduced the conflicting template argument deduction with GCC in C++23 mode.",
+      "suggestion": "Use `s.resize(std::min<std::string::size_type>(count, s.size()))` for the `std::string` example, or explicitly state that `count` must have the string's `size_type`."
+    },
+    {
+      "id": "docs-8",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.8"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/performance/substr-self-assignment.md",
+      "side": "RIGHT",
+      "line": 32,
+      "body": "The claim that C++23 rvalue `substr` provides an “allocation-free rewrite for every form” is too strong. The substring constructor can use a different allocator from the source string, preventing buffer reuse. This matters for `std::pmr::string` backed by a non-default memory resource.",
+      "suggestion": "Explain that the C++23 overload permits buffer reuse when allocators are compatible, without guaranteeing allocation-free execution. Correct the corresponding TODO in `SubstrSelfAssignmentCheck.cpp:91–93` as well."
+    },
+    {
+      "id": "test-9",
+      "severity": "suggestion",
+      "category": "Test",
+      "rules": [
+        "5.22",
+        "5.4"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/performance/substr-self-assignment.cpp",
+      "side": "RIGHT",
+      "line": 1,
+      "body": "The only RUN command exercises the default `StringLikeClasses` configuration and C++11-or-later modes. Neither the custom-class matcher nor replacement of the default class list is covered, and the check supports C++98.",
+      "suggestion": "Add a C++98-compatible custom `Text` class test using `-std=c++98-or-later` and a custom configuration, following the `-check-suffix=CUSTOM` pattern in `prefer-single-char-overloads.cpp`. Verify that configuring `::Text` enables its diagnostic and excludes unconfigured classes."
+    },
+    {
+      "id": "style-10",
+      "severity": "nit",
+      "category": "Style",
+      "rules": [
+        "8.11"
+      ],
+      "path": "clang-tools-extra/clang-tidy/performance/SubstrSelfAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 109,
+      "body": "`std::optional<std::string> Replacement` is unnecessary because a valid replacement cannot be empty. A `std::string` and `if (!Replacement.empty())` would suffice."
+    },
+    {
+      "id": "docs-11",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "6.2"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/performance/substr-self-assignment.md",
+      "side": "RIGHT",
+      "line": 7,
+      "body": "Insert a blank line after the summary sentence ending in `` `substr()` on itself. `` to separate it from the performance rationale."
+    },
+    {
+      "id": "test-12",
+      "severity": "nit",
+      "category": "Test",
+      "rules": [
+        "5.23"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/performance/substr-self-assignment.cpp",
+      "side": "RIGHT",
+      "line": 9,
+      "body": "Remove the `[performance-substr-self-assignment]` suffix from the first `CHECK-MESSAGES` directive for consistency with the remaining single-check expectations."
+    }
+  ]
+}
