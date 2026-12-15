@@ -2,10 +2,10 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 251551,
-  "head_sha": "5c191a3b591453154f6915f9366bdbf95c77d9fe",
-  "reviewed_at": "2026-12-12",
+  "head_sha": "216404dd0a0b06ee497d4a3ff7339710401fb3de",
+  "reviewed_at": "2026-12-15",
   "verdict": "APPROVE",
-  "summary": "This is the last PR in a 5-part stack. It adds the clang-tidy check that\nconnects the already-merged `UncheckedExpectedAccessModel` dataflow model to\nclang-tidy. The check reports `value()`, `operator*`, `operator->` and\n`error()` accesses on `std::expected` / `tl::expected` that the analysis\ncannot prove safe. It also adds an `IgnoreValueCalls` option, which needed a\nsmall `UncheckedExpectedAccessModelOptions` change in\n`clang/Analysis/FlowSensitive`.\n\nThe check class follows `UncheckedOptionalAccessCheck` and\n`UncheckedStatusOrAccessCheck` almost line for line: the same lambda FIXME\nfilter, the same `isTemplated()` early return, and the same `diagnoseFunction`\nand `consumeError` handling. The `buildDiagnoseMatchSwitch(Options)` rework\ncopies the `IgnoreValueCalls ? std::move(DiagBuilder) : ...` pattern from\n`UncheckedOptionalAccessModel.cpp`. The diagnostic text\n(`unchecked access to '%0' %select{value|error}1`) follows the conventions,\nand the default `IgnoreValueCalls = false` is the safe choice.\n\nThe tests are smoke tests by design, since the model is covered in\n`UncheckedExpectedAccessModelTest.cpp`. They have positive and negative cases,\ntemplate instantiated and uninstantiated cases, a constructor-initializer\ncase, and a lambda false-negative case kept as documentation. The mocks are\nlocal to the check, and `<utility>` comes from the shared `Inputs/Headers/std`\nmocks.\n\nI found no blocking issues, only small consistency items in the docs, tests\nand header. The model-header change in `clang/` should still get a nod from a\ndataflow-framework reviewer (10.11). @jvoung reviewed the earlier parts of the\nstack.",
+  "summary": "`bugprone-unchecked-expected-access` uses dataflow analysis to warn when it cannot prove that a `std::expected` or `tl::expected` holds the value or error being accessed. `IgnoreValueCalls` suppresses warnings for `value()` without disabling checks on dereferences or `error()`. The smoke tests cover both expected types and distinguish guarded from unguarded access. The remaining documentation, coverage and style issues are nonblocking.",
   "findings": [
     {
       "id": "docs-1",
@@ -47,18 +47,6 @@
       "body": "The constructor, which reads `Options.get(\"IgnoreValueCalls\", false)`, and\nthe `storeOptions` override at line 33 are defined inline in the header.\n`UncheckedOptionalAccessCheck` declares both in its header and defines them\nin the `.cpp`. Consider moving them there too."
     },
     {
-      "id": "style-4",
-      "severity": "nit",
-      "category": "Style",
-      "rules": [
-        "6.24"
-      ],
-      "path": "clang/include/clang/Analysis/FlowSensitive/Models/UncheckedExpectedAccessModel.h",
-      "side": "RIGHT",
-      "line": 71,
-      "body": "Every other type in this header has a `///` doc comment, but the new\n`struct UncheckedExpectedAccessModelOptions {` has only a field comment.\nConsider adding a one-line `///` comment such as \"Options for\n`UncheckedExpectedAccessDiagnoser`.\""
-    },
-    {
       "id": "docs-5",
       "severity": "nit",
       "category": "Docs",
@@ -68,7 +56,7 @@
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/unchecked-expected-access.md",
       "side": "RIGHT",
       "line": 64,
-      "body": "Question: the text \"`swap`, `and_then` and `or_else` are not modeled yet,\nso accessing their result without a check of its own is diagnosed, even\nwhen it is safe\" fits `and_then` and `or_else`, but `swap` returns `void`\nand has no result. The model has ``// FIXME: Model `swap`.`` and, as far as I\ncan tell, no state invalidation for it. After `a.swap(b)`, the old state of\n`a` and `b` would then still be used. That could cause false positives\n(`if (b) { a.swap(b); *a; }`) and false negatives\n(`if (a) { a.swap(b); *a; }`). If that is right, consider describing\n`swap` separately, for example: \"after `swap`, the analysis keeps using the\nobjects' previous state\"."
+      "body": "The phrase \"`swap`, `and_then` and `or_else` are not modeled yet, so accessing their result without a check of its own is diagnosed\" treats all three operations alike. `swap` returns `void`. Describe its effect separately: the analysis does not model how `swap` changes the state of the two objects."
     },
     {
       "id": "test-6",
@@ -79,6 +67,18 @@
       ],
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/unchecked-expected-access.cpp",
       "body": "No test covers an access spelled inside a macro, for example\n`#define DEREF(x) *x`. One such case would pin down where the warning is\nreported when `Diag.Loc` points into a macro expansion. Optional for a\nsmoke test."
+    },
+    {
+      "id": "style-4",
+      "severity": "nit",
+      "category": "Style",
+      "rules": [
+        "6.24"
+      ],
+      "path": "clang/include/clang/Analysis/FlowSensitive/Models/UncheckedExpectedAccessModel.h",
+      "side": "RIGHT",
+      "line": 71,
+      "body": "Every other type in this header has a `///` doc comment, but the new\n`struct UncheckedExpectedAccessModelOptions {` has only a field comment.\nConsider adding a one-line `///` comment such as \"Options for\n`UncheckedExpectedAccessDiagnoser`.\""
     }
   ]
 }
