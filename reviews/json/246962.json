@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "pr": 246962,
+  "head_sha": "a2e3676c0ea61b2f3d8036b12e103dc597fe7933",
+  "reviewed_at": "2026-12-15",
+  "verdict": "REQUEST CHANGES",
+  "summary": "The check skips numeric tokens containing an underscore before scanning for built-in suffixes, so it no longer treats the `z` in `0_goz` as a suffix. The regression test pairs that case with a genuine `0z` warning and fix, but expects the warning one column too far to the right.",
+  "findings": [
+    {
+      "id": "ordinary-z-diagnostic-column",
+      "severity": "critical",
+      "category": "Test",
+      "rules": ["5.1"],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/readability/uppercase-literal-suffix-cxx23.cpp",
+      "side": "RIGHT",
+      "line": 274,
+      "body": "`:[[@LINE-1]]:20:` points at the `z` in `int OrdinaryZ = 0z;`. The check calls `diag(Details->LiteralLocation.getBegin(), ...)` at the start of the literal, so FileCheck will see column 19, not 20.",
+      "suggestion": "Change the expectation to `:[[@LINE-1]]:19:` and rerun the C++23 test.",
+      "suggested_comment": "The warning points at the `0` in `0z` (column 19), not the `z` (column 20). Could you change this to `:[[@LINE-1]]:19:` and rerun the test?"
+    },
+    {
+      "id": "pr-title",
+      "severity": "nit",
+      "category": "Style",
+      "rules": ["10.5", "10.6"],
+      "body": "`Fix UDL suffix false positive in default member initializer` omits the `[clang-tidy]` prefix and the check name.",
+      "suggestion": "Use `[clang-tidy] Fix readability-uppercase-literal-suffix false positive on UDLs in default member initializers`.",
+      "suggested_comment": "Could you prefix the title with `[clang-tidy]` and include `readability-uppercase-literal-suffix` so the fix is easy to find by check name?"
+    }
+  ]
+}

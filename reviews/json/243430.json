@@ -1,0 +1,48 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 243430,
+  "head_sha": "e3c3b7c9a2e8263aa703bfea8ed1e589258e7afc",
+  "reviewed_at": "2026-12-15",
+  "verdict": "COMMENT",
+  "summary": "`run-clang-tidy.py` now schedules each distinct path by descending file size times compile-command count, breaking ties by path. The serial test verifies weighting and deduplication, but it never exercises the tie-breaker. The size lookup also makes two filesystem calls per regular file.",
+  "findings": [
+    {
+      "id": "style-1",
+      "severity": "suggestion",
+      "category": "Style",
+      "rules": ["8.8"],
+      "path": "clang-tools-extra/clang-tidy/tool/run-clang-tidy.py",
+      "side": "RIGHT",
+      "line": 710,
+      "body": "`os.path.getsize(f) if os.path.isfile(f) else 0` queries metadata twice for every regular file before any jobs start. If a generated file disappears between calls, `getsize` raises `OSError` and aborts the entire run instead of assigning zero weight.",
+      "suggestion": "Use one `os.stat(f)` in a small helper, return `st_size` only for `stat.S_ISREG(st_mode)`, and return zero for other file types or `OSError`.",
+      "suggested_comment": "Could we use a single `os.stat()` and fall back to zero on `OSError`? That saves a lookup per regular file and avoids aborting the run if a generated file disappears between `isfile` and `getsize`."
+    },
+    {
+      "id": "test-1",
+      "severity": "suggestion",
+      "category": "Test",
+      "rules": ["5.3"],
+      "path": "clang-tools-extra/test/clang-tidy/infrastructure/run-clang-tidy-file-order.cpp",
+      "side": "RIGHT",
+      "start_line": 11,
+      "line": 15,
+      "body": "The comment promises `files of the same size in path order`, but `c-small.cpp` has two commands and `a-small.cpp` has one. Their weights differ, so reversing the path tie-breaker would still pass all three checks.",
+      "suggestion": "Add another small file with the same byte count and one command as `a-small.cpp`. List it before `a-small.cpp` in the database but give it a later name, then check both appear in path order after `c-small.cpp`.",
+      "suggested_comment": "The two small files have different weights because `c-small.cpp` has two commands. Could you add another file with the same size and command count as `a-small.cpp` to exercise the path tie-breaker?"
+    },
+    {
+      "id": "test-2",
+      "severity": "nit",
+      "category": "Test",
+      "rules": ["5.15"],
+      "path": "clang-tools-extra/test/clang-tidy/infrastructure/run-clang-tidy-file-order.cpp",
+      "side": "RIGHT",
+      "line": 3,
+      "body": "The 448-character `RUN` line packs all four commands into one escaped JSON string, making the two entries for `c-small.cpp` hard to compare.",
+      "suggestion": "Split the `echo` arguments across continued `RUN` lines with one quoted database entry per line.",
+      "suggested_comment": "Could you put each database entry on its own continued `RUN` line? That would make it easier to compare the two commands for `c-small.cpp`."
+    }
+  ]
+}

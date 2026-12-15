@@ -1,0 +1,10 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 249248,
+  "head_sha": "819915c12e292301ed8e51744f7a5ce655320293",
+  "reviewed_at": "2026-12-15",
+  "verdict": "APPROVE",
+  "summary": "`concurrency-mt-unsafe` now requires `hasExternalFormalLinkage()` in addition to a listed function name. The regression test pairs calls to external `sleep` and `gmtime` with calls to anonymous-namespace functions of the same signatures, and covers a file-local `static` overload of `dirname`.",
+  "findings": []
+}

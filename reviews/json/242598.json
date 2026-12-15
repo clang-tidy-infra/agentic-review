@@ -1,0 +1,98 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 242598,
+  "head_sha": "bd087eb6fe6d572e2ba874387607d9908c3e3e40",
+  "reviewed_at": "2026-12-15",
+  "verdict": "REQUEST CHANGES",
+  "summary": "The check now follows longer logical chains and negated inner conditions, and avoids evaluating a short-circuited right operand. Several new fixes can still delete live code, change scope or leave invalid C++.",
+  "findings": [
+    {
+      "id": "alternative-and-token",
+      "severity": "critical",
+      "category": "AST",
+      "rules": ["4.8"],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RedundantBranchConditionCheck.cpp",
+      "side": "RIGHT",
+      "line": 257,
+      "body": "`BO->getOperatorLoc().getLocWithOffset(2)` assumes a two-byte operator. Inside `if (flag)`, simplifying `if (flag and ready)` leaves `if (d ready)` because C++ spells `&&` as `and` too.",
+      "suggestion": "Use `Lexer::getLocForEndOfToken` for the operator and test the alternative spelling.",
+      "suggested_comment": "`and` is three characters, so this leaves `if (d ready)` for `if (flag and ready)`. Could you use `Lexer::getLocForEndOfToken` here and cover that spelling in a test?"
+    },
+    {
+      "id": "preserve-if-init",
+      "severity": "critical",
+      "category": "AST",
+      "rules": ["4.8"],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RedundantBranchConditionCheck.cpp",
+      "side": "RIGHT",
+      "line": 403,
+      "body": "`CharSourceRange::getTokenRange(IfBegin, InnerIf->getRParenLoc())` also removes the initializer. In `if (flag) { if (log(); !flag) { stop(); } }` the body is unreachable but `log()` must run.",
+      "suggestion": "Keep the diagnostic but skip whole-statement fixes when `InnerIf->getInit()` is present, unless the initializer and its scope can be preserved.",
+      "suggested_comment": "In `if (flag) { if (log(); !flag) { stop(); } }`, this drops the call to `log()` even though it always runs inside the outer branch. Could we warn without removing the statement when `InnerIf->getInit()` is present?"
+    },
+    {
+      "id": "exclusive-semicolon-end",
+      "severity": "critical",
+      "category": "AST",
+      "rules": ["4.8"],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RedundantBranchConditionCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 446,
+      "line": 449,
+      "body": "`Lexer::findLocationAfterToken` returns a position past the semicolon and trailing whitespace, but `CharSourceRange::getTokenRange` includes the token at that position. In `if (flag) { if (flag) { run(); } else skip(); next(); }` the removal consumes `next`. Lines 465-468 do the same for a false then-branch.",
+      "suggestion": "Use `getCharRange` with the exclusive end in both paths. Test an unbraced dead branch immediately followed by another statement on the same line.",
+      "suggested_comment": "`findLocationAfterToken` already points past the semicolon, so a token range also eats `next` in `else skip(); next();`. Could you use `getCharRange` here and in the corresponding then-branch removal?"
+    },
+    {
+      "id": "preserve-block-scope",
+      "severity": "critical",
+      "category": "AST",
+      "rules": ["4.8"],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RedundantBranchConditionCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 491,
+      "line": 492,
+      "body": "Removing both braces with `FixItHint::CreateRemoval(ElseLBRg)` and `FixItHint::CreateRemoval(ElseRBRg)` changes the surviving block's scope. `if (flag) { int n = 1; if (!flag) {} else { int n = 2; use(n); } }` becomes a redeclaration. Lines 431-432 flatten the surviving then-block too.",
+      "suggestion": "Keep the surviving compound statement intact so shadowing and destructor timing are preserved.",
+      "suggested_comment": "Could we retain the braces of whichever branch survives? A declaration shadowing an outer local can otherwise become a redeclaration, and local destructors can run later."
+    },
+    {
+      "id": "explicit-alternative-edits",
+      "severity": "suggestion",
+      "category": "Style",
+      "rules": ["8.4"],
+      "path": "clang-tools-extra/clang-tidy/bugprone/RedundantBranchConditionCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 154,
+      "line": 155,
+      "body": "`std::swap(ToremoveTF, Fixits[0]);` relies on every recursive path keeping the replacement first, even as it appends other edits.",
+      "suggestion": "Store the replacement and removal separately from the common edits and select one when emitting the diagnostic.",
+      "suggested_comment": "Could we store the replacement and removal as named alternatives outside `Fixits`? Then recursive callers wouldn't need to preserve a special meaning for index zero."
+    },
+    {
+      "id": "assert-short-circuit-output",
+      "severity": "suggestion",
+      "category": "Test",
+      "rules": ["5.13"],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/redundant-branch-condition.cpp",
+      "side": "RIGHT",
+      "line": 1307,
+      "body": "`// CHECK-FIXES: {{^$}}` can match an unrelated blank line. It does not rule out the original incorrect `callTheFD();` fix or verify that `scream();` survives.",
+      "suggestion": "Anchor on the function and outer condition, use `CHECK-FIXES-NOT: callTheFD()` before `CHECK-FIXES: scream();`, and check that the inner `if` is gone.",
+      "suggested_comment": "An unrelated blank line can satisfy this even if the fix still emits `callTheFD();`. Could you anchor on the outer `if`, exclude `callTheFD()` with `CHECK-FIXES-NOT` and match `scream();`?"
+    },
+    {
+      "id": "logical-or-terminology",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": ["6.22"],
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "side": "RIGHT",
+      "line": 251,
+      "body": "“conjunction (`||`)” names the wrong operator.",
+      "suggestion": "Say that the fix no longer evaluates the right operand of `||` when the left operand is known to be true.",
+      "suggested_comment": "`||` is disjunction. Could you say the fix no longer evaluates the right operand of `||` when the left operand is known to be true?"
+    }
+  ]
+}

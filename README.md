@@ -30,8 +30,18 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#252701](https://github.com/llvm/llvm-project/pull/252701) | [[clang-tidy] Avoid invalid string comparison fixes for overloaded arrows](reviews/252701.md) | APPROVE | 2026-12-15 |
 | [#251872](https://github.com/llvm/llvm-project/pull/251872) | [[clang-tidy] Add performance-unnecessary-const-ref-param check](reviews/251872.md) | REQUEST CHANGES | 2026-12-15 |
 | [#251551](https://github.com/llvm/llvm-project/pull/251551) | [[clang-tidy] Add `bugprone-unchecked-expected-access` check [PR 5/5]](reviews/251551.md) | APPROVE | 2026-12-15 |
+| [#251325](https://github.com/llvm/llvm-project/pull/251325) | [[clang-tidy] Ignore deleted functions in exception-escape](reviews/251325.md) | APPROVE | 2026-12-15 |
+| [#251028](https://github.com/llvm/llvm-project/pull/251028) | [[clang-tidy] Add IgnoreBadAlloc option to bugprone-exception-escape](reviews/251028.md) | REQUEST CHANGES | 2026-12-15 |
+| [#250110](https://github.com/llvm/llvm-project/pull/250110) | [[clang-tidy] Fix later names of multi-name typedefs in modernize-use-using](reviews/250110.md) | REQUEST CHANGES | 2026-12-15 |
+| [#249248](https://github.com/llvm/llvm-project/pull/249248) | [[clang-tidy] Ignore internal-linkage functions in concurrency-mt-unsafe](reviews/249248.md) | APPROVE | 2026-12-15 |
+| [#246962](https://github.com/llvm/llvm-project/pull/246962) | [Fix UDL suffix false positive in default member initializer](reviews/246962.md) | REQUEST CHANGES | 2026-12-15 |
+| [#246921](https://github.com/llvm/llvm-project/pull/246921) | [[clang-tidy] Preserve NaN semantics in De Morgan fixes](reviews/246921.md) | APPROVE | 2026-12-15 |
+| [#243430](https://github.com/llvm/llvm-project/pull/243430) | [[clang-tidy] Start the largest files first in run-clang-tidy](reviews/243430.md) | COMMENT | 2026-12-15 |
+| [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-15 |
+| [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-15 |
 | [#228604](https://github.com/llvm/llvm-project/pull/228604) | [[clang-tidy] Add `bugprone-rethrow-caught-exception` check](reviews/228604.md) | REQUEST CHANGES | 2026-12-15 |
 | [#225804](https://github.com/llvm/llvm-project/pull/225804) | [[clang-tidy] Add `ReportAccessOnlyUseForTypes` option to `bugprone-use-after-move`](reviews/225804.md) | REQUEST CHANGES | 2026-12-15 |
 | [#209657](https://github.com/llvm/llvm-project/pull/209657) | [[clang-tidy] Add performance-substr-self-assignment check](reviews/209657.md) | REQUEST CHANGES | 2026-12-15 |
