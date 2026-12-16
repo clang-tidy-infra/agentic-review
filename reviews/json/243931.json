@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "pr": 243931,
+  "head_sha": "f4f74e0f5f43352dba05386f8e539bf18d34b5e9",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nChoosing the first `llvm/` preserves the path to `clang-tidy/llvm/HeaderGuardCheck.h`, but it also adds an extra `LLVM_` to guards for private headers under `llvm-project/llvm/lib`.",
+  "findings": [
+    {
+      "id": "duplicate-llvm-root",
+      "severity": "critical",
+      "category": "Correctness",
+      "path": "clang-tools-extra/clang-tidy/llvm/HeaderGuardCheck.cpp",
+      "side": "RIGHT",
+      "line": 48,
+      "rules": ["bug"],
+      "verified": "no",
+      "body": "`const size_t PosLLVM = Guard.find(\"llvm/\");` selects the synthetic root after `/llvm-project/llvm/lib/IR/LLVMContextImpl.h` becomes `/llvm/llvm/lib/IR/LLVMContextImpl.h`. No `include/` stripping applies. The check would replace the header's actual `LLVM_LIB_IR_LLVMCONTEXTIMPL_H` guard with `LLVM_LLVM_LIB_IR_LLVMCONTEXTIMPL_H`.",
+      "suggestion": "Treat `/llvm-project/llvm/` as a single `llvm/` root before retaining deeper components. Add a `runHeaderGuardCheck` case expecting no warning or edit for this existing guard alongside the new nested-directory case.",
+      "suggested_comment": "AI-generated review\n\nFor `/llvm-project/llvm/lib/IR/LLVMContextImpl.h`, the preceding replacement creates `/llvm/llvm/lib/IR/LLVMContextImpl.h`, so `find` would change the existing `LLVM_LIB_IR_LLVMCONTEXTIMPL_H` guard to `LLVM_LLVM_LIB_IR_LLVMCONTEXTIMPL_H`. Could you collapse the monorepo and LLVM subproject roots here and test that the existing guard stays unchanged?"
+    }
+  ]
+}

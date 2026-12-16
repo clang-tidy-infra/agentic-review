@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "pr": 239637,
+  "head_sha": "7f79c3e2043b9c7892bf6f5e788e1f3946697e12",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThe check preserves parentheses when rewriting `&(S::value)` would form a pointer to member. Deferring diagnostics lets a template protect required parentheses even when an instantiation resolves the name to a static member, without suppressing unrelated warnings.",
+  "findings": []
+}

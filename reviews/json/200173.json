@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "pr": 200173,
+  "head_sha": "331fd579cac6e376b1d08b59a1358f245b1bbf78",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`bugprone-unused-return-value` now accepts explicit casts to `void` by default. The change preserves the `cert-err33-c` default and lets users restore the stricter behavior with `AllowCastToVoid: false`.",
+  "findings": []
+}

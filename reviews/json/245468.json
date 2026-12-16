@@ -1,0 +1,38 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 245468,
+  "head_sha": "5334eb9ebc319353c021b17a6a3c4b941ef79467",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe PR restores line markers when printing diagnostics while keeping edits in the physical input file. Caching one line table per path can send users to the wrong file and line when a header is processed twice with different active directives.",
+  "findings": [
+    {
+      "id": "line-table-per-inclusion",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/ClangTidyDiagnosticConsumer.cpp",
+      "side": "RIGHT",
+      "start_line": 256,
+      "line": 257,
+      "body": "`FileLineTable &Table = LineTables[Path];` merges distinct input FileIDs. Include an unguarded header twice with `--header-filter='.*'`, defining `FIRST` only for the first inclusion. In the `#ifdef FIRST` branch put `#line 100 \"a.cpp\"` immediately before `class A { A(int); };`, and in the `#else` branch put `#line 200 \"b.cpp\"` before `class B { B(int); };`. Both tables have one entry, so `if (SMEntries->second.size() <= Table.Entries.size())` discards the second mapping. The constructor warnings have distinct offsets, but `ErrorReporter` restores just one table for the shared file, so it cannot report both `a.cpp:100` and `b.cpp:200`.",
+      "suggestion": "Keep the mapping identity with each recorded diagnostic and note, and use separate reporting FileIDs for distinct mappings. Add the double-include case with `google-explicit-constructor` and check both presumed locations while retaining physical replacement offsets.",
+      "suggested_comment": "AI-generated review\n\nAn unguarded header included twice can select `#line 100 \"a.cpp\"` in one branch and `#line 200 \"b.cpp\"` in the other. Both tables have one entry, so the size check drops the second mapping and the two constructor warnings share the first table. Could you preserve the mapping per inclusion and test both locations with `google-explicit-constructor`?"
+    },
+    {
+      "id": "release-note-section",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["7.2"],
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "side": "RIGHT",
+      "line": 69,
+      "body": "The entry beginning “will now reports the presumed line location” appears under `Improvements to clangd` → `Diagnostics`. The change is in clang-tidy's standalone reporter.",
+      "suggestion": "Move the entry to `Improvements to clang-tidy` and show the opt-out as used in the test: `-- -Xclang -fno-diagnostics-use-presumed-location`.",
+      "suggested_comment": "AI-generated review\n\nThis entry is under clangd's diagnostics, but the change affects clang-tidy's standalone reporter. Could you move it to `Improvements to clang-tidy` and show how to pass `-- -Xclang -fno-diagnostics-use-presumed-location`?"
+    }
+  ]
+}

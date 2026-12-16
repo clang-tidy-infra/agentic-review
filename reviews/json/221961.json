@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "pr": 221961,
+  "head_sha": "dba401c7f1e3895488c0b9226aad13d9cd630fdf",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\nThe patch builds a loadable clang-tidy frontend plugin for supported shared-library builds and restores check registration and diagnostic handling. The tests cover compilation and check selection, but none verifies that the plugin reads configuration through Clang's virtual filesystem.",
+  "findings": [
+    {
+      "id": "plugin-vfs-config-test",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": ["5.22"],
+      "path": "clang-tools-extra/clang-tidy/plugin/ClangTidyPlugin.cpp",
+      "side": "RIGHT",
+      "line": 81,
+      "body": "`Compiler.getVirtualFileSystemPtr()` lets `FileOptionsProvider` see an overlaid `.clang-tidy`. Every new plugin run supplies `-checks=` directly, and the existing `vfsoverlay.cpp` exercises the standalone tool with a virtual header. Neither checks whether plugin configuration would still work if the provider fell back to the real filesystem.",
+      "suggestion": "Add a `%clang_cc1` run with `-ivfsoverlay` mapping a `.clang-tidy` beside a temporary source file. Enable `modernize-use-nullptr` only in that config, omit `-checks=` and expect `use nullptr` for `int *p = 0;`.",
+      "suggested_comment": "AI-generated review\n\nCould you add a plugin test that enables `modernize-use-nullptr` only through a `.clang-tidy` supplied by `-ivfsoverlay` and checks for a warning on `int *p = 0;`? The current runs pass `-checks=` directly, so they don't test whether the plugin sees Clang's overlaid configuration."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "pr": 241556,
+  "head_sha": "0ed8801b561c552bb7e14f28cfb1964d7b741cdb",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`readability-trailing-comma` now scans forward through enum bodies so a multiline comment cannot make the closing `*/` look like the last enumerator token. The tests cover both comma policies and check that edits preserve the comment.",
+  "findings": []
+}

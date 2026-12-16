@@ -19,7 +19,10 @@ To rebuild locally, sign in with `gh` and run
 
 Open **Files changed** on a reviewed PR. Use the controls beside **Review**
 under the PR title to filter or hide local comments. **Other** lists findings without a visible
-line. If the diff changed, use **Review: VERDICT** to read the older review.
+line. If the commit changed, **Review outdated** shows the reviewed SHA.
+Use **Show old review** to see the original findings and source links without
+attaching them to the new diff. **Cannot verify diff** means the script could
+not determine the commit. Use **Retry review** if loading failed.
 **Copy suggested comment** copies only the English draft shown in the card.
 Keep the AI disclosure when sharing a draft. The script never posts to GitHub.
 
@@ -38,6 +41,16 @@ drafts without reviewing the PR again.
 |---|---|---|---|
 | [#252958](https://github.com/llvm/llvm-project/pull/252958) | [ [clang-tidy] readability-redundant-smartptr-get: Handle type aliases ](reviews/252958.md) | REQUEST CHANGES | 2026-12-16 |
 | [#252903](https://github.com/llvm/llvm-project/pull/252903) | [[clang-tidy]  in `readability-isolation-declaration-check` bug fix supress wrong fix-its on case of reference decl in type coincide with variable](reviews/252903.md) | REQUEST CHANGES | 2026-12-16 |
+| [#245996](https://github.com/llvm/llvm-project/pull/245996) | [[clang-tidy] Allow disabling color in clang-tidy-diff](reviews/245996.md) | APPROVE | 2026-12-16 |
+| [#245468](https://github.com/llvm/llvm-project/pull/245468) | [[clang-tidy] Report presumed location on preprocessed file](reviews/245468.md) | REQUEST CHANGES | 2026-12-16 |
+| [#243931](https://github.com/llvm/llvm-project/pull/243931) | [[clang-tidy] Fix llvm-header-guard for nested llvm directories](reviews/243931.md) | REQUEST CHANGES | 2026-12-16 |
+| [#242945](https://github.com/llvm/llvm-project/pull/242945) | [[clang-tidy] Detect redundant control flow in nested scopes](reviews/242945.md) | REQUEST CHANGES | 2026-12-16 |
+| [#242929](https://github.com/llvm/llvm-project/pull/242929) | [[clang-tidy] Handle inclusive array bounds in modernize-loop-convert](reviews/242929.md) | REQUEST CHANGES | 2026-12-16 |
+| [#241556](https://github.com/llvm/llvm-project/pull/241556) | [[clang-tidy] Fix readability-trailing-comma after multi-line comments](reviews/241556.md) | APPROVE | 2026-12-16 |
+| [#239637](https://github.com/llvm/llvm-project/pull/239637) | [[clang-tidy] Fix readability-redundant-parentheses removing required parentheses in address-of](reviews/239637.md) | APPROVE | 2026-12-16 |
+| [#234687](https://github.com/llvm/llvm-project/pull/234687) | [[clang-tidy][clangd] modernize-use-ranges: use token-based comma removal](reviews/234687.md) | COMMENT | 2026-12-16 |
+| [#221961](https://github.com/llvm/llvm-project/pull/221961) | [[clang-tidy] Fix loading clang-tidy as a Clang frontend plugin](reviews/221961.md) | COMMENT | 2026-12-16 |
+| [#200173](https://github.com/llvm/llvm-project/pull/200173) | [[clang-tidy] Change AllowCastToVoid default to true in bugprone-unused-return-value](reviews/200173.md) | APPROVE | 2026-12-16 |
 | [#252701](https://github.com/llvm/llvm-project/pull/252701) | [[clang-tidy] Avoid invalid string comparison fixes for overloaded arrows](reviews/252701.md) | COMMENT | 2026-12-15 |
 | [#251872](https://github.com/llvm/llvm-project/pull/251872) | [[clang-tidy] Add performance-unnecessary-const-ref-param check](reviews/251872.md) | REQUEST CHANGES | 2026-12-15 |
 | [#251551](https://github.com/llvm/llvm-project/pull/251551) | [[clang-tidy] Add `bugprone-unchecked-expected-access` check [PR 5/5]](reviews/251551.md) | REQUEST CHANGES | 2026-12-15 |

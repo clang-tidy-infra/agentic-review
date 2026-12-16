@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "pr": 242945,
+  "head_sha": "f73e7393231050f4704aebdebcf59d9d0ccd3fd3",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe check now follows trailing blocks and final `if` branches to find redundant exits. Removing a branch's `return;` can break return type deduction before a recursive call, and a lone semicolon can trigger a compiler warning.",
+  "findings": [
+    {
+      "id": "recursive-return-deduction",
+      "severity": "critical",
+      "category": "Correctness",
+      "path": "clang-tools-extra/clang-tidy/readability/RedundantControlFlowCheck.cpp",
+      "side": "RIGHT",
+      "line": 52,
+      "rules": ["bug"],
+      "verified": "no",
+      "body": "`checkTrailingStmt(Result, If->getThen(), IsReturn,` now reaches the first return in `auto f(bool b) { if (b) return; else f(true); }`. `returns(voidType())` sees the deduced `void`, but the recursive call needs that deduction before the function ends. G++ 14.2 accepted the original in C++14 mode and rejected the manually rewritten `auto f(bool b) { if (b) ; else f(true); }` as a use before deduction.",
+      "suggestion": "Skip nested return diagnostics for placeholder return types as written. Add a C++14 regression that preserves this return and compiles the result.",
+      "suggested_comment": "AI-generated review\n\nIn `auto f(bool b) { if (b) return; else f(true); }`, the first return deduces `void` before the recursive call. Removing it makes the call ill-formed. Could you exclude placeholder return types from the nested return check and add this C++14 regression?"
+    },
+    {
+      "id": "same-line-empty-body",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "path": "clang-tools-extra/clang-tidy/readability/RedundantControlFlowCheck.cpp",
+      "side": "RIGHT",
+      "line": 77,
+      "rules": ["bug"],
+      "verified": "no",
+      "body": "`Diag << FixItHint::CreateRemoval(CharSourceRange::getTokenRange(StmtRange));` turns `void g(bool b) { if (b) return; }` into `void g(bool b) { if (b) ; }`. Clang's `DiagnoseEmptyStmtBody` warns about a same-line null body for an `if` without an `else`. The unbraced tests put the keyword on a separate line.",
+      "suggestion": "Use an empty block when the full statement can be replaced safely, or omit the fix. Compile a same-line regression with `-Werror=empty-body` and update the null-statement documentation if the replacement changes.",
+      "suggested_comment": "AI-generated review\n\nThe fix turns `if (b) return;` into `if (b) ;`, which triggers `-Wempty-body` on one line without an `else`. Could you use an empty block or withhold the fix in this case and test it with `-Werror=empty-body`?"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 245996,
+  "head_sha": "2068ca012430a28b4642b5ff4edc53d53395ffd6",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`clang-tidy-diff.py` now forwards `-use-color=false` to override `UseColor` without changing what happens when the flag is omitted or passed bare. The new tests cover all three cases against explicit configuration settings, and I found no blockers.",
+  "findings": []
+}

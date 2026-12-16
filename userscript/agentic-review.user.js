@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.2.0
+// @version      2.3.0
 // @description  Show local clang-tidy review comments in Files changed on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -49,18 +49,30 @@
   async function loadReview(number) {
     const file = `reviews/json/${number}.json`;
     // main may be ahead of Pages. Keep the title link for Markdown-only reviews.
-    const data = await readJSON(RAW + file) || await readJSON(SITE + file);
-    if (data?.version === 1 && data.pr === number && Array.isArray(data.findings)) {
-      return { ...data, number, updated: data.reviewed_at };
+    for (const base of [RAW, SITE]) {
+      const data = await readJSON(base + file).catch(() => null);
+      if (data?.version === 1 && data.pr === number && Array.isArray(data.findings)) {
+        return { ...data, number, updated: data.reviewed_at };
+      }
     }
     const index = await readJSON(SITE + 'reviews.json');
-    return Array.isArray(index) && index.find(r => r.number === number);
+    if (!Array.isArray(index)) throw new Error('Review index unavailable');
+    return index.find(r => r.number === number);
   }
 
   function titleElement() {
-    return document.querySelector('h1[class*="inlineTitle"]') ||
-      document.querySelector('.gh-header-title') ||
-      document.querySelector('main h1');
+    for (const selector of ['h1[class*="inlineTitle"], .gh-header-title', 'main h1']) {
+      const title = Array.from(document.querySelectorAll(selector)).find(h => h.getClientRects().length);
+      if (title) return title;
+    }
+  }
+
+  function mount(panel, title) {
+    if (!title) return;
+    const header = title.closest('.gh-header-show') ? title.parentElement : title;
+    const suffix = header.nextElementSibling;
+    const target = suffix?.classList.value.includes('titleSuffix') ? suffix : header;
+    if (target.nextElementSibling !== panel) target.after(panel);
   }
 
   function button(review) {
@@ -89,6 +101,10 @@
     .ar-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
     .ar-tools #agentic-review-link {margin-inline:0 4px!important}
     .ar-tools span {color:var(--fgColor-attention,#9a6700)}
+    .ar-tools .ar-outdated {background:var(--bgColor-attention-muted,#fff8c5);font-weight:600;
+      padding:3px 8px;border-radius:6px}
+    .ar-old {margin-top:8px;padding:10px;border:1px solid var(--borderColor-attention-emphasis,#bf8700);
+      border-radius:8px;max-width:min(900px,88vw);overflow-wrap:anywhere}
     .ar-tools button,.ar-tools select,.ar-copy {background:var(--bgColor-muted,#f6f8fa);color:inherit;padding:3px 8px;
       border:1px solid var(--borderColor-default,#d1d9e0);border-radius:6px;cursor:pointer;font:inherit}
     .ar-tools button:hover,.ar-copy:hover {border-color:var(--fgColor-accent,#0969da)}
@@ -151,7 +167,7 @@
     return block;
   }
 
-  function card(f, open, save) {
+  function card(f, open, save, revision) {
     const node = el('details', 'ar-card');
     node.style.setProperty('--ar-color', colors[f.severity]);
     const heading = el('summary');
@@ -160,10 +176,17 @@
     heading.title = f.path || location;
     heading.append(el('b', '', f.severity), ` · ${f.category} · ${location} · AI review`);
     node.append(heading, prose(f.body));
+    if (revision && f.path) {
+      const link = el('a', 'ar-body', f.path + (range ? `:${range}` : ''));
+      const lines = f.line ? `#L${f.start_line ?? f.line}` + (f.start_line ? `-L${f.line}` : '') : '';
+      link.href = `/llvm/llvm-project/blob/${revision}/${f.path}${lines}`;
+      link.target = '_blank';
+      heading.after(link);
+    }
     if (f.suggestion) node.append(prose(f.suggestion, true));
     if (f.suggested_comment?.trim()) node.append(draft(f.suggested_comment));
     node.open = open;
-    node.ontoggle = () => save(f.id, node.open);
+    if (save) node.ontoggle = () => save(f.id, node.open);
     return node;
   }
 
@@ -224,7 +247,7 @@
   }
 
   function overlay(review, ids) {
-    const key = `review:${review.pr}`;
+    const key = `review:${review.number}`;
     const state = GM_getValue(key, { closed: [], filter: '', hidden: false });
     const panel = el('div', 'ar-panel');
     const tools = el('div', 'ar-tools');
@@ -232,7 +255,7 @@
     tray.hidden = true;
     panel.append(tools, tray);
     let current;
-    const items = review.findings.map((f, i) => ({
+    const items = (review.findings || []).map((f, i) => ({
       f, id: ids[i], node: card(f, !state.closed.includes(f.id), save),
     }));
     function save(id, open) {
@@ -279,28 +302,54 @@
     const controls = [filter, action('↑ Prev', () => jump(-1)), action('↓ Next', () => jump(1)),
       action('Expand all', () => expand(true)), action('Collapse all', () => expand(false)), more];
     const status = el('span');
-    tools.append(button(review), status, ...controls, hide);
+    const old = el('div', 'ar-old');
+    old.hidden = true;
+    const toggleOld = action('Show old review', () => {
+      if (!old.childElementCount) {
+        old.append(el('strong', '', `Outdated review for ${review.head_sha} · ${review.verdict}`));
+        if (review.summary) old.append(prose(review.summary));
+        if (!review.findings) {
+          const link = el('a', '', 'Open full review');
+          link.href = `${SITE}${review.number}.html`;
+          old.append(el('p', '', 'Inline data unavailable.'), link);
+        } else if (!items.length) {
+          old.append(el('p', '', 'No findings in this review.'));
+        } else {
+          for (const {f} of items) old.append(card(f, true, null, review.head_sha));
+        }
+      }
+      showOld(old.hidden);
+    });
+    function showOld(show) {
+      old.hidden = !show;
+      toggleOld.textContent = show ? 'Hide old review' : 'Show old review';
+      toggleOld.setAttribute('aria-expanded', String(show));
+    }
+    showOld(false);
+    tools.append(button(review), status, toggleOld, ...controls, hide);
+    panel.append(old);
 
     function render(title) {
-      // The classic h1 shares a flex row with PR actions. Keep controls below it.
-      const header = title?.closest('.gh-header-show') ? title.parentElement : title;
-      if (header && !panel.isConnected) {
-        const suffix = header.nextElementSibling;
-        (suffix?.classList.value.includes('titleSuffix') ? suffix : header).after(panel);
-      }
-      const head = diffHead(review.pr);
-      const stale = head !== review.head_sha;
-      const warning = !head ? (page.checking && !page.checked ? 'Checking diff…' : 'Cannot verify diff')
-        : stale ? `Outdated · reviewed ${review.head_sha.slice(0, 7)}` : '';
-      status.hidden = state.hidden || !warning;
+      mount(panel, title);
+      const head = diffHead(review.number);
+      const known = /^[a-f0-9]{40}$/.test(head) && /^[a-f0-9]{40}$/.test(review.head_sha);
+      const stale = known && head !== review.head_sha;
+      const warning = !known ? (page.checking && !page.checked ? 'Checking diff…' : 'Cannot verify diff')
+        : stale ? `Review outdated · ${review.head_sha.slice(0, 7)}` : '';
+      status.classList.toggle('ar-outdated', stale);
+      status.hidden = !warning;
       if (status.textContent !== warning) status.textContent = warning;
-      for (const control of controls) control.hidden = state.hidden || stale;
+      toggleOld.hidden = !stale;
+      if (!stale && !old.hidden) showOld(false);
+      hide.hidden = !known || stale || !items.length;
+      const showInline = !hide.hidden && !state.hidden;
+      for (const control of controls) control.hidden = !showInline;
       const label = state.hidden ? 'Show review' : 'Hide';
       if (hide.textContent !== label) hide.textContent = label;
       let other = 0;
       // Inserting after the same row reverses order, so place later findings first.
       for (const x of [...items].reverse()) {
-        if (state.hidden || stale || (state.filter && state.filter !== x.f.severity)) {
+        if (!showInline || (state.filter && state.filter !== x.f.severity)) {
           x.row?.remove();
           x.node.remove();
           continue;
@@ -342,20 +391,31 @@
       const active = page;
       loadReview(number).then(async review => {
         if (!review) return;
-        const ids = match[2] && review.findings?.length && await Promise.all(review.findings.map(anchor));
+        const ids = match[2] && await Promise.all((review.findings || []).map(anchor));
         if (active !== page) return;
         page.review = review;
         if (ids) page.overlay = overlay(review, ids);
         schedule();
+      }).catch(() => {
+        if (active !== page) return;
+        const retry = el('button', '', 'Retry review');
+        retry.type = 'button';
+        retry.onclick = () => { active.path = null; schedule(); };
+        const panel = el('div', 'ar-tools');
+        panel.append(el('span', '', 'Could not load review'), retry);
+        page.overlay = { render: title => mount(panel, title), remove: () => panel.remove() };
+        schedule();
       });
     }
-    if (!page.review) return;
+    if (!page.review && !page.overlay) return;
     const title = titleElement();
     if (page.overlay) return page.overlay.render(title);
-    if (title && !document.getElementById(BUTTON_ID)) {
+    if (title) {
       const suffix = title.nextElementSibling;
-      if (suffix?.className.includes('titleSuffix')) suffix.after(button(page.review));
-      else title.append(button(page.review));
+      const link = document.getElementById(BUTTON_ID) || button(page.review);
+      if (suffix?.classList.value.includes('titleSuffix')) {
+        if (suffix.nextElementSibling !== link) suffix.after(link);
+      } else if (!title.contains(link)) title.append(link);
     }
   }
 
@@ -368,10 +428,12 @@
     requestAnimationFrame(() => { scheduled = false; update(); });
   }
   new MutationObserver(changes => {
+    if (changes.every(c => c.type === 'attributes' && c.target.closest('.ar-panel'))) return;
     if (page?.script && changes.some(change => change.target === page.script)) page.script = null;
     schedule();
   }).observe(document.documentElement,
-    { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'aria-expanded', 'src', 'data-line-anchor'] });
+    { childList: true, subtree: true, attributes: true,
+      attributeFilter: ['open', 'aria-expanded', 'src', 'data-line-anchor', 'hidden', 'class'] });
   window.navigation?.addEventListener('currententrychange', schedule);
   for (const ev of ['turbo:load', 'popstate', 'pjax:end']) {
     window.addEventListener(ev, schedule);
