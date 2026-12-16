@@ -36,6 +36,8 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#252958](https://github.com/llvm/llvm-project/pull/252958) | [ [clang-tidy] readability-redundant-smartptr-get: Handle type aliases ](reviews/252958.md) | REQUEST CHANGES | 2026-12-16 |
+| [#252903](https://github.com/llvm/llvm-project/pull/252903) | [[clang-tidy]  in `readability-isolation-declaration-check` bug fix supress wrong fix-its on case of reference decl in type coincide with variable](reviews/252903.md) | REQUEST CHANGES | 2026-12-16 |
 | [#252701](https://github.com/llvm/llvm-project/pull/252701) | [[clang-tidy] Avoid invalid string comparison fixes for overloaded arrows](reviews/252701.md) | COMMENT | 2026-12-15 |
 | [#251872](https://github.com/llvm/llvm-project/pull/251872) | [[clang-tidy] Add performance-unnecessary-const-ref-param check](reviews/251872.md) | REQUEST CHANGES | 2026-12-15 |
 | [#251551](https://github.com/llvm/llvm-project/pull/251551) | [[clang-tidy] Add `bugprone-unchecked-expected-access` check [PR 5/5]](reviews/251551.md) | REQUEST CHANGES | 2026-12-15 |

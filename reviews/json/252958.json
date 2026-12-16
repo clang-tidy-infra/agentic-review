@@ -1,0 +1,25 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 252958,
+  "head_sha": "8b20777f73f6d69400c501a590b7a492ab8d74c9",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\n`readability-redundant-smartptr-get` now looks through aliases on smart pointers and their raw pointers. The broader match also reaches custom handles where removing `get(i++)` drops a side effect.",
+  "findings": [
+    {
+      "id": "aliased-get-arguments",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/RedundantSmartptrGetCheck.cpp",
+      "side": "RIGHT",
+      "line": 20,
+      "body": "`hasType(hasUnqualifiedDesugaredType(recordType(hasDeclaration(OnClass))))` now exposes the underlying record to the duck-typing matcher. For `struct Handle { Item *get(int); Item *operator->(); Item &operator*(); }; using Alias = Handle;`, all three element types agree. In `void test(Alias &p, int &i) { p.get(i++)->f(); }` the matcher checks the method name and return type but accepts the argument. Replacing the entire call with `p` loses the increment. A C++14 G++ harness gave 1 before the predicted rewrite and 0 after it. No matching clang-tidy build was available.",
+      "suggestion": "Require a zero-parameter `get` in the resolved call matcher and add an aliased custom handle test expecting no warning or edit for `p.get(i++)->f();`.",
+      "suggested_comment": "AI-generated review\n\nDesugaring also admits an alias of a custom handle with `Item *get(int)`, `Item *operator->()` and `Item &operator*()`. Rewriting `p.get(i++)->f()` to `p->f()` would discard the increment. Could you restrict the match to zero-argument calls and add a negative alias test?"
+    }
+  ]
+}
