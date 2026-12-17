@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "pr": 217627,
+  "head_sha": "af63d07792f545d2cb306908fd959b34c374c491",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-17",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThe page now explains when all three template parameter kinds share `TemplateParameter` and why `ConstexprFunction` takes precedence over `ClassMethod` for a public static constexpr method. Both examples match `findStyleKind` and answer the configuration questions in #170008.",
+  "findings": []
+}
