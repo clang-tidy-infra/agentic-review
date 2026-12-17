@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "pr": 230133,
+  "head_sha": "37d0034d2e346bb5bb20873a3901da1261c97208",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-17",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nInclude Cleaner now recognizes project declarations and macros alongside standard headers. A later prototype can make `misc-include-cleaner` remove the only header that declares `strcmp` before its first use.",
+  "findings": [
+    {
+      "id": "later-prototype-hides-missing-include",
+      "severity": "critical",
+      "category": "Correctness",
+      "verified": "no",
+      "rules": ["bug"],
+      "path": "clang-tools-extra/include-cleaner/lib/LocateSymbol.cpp",
+      "side": "RIGHT",
+      "start_line": 60,
+      "line": 68,
+      "body": "`for (auto *Redecl : D.redecls())` now accepts a later explicit function prototype because `declHints` treats it as complete. Suppose `api.h` has `#pragma once` and includes `<string.h>` without exporting it. Consider this C11 file:\n\n```c\n#include \"api.h\"\nint (*cmp)(const char *, const char *) = strcmp;\nint strcmp(const char *, const char *);\n```\n\n`WalkAST.cpp:92` passes the canonical declaration. `Result.push_back({Redecl->getLocation(), H});` adds the main file as a provider. Even at the lowest rank, that satisfies the initializer in `IncludeCleanerCheck.cpp:158-175`. The check can still remove `api.h` but no longer inserts `<string.h>`, leaving `strcmp` undeclared at the initializer.",
+      "suggestion": "Use the reference location to exclude project redeclarations that are not yet visible. Add a clang-tidy test that checks the fixed text includes `<string.h>` before the initializer, with the prototype moved above the use as a negative control.",
+      "suggested_comment": "AI-generated review\n\nIf `api.h` includes `<string.h>` without exporting it, the later prototype below can satisfy the earlier reference, so clang-tidy can remove `api.h` without adding `<string.h>`. Could you count only declarations visible at the use and test that the fixed initializer still compiles?\n\n```c\n#include \"api.h\"\nint (*cmp)(const char *, const char *) = strcmp;\nint strcmp(const char *, const char *);\n```"
+    },
+    {
+      "id": "system-header-exception",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["6.7", "6.29"],
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "side": "RIGHT",
+      "start_line": 133,
+      "line": 136,
+      "body": "“A project's own declarations of standard library names” includes headers supplied via `-isystem`, but `SM.isInSystemHeader(Loc.physical())` excludes those providers. `StandardHeadersDeclaredInSystemHeader` tests that exception.",
+      "suggestion": "Qualify the statement with “in non-system project headers” and mention `-isystem`.",
+      "suggested_comment": "AI-generated review\n\nCould you specify that this applies to non-system project headers? Projects that supply their own headers via `-isystem` can still see these warnings."
+    }
+  ]
+}
