@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "pr": 253564,
+  "head_sha": "4f7a42c60e731d77121e5cf4fec19a47140e7418",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-17",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThe MyST conversion completes the nine renames in #253563. The new `objc-nsdate-formatter` tables keep the original format strings and outputs together and make the calendar-year and week-year examples easier to compare.",
+  "findings": []
+}

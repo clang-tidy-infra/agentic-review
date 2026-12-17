@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "pr": 253563,
+  "head_sha": "85c844fa2c175a3b8c8777e83397c62413eecb3a",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-17",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nAll nine renames preserve the file contents and the extensionless targets in `list.md`. Land this with #253564, which converts the reStructuredText inside the renamed files.",
+  "findings": []
+}
