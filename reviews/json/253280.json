@@ -1,0 +1,25 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 253280,
+  "head_sha": "107bb363a3beaee316716014936d0c5eccc45798",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-17",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`clangTidyMainNoInit` lets callers supply arguments after Windows command-line conversion. The original entry point keeps `InitLLVM` alive through the call, and the tests distinguish a live instance from one that has already shut down.",
+  "findings": [
+    {
+      "id": "module-links",
+      "severity": "nit",
+      "category": "Impl",
+      "rules": ["8.13"],
+      "path": "clang-tools-extra/unittests/clang-tidy-main/CMakeLists.txt",
+      "side": "RIGHT",
+      "start_line": 40,
+      "line": 48,
+      "body": "The new target lists individual modules such as `clangTidyAndroidModule` alongside `clangTidyMain`. The test calls the driver rather than any module directly, and the driver already links `${ALL_CLANG_TIDY_CHECKS}`.",
+      "suggestion": "Drop the copied module list and check that the static build still lists the LLVM checks. That keeps module selection in the driver target.",
+      "suggested_comment": "AI-generated review\n\nNit: Could the test rely on `clangTidyMain` for the check modules? It already links `${ALL_CLANG_TIDY_CHECKS}`, so the test should not need to maintain a separate list."
+    }
+  ]
+}

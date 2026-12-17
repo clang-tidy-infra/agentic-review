@@ -1,0 +1,26 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 253426,
+  "head_sha": "f3d044d3466c772ec25f3ba55b8970011ff7e1c3",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-17",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe new implicit reference keeps the derived class definition header in the forward-declaration example. In `misc-include-cleaner`, it can also suppress a later missing-include warning for an explicit use of that class.",
+  "findings": [
+    {
+      "id": "implicit-before-explicit",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/include-cleaner/lib/WalkAST.cpp",
+      "side": "RIGHT",
+      "start_line": 540,
+      "line": 541,
+      "body": "The new `report(Converted->getExprLoc(), getMemberProvider(Converted->getType()),` passes `RefType::Implicit`. Suppose `api.h` includes `derived.h` without exporting it and declares `Derived &get(); void take(Base &);`. Include only `api.h` and write `void f() { take(get()); Derived *p = nullptr; }`. With `DeduplicateFindings` on by default, `IncludeCleanerCheck.cpp:155` records `Derived` in `SeenSymbols` at the conversion, before checking whether the reference is explicit. The later spelling of `Derived` then returns early, losing the warning for missing `derived.h`. The new `analyze` test bypasses this clang-tidy deduplication path.",
+      "suggestion": "Deduplicate missing diagnostics only after identifying an unsatisfied explicit reference. Add a clang-tidy regression expecting one warning with the declaration before or after the call, and none for the conversion alone.",
+      "suggested_comment": "AI-generated review\n\nIf `api.h` brings in `derived.h` transitively, `take(get()); Derived *p = nullptr;` can lose the missing-include warning because the conversion puts `Derived` in `SeenSymbols` before the explicit use. Could you deduplicate only unsatisfied explicit references and test both statement orders in `misc-include-cleaner`?"
+    }
+  ]
+}
