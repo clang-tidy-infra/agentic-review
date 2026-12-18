@@ -39,6 +39,7 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#247371](https://github.com/llvm/llvm-project/pull/247371) | [[clang-tidy] Add google-objc-protocol-order check](reviews/247371.md) | REQUEST CHANGES | 2026-12-18 |
 | [#253564](https://github.com/llvm/llvm-project/pull/253564) | [[clang-tidy][docs] Rewrite objc, openmp and portability check docs in Markdown](reviews/253564.md) | APPROVE | 2026-12-17 |
 | [#253563](https://github.com/llvm/llvm-project/pull/253563) | [[clang-tidy][docs] Rename objc, openmp and portability check docs to Markdown](reviews/253563.md) | APPROVE | 2026-12-17 |
 | [#253426](https://github.com/llvm/llvm-project/pull/253426) | [[include-cleaner] Count a derived-to-base conversion as a use of the derived class](reviews/253426.md) | REQUEST CHANGES | 2026-12-17 |

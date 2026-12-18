@@ -1,0 +1,76 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 247371,
+  "head_sha": "0ca7ec46a1d05623269cb2af719da76c1770c0f3",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-18",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe new check sorts Objective-C protocol lists on interfaces, categories, extensions and protocols. The fix can change which method declaration Clang selects or which protocols a class adopts in another build configuration.",
+  "findings": [
+    {
+      "id": "protocol-method-lookup",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/google/ProtocolOrderCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 56,
+      "line": 57,
+      "body": "`CharSourceRange::getTokenRange(Locs[I]), SortedNames[I]` can change method lookup. Let `Z` declare `- (int)value;` and `A` declare `- (void)value;`. With `@interface C <Z, A> @end`, `int f(C *c) { return [c value]; }` compiles. Sorting to `<A, Z>` makes the expression `void` and the return ill-formed. `ObjCInterfaceDecl::lookupMethod` returns the first protocol match in `DeclObjC.cpp:733-735`.",
+      "suggestion": "Warn without fixing when reordering can change the selected method, including inherited selectors. Add a regression that keeps `<Z, A>` intact.",
+      "suggested_comment": "AI-generated review\n\nClang uses the first matching protocol method. If `Z` declares `- (int)value;` and `A` declares `- (void)value;`, sorting `@interface C <Z, A>` breaks `int f(C *c) { return [c value]; }`. Could you keep the warning but skip the fix when selectors overlap, including inherited ones?"
+    },
+    {
+      "id": "conditional-protocols",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/google/ProtocolOrderCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 42,
+      "line": 43,
+      "body": "`return Loc.isInvalid() || Loc.isMacroID();` accepts ordinary identifiers separated by directives. In the example below, sorting with `EXTRA=1` swaps `Z` and `A`. With `EXTRA=0`, the edited class then adopts only `Z` instead of only `A`.\n\n```objc\n@interface C <\n#if EXTRA\nZ,\n#endif\nA>\n@end\n```",
+      "suggestion": "Suppress the fix when a directive separates protocol names. Test that the warning leaves this list unchanged with `EXTRA=1`.",
+      "suggested_comment": "AI-generated review\n\nIf `#if EXTRA` guards only `Z,` in `<Z, A>`, both names have file locations when `EXTRA` is enabled. Sorting then changes the protocol from `A` to `Z` in builds with `EXTRA` disabled. Could you skip fixes across directives and test this case?"
+    },
+    {
+      "id": "macro-no-fix-test",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": ["5.22"],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/google/objc-protocol-order.m",
+      "side": "RIGHT",
+      "line": 24,
+      "body": "All unsorted examples use plain names like `<GammaProtocol, AlphaProtocol, BetaProtocol>`. None checks whether the macro guard prevents partial edits.",
+      "suggestion": "Define `#define ALPHA AlphaProtocol` and test `@interface MacroClass : BaseClass <GammaProtocol, ALPHA>`. Expect a warning on `GammaProtocol` and unchanged text in `CHECK-FIXES`.",
+      "suggested_comment": "AI-generated review\n\nCould you test `<GammaProtocol, ALPHA>` with `#define ALPHA AlphaProtocol`? Check for a warning on `GammaProtocol` and unchanged text in `CHECK-FIXES` to catch partial edits."
+    },
+    {
+      "id": "offers-fixes",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["12.6"],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/list.md",
+      "side": "RIGHT",
+      "line": 244,
+      "body": "The new row ends with `|  |` under “Offers fixes” even though the check emits `FixItHint::CreateReplacement` and tests the result.",
+      "suggestion": "Set the cell to `Yes`.",
+      "suggested_comment": "AI-generated review\n\nCould you mark “Offers fixes” as `Yes`? The check offers replacements for ordinary protocol lists."
+    },
+    {
+      "id": "macro-limitation",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["6.7"],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/google/objc-protocol-order.md",
+      "side": "RIGHT",
+      "line": 8,
+      "body": "The page says the check “reorders them.” One macro-expanded name suppresses all replacements in the list.",
+      "suggestion": "Explain that the check warns without a fix if any protocol name comes from a macro expansion.",
+      "suggested_comment": "AI-generated review\n\nCould you mention that if any protocol name comes from a macro expansion, the check warns without offering a fix for the list?"
+    }
+  ]
+}
