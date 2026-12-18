@@ -40,6 +40,7 @@ drafts without reviewing the PR again.
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
 | [#247371](https://github.com/llvm/llvm-project/pull/247371) | [[clang-tidy] Add google-objc-protocol-order check](reviews/247371.md) | REQUEST CHANGES | 2026-12-18 |
+| [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-18 |
 | [#253564](https://github.com/llvm/llvm-project/pull/253564) | [[clang-tidy][docs] Rewrite objc, openmp and portability check docs in Markdown](reviews/253564.md) | APPROVE | 2026-12-17 |
 | [#253563](https://github.com/llvm/llvm-project/pull/253563) | [[clang-tidy][docs] Rename objc, openmp and portability check docs to Markdown](reviews/253563.md) | APPROVE | 2026-12-17 |
 | [#253426](https://github.com/llvm/llvm-project/pull/253426) | [[include-cleaner] Count a derived-to-base conversion as a use of the derived class](reviews/253426.md) | REQUEST CHANGES | 2026-12-17 |
@@ -79,7 +80,6 @@ drafts without reviewing the PR again.
 | [#239430](https://github.com/llvm/llvm-project/pull/239430) | [[clang-tidy] Add portability-function-pointer-equality lint](reviews/239430.md) | COMMENT | 2026-12-15 |
 | [#237775](https://github.com/llvm/llvm-project/pull/237775) | [[clang-tidy][readability] Fix comment misplacement in isolate-declaration](reviews/237775.md) | REQUEST CHANGES | 2026-12-15 |
 | [#237768](https://github.com/llvm/llvm-project/pull/237768) | [[clang-tidy] Add PushLikeFunctions option to modernize-use-emplace](reviews/237768.md) | REQUEST CHANGES | 2026-12-15 |
-| [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-15 |
 | [#234722](https://github.com/llvm/llvm-project/pull/234722) | [[clang-tidy] Also check string_view in bugprone-string-literal-with-embedded-nul](reviews/234722.md) | COMMENT | 2026-12-15 |
 | [#228604](https://github.com/llvm/llvm-project/pull/228604) | [[clang-tidy] Add `bugprone-rethrow-caught-exception` check](reviews/228604.md) | REQUEST CHANGES | 2026-12-15 |
 | [#228399](https://github.com/llvm/llvm-project/pull/228399) | [[clang-tidy] readability-enum-initial-value: add AllowConsecutiveInitialValuesExceptLast](reviews/228399.md) | REQUEST CHANGES | 2026-12-15 |

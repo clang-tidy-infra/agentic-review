@@ -2,11 +2,11 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 235711,
-  "head_sha": "7c4f4fdc5165ad108fd5d697df6cf874f622cc80",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-15",
+  "head_sha": "be077d840d91f01bd41a2fc190f698e134bb82d8",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-18",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe repeatable `--experimental-sarif-base-uri` option records nested bases and selects the longest matching prefix for each artifact. Stripping that prefix can turn a valid filename into a URI with a different scheme, and the parser accepts malformed base URIs.",
+  "summary": "AI-generated review\n\nThe SARIF writer now records nested bases and makes artifact URIs relative to the longest matching base. A colon in the first relative segment can change the URI scheme, and an invalid base can erase an existing report before analysis starts.",
   "findings": [
     {
       "id": "style-1",
@@ -29,10 +29,10 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/tool/ClangTidyMain.cpp",
       "side": "RIGHT",
-      "line": 796,
-      "body": "`parseBaseUris(SarifBaseUri);` runs after the output check opens and truncates the SARIF file. With `--experimental-sarif-export=out.sarif --experimental-sarif-base-uri=ROOT=`, the command erases the previous report before rejecting the empty value, without analyzing any input.",
+      "line": 793,
+      "body": "`parseSarifBaseUris(SarifBaseUri);` runs after `raw_fd_ostream` opens and truncates the SARIF file at line 783. With `--experimental-sarif-export=out.sarif --experimental-sarif-base-uri=ROOT=`, the command erases the previous report before rejecting the empty value, without analyzing any input.",
       "suggestion": "Validate the bases after the informational modes but before opening the export file. Seed the file with known text and check that an invalid base leaves it intact.",
-      "suggested_comment": "AI-generated review\n\nAn empty base such as `ROOT=` fails only after the output check truncates the previous report. Could you move validation before opening the file and test that the old contents survive?"
+      "suggested_comment": "AI-generated review\n\nBy the time `parseSarifBaseUris` rejects `ROOT=`, opening the export file has already erased the previous report. Could you validate the bases first and test that the old contents survive?"
     },
     {
       "id": "test-2",
@@ -68,8 +68,8 @@
       "side": "RIGHT",
       "line": 190,
       "body": "The claim that values with `'://' are used verbatim` conflicts with `create()` adding a trailing slash and rejecting queries and fragments.",
-      "suggestion": "Update both the option help and the index to describe directory URI normalization and restrictions.",
-      "suggested_comment": "AI-generated review\n\nNit: Could you mention in both the help and the index that the writer adds a trailing slash and rejects queries and fragments rather than using the URI verbatim?"
+      "suggestion": "Describe the trailing slash and rejected components in the option help, index and `SarifUriBase::create` comment.",
+      "suggested_comment": "AI-generated review\n\nNit: Could you update the help, index and `SarifUriBase::create` comment to say that the writer adds a missing trailing slash and rejects queries, fragments, repeated slashes and dot segments?"
     }
   ]
 }
