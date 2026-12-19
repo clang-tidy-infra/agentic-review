@@ -39,6 +39,8 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#253669](https://github.com/llvm/llvm-project/pull/253669) | [[clang-tidy][misc] Avoid false positive in const-correctness for decl…](reviews/253669.md) | REQUEST CHANGES | 2026-12-19 |
+| [#252903](https://github.com/llvm/llvm-project/pull/252903) | [[clang-tidy]  in `readability-isolation-declaration-check`  supress wrong fix-its on case of reference decl in type collide with variable](reviews/252903.md) | REQUEST CHANGES | 2026-12-19 |
 | [#247371](https://github.com/llvm/llvm-project/pull/247371) | [[clang-tidy] Add google-objc-protocol-order check](reviews/247371.md) | REQUEST CHANGES | 2026-12-18 |
 | [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-18 |
 | [#253564](https://github.com/llvm/llvm-project/pull/253564) | [[clang-tidy][docs] Rewrite objc, openmp and portability check docs in Markdown](reviews/253564.md) | APPROVE | 2026-12-17 |
@@ -48,7 +50,6 @@ drafts without reviewing the PR again.
 | [#230133](https://github.com/llvm/llvm-project/pull/230133) | [[include-cleaner] Report project declarations of standard library names](reviews/230133.md) | REQUEST CHANGES | 2026-12-17 |
 | [#217627](https://github.com/llvm/llvm-project/pull/217627) | [[clang-tidy][docs] Document identifier-naming option fallbacks](reviews/217627.md) | APPROVE | 2026-12-17 |
 | [#252958](https://github.com/llvm/llvm-project/pull/252958) | [ [clang-tidy] readability-redundant-smartptr-get: Handle type aliases ](reviews/252958.md) | REQUEST CHANGES | 2026-12-16 |
-| [#252903](https://github.com/llvm/llvm-project/pull/252903) | [[clang-tidy]  in `readability-isolation-declaration-check` bug fix supress wrong fix-its on case of reference decl in type coincide with variable](reviews/252903.md) | REQUEST CHANGES | 2026-12-16 |
 | [#245996](https://github.com/llvm/llvm-project/pull/245996) | [[clang-tidy] Allow disabling color in clang-tidy-diff](reviews/245996.md) | APPROVE | 2026-12-16 |
 | [#245468](https://github.com/llvm/llvm-project/pull/245468) | [[clang-tidy] Report presumed location on preprocessed file](reviews/245468.md) | REQUEST CHANGES | 2026-12-16 |
 | [#243931](https://github.com/llvm/llvm-project/pull/243931) | [[clang-tidy] Fix llvm-header-guard for nested llvm directories](reviews/243931.md) | REQUEST CHANGES | 2026-12-16 |

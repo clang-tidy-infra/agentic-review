@@ -2,12 +2,24 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 252903,
-  "head_sha": "d049933c790fd20509bcdae4877dcd8a010967fb",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-16",
+  "head_sha": "ac7ebf0884423717e5da473208d746b49f86dcec",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-19",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`readability-isolate-declaration` keeps the warning and skips the split when a variable hides a name in the shared type. The guard can miss a second alias and still produce invalid C++, or suppress a safe split when only the last declarator hides the name.",
+  "summary": "AI-generated review\n\n`readability-isolate-declaration` suppresses some unsafe splits, but it can still hide a second alias and produce invalid C++. The release-note rename also removes the file required by the alphabetical-order test.",
   "findings": [
+    {
+      "id": "release-notes-rename",
+      "severity": "critical",
+      "category": "Docs",
+      "rules": ["10.2", "7.1"],
+      "path": "clang-tools-extra/docs/update ReleaseNotes.md",
+      "side": "RIGHT",
+      "line": 505,
+      "body": "`rename to clang-tools-extra/docs/update ReleaseNotes.md` removes `ReleaseNotes.md`. The infrastructure test `alphabetical-order.test:4–5` still compares that file, and `check_alphabetical_order.py:60` opens it by name. The `ReleaseNotes` entry in `docs/index.md` also loses its target. Static inspection only; lit was not run.",
+      "suggestion": "Keep the new entry in `clang-tools-extra/docs/ReleaseNotes.md` under its original filename.",
+      "suggested_comment": "AI-generated review\n\nPlease keep this entry in `clang-tools-extra/docs/ReleaseNotes.md`. Renaming the file to `update ReleaseNotes.md` breaks the path used by `alphabetical-order.test` and the documentation index."
+    },
     {
       "id": "second-alias-hidden",
       "severity": "critical",
@@ -38,10 +50,10 @@
       "severity": "suggestion",
       "category": "Docs",
       "rules": ["7.5"],
-      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "path": "clang-tools-extra/docs/update ReleaseNotes.md",
       "side": "RIGHT",
       "line": 507,
-      "body": "`invalid fix-its on variable declaration name collides with reference` describes a variable reference but omits the alias and typedef cases exercised by all four new tests.",
+      "body": "`invalid fix-its when variable declaration name collides with reference` describes a variable reference but omits the alias and typedef cases exercised by all four new tests.",
       "suggestion": "Say that the check skips splitting declarations when a variable would hide a type alias or variable used in the repeated type specifier.",
       "suggested_comment": "AI-generated review\n\nCould you mention type aliases in the release note? All four new tests cover a variable hiding a `using` alias or typedef, while the note mentions only variable references."
     }
