@@ -40,13 +40,15 @@ drafts without reviewing the PR again.
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
 | [#253669](https://github.com/llvm/llvm-project/pull/253669) | [[clang-tidy][misc] Avoid false positive in const-correctness for decl…](reviews/253669.md) | REQUEST CHANGES | 2026-12-19 |
+| [#253280](https://github.com/llvm/llvm-project/pull/253280) | [[clang-tidy] Add clangTidyMainNoInit for callers that own InitLLVM](reviews/253280.md) | APPROVE | 2026-12-19 |
 | [#252903](https://github.com/llvm/llvm-project/pull/252903) | [[clang-tidy]  in `readability-isolation-declaration-check`  supress wrong fix-its on case of reference decl in type collide with variable](reviews/252903.md) | REQUEST CHANGES | 2026-12-19 |
+| [#251551](https://github.com/llvm/llvm-project/pull/251551) | [[clang-tidy] Add `bugprone-unchecked-expected-access` check [PR 5/5]](reviews/251551.md) | COMMENT | 2026-12-19 |
+| [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-19 |
 | [#247371](https://github.com/llvm/llvm-project/pull/247371) | [[clang-tidy] Add google-objc-protocol-order check](reviews/247371.md) | REQUEST CHANGES | 2026-12-18 |
 | [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-18 |
 | [#253564](https://github.com/llvm/llvm-project/pull/253564) | [[clang-tidy][docs] Rewrite objc, openmp and portability check docs in Markdown](reviews/253564.md) | APPROVE | 2026-12-17 |
 | [#253563](https://github.com/llvm/llvm-project/pull/253563) | [[clang-tidy][docs] Rename objc, openmp and portability check docs to Markdown](reviews/253563.md) | APPROVE | 2026-12-17 |
 | [#253426](https://github.com/llvm/llvm-project/pull/253426) | [[include-cleaner] Count a derived-to-base conversion as a use of the derived class](reviews/253426.md) | REQUEST CHANGES | 2026-12-17 |
-| [#253280](https://github.com/llvm/llvm-project/pull/253280) | [[clang-tidy] Add clangTidyMainNoInit for callers that own InitLLVM](reviews/253280.md) | APPROVE | 2026-12-17 |
 | [#230133](https://github.com/llvm/llvm-project/pull/230133) | [[include-cleaner] Report project declarations of standard library names](reviews/230133.md) | REQUEST CHANGES | 2026-12-17 |
 | [#217627](https://github.com/llvm/llvm-project/pull/217627) | [[clang-tidy][docs] Document identifier-naming option fallbacks](reviews/217627.md) | APPROVE | 2026-12-17 |
 | [#252958](https://github.com/llvm/llvm-project/pull/252958) | [ [clang-tidy] readability-redundant-smartptr-get: Handle type aliases ](reviews/252958.md) | REQUEST CHANGES | 2026-12-16 |
@@ -62,7 +64,6 @@ drafts without reviewing the PR again.
 | [#200173](https://github.com/llvm/llvm-project/pull/200173) | [[clang-tidy] Change AllowCastToVoid default to true in bugprone-unused-return-value](reviews/200173.md) | APPROVE | 2026-12-16 |
 | [#252701](https://github.com/llvm/llvm-project/pull/252701) | [[clang-tidy] Avoid invalid string comparison fixes for overloaded arrows](reviews/252701.md) | COMMENT | 2026-12-15 |
 | [#251872](https://github.com/llvm/llvm-project/pull/251872) | [[clang-tidy] Add performance-unnecessary-const-ref-param check](reviews/251872.md) | REQUEST CHANGES | 2026-12-15 |
-| [#251551](https://github.com/llvm/llvm-project/pull/251551) | [[clang-tidy] Add `bugprone-unchecked-expected-access` check [PR 5/5]](reviews/251551.md) | REQUEST CHANGES | 2026-12-15 |
 | [#251420](https://github.com/llvm/llvm-project/pull/251420) | [[clang][dataflow] Add bugprone-dataflow-dead-code checker](reviews/251420.md) | REQUEST CHANGES | 2026-12-15 |
 | [#251325](https://github.com/llvm/llvm-project/pull/251325) | [[clang-tidy] Ignore deleted functions in exception-escape](reviews/251325.md) | APPROVE | 2026-12-15 |
 | [#251028](https://github.com/llvm/llvm-project/pull/251028) | [[clang-tidy] Add IgnoreBadAlloc option to bugprone-exception-escape](reviews/251028.md) | REQUEST CHANGES | 2026-12-15 |
@@ -77,7 +78,6 @@ drafts without reviewing the PR again.
 | [#243430](https://github.com/llvm/llvm-project/pull/243430) | [[clang-tidy] Start the largest files first in run-clang-tidy](reviews/243430.md) | COMMENT | 2026-12-15 |
 | [#242976](https://github.com/llvm/llvm-project/pull/242976) | [[clang-tidy] Qualify the AllowExplicitObjectParameters rationale](reviews/242976.md) | COMMENT | 2026-12-15 |
 | [#242936](https://github.com/llvm/llvm-project/pull/242936) | [[clang-tidy] Avoid brace fixes across conditional compilation regions](reviews/242936.md) | COMMENT | 2026-12-15 |
-| [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-15 |
 | [#239430](https://github.com/llvm/llvm-project/pull/239430) | [[clang-tidy] Add portability-function-pointer-equality lint](reviews/239430.md) | COMMENT | 2026-12-15 |
 | [#237775](https://github.com/llvm/llvm-project/pull/237775) | [[clang-tidy][readability] Fix comment misplacement in isolate-declaration](reviews/237775.md) | REQUEST CHANGES | 2026-12-15 |
 | [#237768](https://github.com/llvm/llvm-project/pull/237768) | [[clang-tidy] Add PushLikeFunctions option to modernize-use-emplace](reviews/237768.md) | REQUEST CHANGES | 2026-12-15 |
