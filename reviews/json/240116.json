@@ -1,0 +1,70 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 240116,
+  "head_sha": "18ff74ae31ad834f12bf73edcbf6d853c7329de1",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-20",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\nThe PR fixes invalid pre-C++23 trailing return type rewrites by inserting `()` when the lambda body directly follows the introducer or template parameter list. The implementation conservatively withholds fixes in ambiguous cases and preserves C++23 behavior. I found no blocking correctness issues.",
+  "findings": [
+    {
+      "id": "style-653-8-2",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "8.2"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseTrailingReturnTypeCheck.cpp",
+      "side": "RIGHT",
+      "line": 653,
+      "body": "The new branch duplicates the diagnostic, return-type printing, fix-it construction and invalid-location fallback at lines 672–679. Only the insertion location and the `\"() -> \"` versus `\" -> \"` prefix differ.",
+      "suggestion": "Compute a `NeedsParameterClause` boolean, select the appropriate insertion-location helper, and share the diagnostic and fix-it construction. Reuse `ErrorMessageOnLambda` for both paths.",
+      "suggested_comment": "AI-generated review\n\nCould both paths share the diagnostic and fix construction? Only the insertion point and whether to insert `()` differ."
+    },
+    {
+      "id": "docs-335-7-8",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "7.8"
+      ],
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "side": "RIGHT",
+      "line": 335,
+      "body": "The release note describes withholding fixes when specifiers would need to move. The new helper also rejects intervening `requires` clauses and macro-expanded bodies.",
+      "suggestion": "Describe the condition directly: “Before C++23, the check now inserts `()` when the lambda body directly follows the introducer or template parameter list. Otherwise, it diagnoses the lambda without offering a fix.”",
+      "suggested_comment": "AI-generated review\n\nPlease describe when the body must immediately follow the introducer or template parameter list. The helper also withholds fixes for intervening constraints and macro bodies."
+    },
+    {
+      "id": "test-1-5-22",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.22"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-trailing-return-type-transform-lambdas-no-parameter-clause.cpp",
+      "side": "RIGHT",
+      "start_line": 1,
+      "line": 3,
+      "body": "Moving `l01` out of the existing test and adding explicit `()` to `l9` and `l10` removes coverage of omitted parameter clauses under `TransformLambdas: all_except_auto` and `none`. The new file exercises only the default `all`.",
+      "suggestion": "Add a C++20 `all_except_auto` run covering `l1` and `l5`. The former should become `[]() -> void {}`, while the latter should remain unchanged without a warning. Under `none`, neither should warn.",
+      "suggested_comment": "AI-generated review\n\nCould we test omitted parameter clauses under `all_except_auto` and `none` as well as the default mode?"
+    },
+    {
+      "id": "test-57-5-13",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.13"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-trailing-return-type-transform-lambdas-no-parameter-clause.cpp",
+      "side": "RIGHT",
+      "start_line": 57,
+      "line": 60,
+      "body": "`l8` checks the warning in both C++20 and C++23, but only verifies the rewritten source in C++20. A regression suppressing the C++23 fix for constrained lambdas would pass this test.",
+      "suggestion": "Add `// CHECK-FIXES-CXX23: auto l8 = []<typename T = int> requires true -> auto { return T{}; };`.",
+      "suggested_comment": "AI-generated review\n\nPlease check the C++23 rewrite of `l8` too. A warning alone would miss a dropped fix for the constrained lambda."
+    }
+  ]
+}

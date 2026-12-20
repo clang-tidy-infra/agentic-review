@@ -1,0 +1,100 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 240117,
+  "head_sha": "57a7f91942c13fc316d73a51ad7bc3b9e770ff7a",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-20",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe PR fixes trailing return type placement for lambdas with adjacent tokens, comments and `requires` clauses. The ordinary cases work, but I confirmed three regressions where the new insertion logic produces invalid C++ or modifies unrelated macro definitions.",
+  "findings": [
+    {
+      "id": "test-380-5-3",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "5.3",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/modernize/UseTrailingReturnTypeCheck.cpp",
+      "side": "RIGHT",
+      "line": 380,
+      "body": "`Loc = SM.getSpellingLoc(Loc);` can resolve to a macro definition when a lambda inside a macro argument has a macro-generated body. Consider:\n```cpp\n#define ID(x) x\n#define BODY { return 1; }\nint other() BODY\nauto b = ID([]() BODY);\n```\nWith `TransformFunctions: false`, the patched check rewrites the definition to `#define BODY -> int { return 1; }`. This breaks `other()` even though function transformations are disabled. The unpatched check correctly inserts `-> int` at the lambda invocation.",
+      "suggestion": "Verify that the insertion point belongs to the lambda's editable source range before resolving macro spelling locations. Otherwise, retain the warning without a fix. Add this combination to `use-trailing-return-type-transform-lambdas-insert-location.cpp:84-96` and check that the macro definition itself remains unchanged.",
+      "suggested_comment": "AI-generated review\n\nFor `ID([]() BODY)`, spelling lookup edits the shared `BODY` definition and breaks unrelated functions. Could we withhold the fix when the insertion point falls outside the lambda?"
+    },
+    {
+      "id": "ast-384-11-6",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "11.6",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/modernize/UseTrailingReturnTypeCheck.cpp",
+      "side": "RIGHT",
+      "line": 384,
+      "body": "`utils::lexer::getPreviousToken(Loc, SM, LangOpts)` can select a token belonging to a preprocessor directive. The impact extends beyond the acknowledged `#endif` limitation:\n```cpp\nauto c = []()\n#define VALUE 1\n  { return VALUE; };\n```\nThe fix produces `#define VALUE 1 -> int`, changing subsequent expansions and causing `expected unqualified-id` when compiling the rewritten source. The unpatched check produces valid C++.",
+      "suggestion": "Detect intervening preprocessor directives and suppress the fix when a safe insertion point cannot be established. Keep the diagnostic.",
+      "suggested_comment": "AI-generated review\n\nAn intervening `#define VALUE 1` becomes `#define VALUE 1 -> int`. Please skip the fix when a directive prevents a safe insertion."
+    },
+    {
+      "id": "ast-385-4-8",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "4.8",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/modernize/UseTrailingReturnTypeCheck.cpp",
+      "side": "RIGHT",
+      "line": 385,
+      "body": "`PreviousToken->getEndLoc()` can point beyond the lambda body. I reproduced this with a multiline comment containing apostrophes:\n```cpp\nauto f = []() /* Don't change\nthis lambda's signature. */ { return 1; };\n```\nThe backward token lookup causes the check to append `-> int` **after the semicolon**. Clang rejects the result with `cannot use arrow operator on a type`. The original source and the unpatched check's output both compile.",
+      "suggestion": "Lex forward from a known lambda token to the body or `requires` keyword, retaining the last non-comment token. Reject insertion locations outside that range. Add a multiline-comment regression test.",
+      "suggested_comment": "AI-generated review\n\nA multiline comment containing apostrophes can move the insertion past the semicolon. Could we lex forward from the lambda and reject locations beyond its declarator?"
+    },
+    {
+      "id": "style-678-8-2",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "8.2"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseTrailingReturnTypeCheck.cpp",
+      "side": "RIGHT",
+      "line": 678,
+      "body": "The two insertion paths in `diagOnLambda` duplicate diagnostic emission, return-type printing and fix-it construction. Both repeat `\"use a trailing return type for this lambda\"` despite the existing `ErrorMessageOnLambda` constant.",
+      "suggestion": "Compute the insertion location and whether `()` is needed first, then share the diagnostic and fix-it construction using `ErrorMessageOnLambda`. Preserve the conditional space before `requires`.",
+      "suggested_comment": "AI-generated review\n\nCould we share `ErrorMessageOnLambda` and the fix construction after choosing the insertion point and prefix?"
+    },
+    {
+      "id": "docs-29-6-7",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.7"
+      ],
+      "body": "`clang-tools-extra/docs/clang-tidy/checks/modernize/use-trailing-return-type.md:29`: The existing `Limitations` section does not mention that intervening preprocessor directives can prevent a safe lambda rewrite.",
+      "suggestion": "If this limitation remains after addressing the unsafe fixes, document it and recommend adding the trailing return type manually.",
+      "suggested_comment": "AI-generated review\n\nIf directives still prevent a safe rewrite, please document when users need to add the trailing return type manually."
+    },
+    {
+      "id": "test-69-5-3",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.3"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-trailing-return-type-transform-lambdas-insert-location.cpp",
+      "side": "RIGHT",
+      "start_line": 69,
+      "line": 82,
+      "body": "The tests cover intervening comments but omit preprocessor directives. With `#if 1`, `noexcept` and `#endif` on separate lines before an indented lambda body, the check produces `#endif -> int`. Clang emits `-Wextra-tokens` and ignores the return type.",
+      "suggestion": "Add a regression case that verifies the directive remains unchanged and expects either a valid insertion or a warning without a fix.",
+      "suggested_comment": "AI-generated review\n\nPlease test a conditional `noexcept` before the body. The fix should leave `#endif` intact rather than append `-> int` to it."
+    }
+  ]
+}
