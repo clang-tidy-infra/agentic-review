@@ -1,0 +1,42 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 208762,
+  "head_sha": "b51406f2a6f275cca5becce3b5e475c90b353edb",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe PR improves `readability-use-std-min-max` by desugaring class member typedefs when generating explicit template arguments. However, the new logic can expose an unqualified intermediate alias that either fails to compile or silently changes the comparison's semantics.",
+  "findings": [
+    {
+      "id": "ast-72-4-8",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "4.8",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/readability/UseStdMinMaxCheck.cpp",
+      "side": "RIGHT",
+      "line": 72,
+      "body": "The early `return QT;` assumes that a non-member alias exposed by desugaring a member typedef is usable at the replacement location. Consider:\n\n```cpp\nnamespace lib {\nusing count_type = unsigned long;\nstruct S {\n  using size_type = count_type;\n  size_type size() const { return 300; }\n\n  unsigned update(unsigned n) const {\n    using count_type = unsigned char;\n    if (size() > n) n = size();\n    return n;\n  }\n};\n}\n```\n\nThe patched check generates `n = std::max<count_type>(size(), n);`. The local alias resolves to `unsigned char`, narrowing 300 to 44 before the comparison. With `n = 100`, the original and baseline-fixed programs both return 300, while the patched program returns 100. Outside `namespace lib`, the same intermediate alias can instead produce an unknown-type compilation error.",
+      "suggestion": "Once `DesugaredRecordAlias` is true, avoid returning an intermediate alias without establishing that it resolves to the same type at the replacement location. Use the canonical arithmetic type or a safely qualified alias. `std::max<unsigned long>` works in both cases.",
+      "suggested_comment": "AI-generated review\n\nA local `count_type` alias can narrow 300 to 44 and change the result from 300 to 100. Could the fix use the canonical arithmetic type or a qualified alias instead?"
+    },
+    {
+      "id": "test-294-5-3",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.3"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/readability/use-std-min-max.cpp",
+      "side": "RIGHT",
+      "line": 294,
+      "body": "Both new tests expect `std::max<unsigned long>`, while the existing `MyVector` test uses a globally visible alias. None exercises a member typedef that desugars to a namespace-scoped alias inaccessible or shadowed at the fix location.",
+      "suggestion": "Add regression coverage for a member typedef backed by `lib::count_type`, with the comparison outside `lib` and another comparison where a local alias shadows `count_type`. Check the diagnostic and require a `CHECK-FIXES` spelling that preserves the intended type in both contexts.",
+      "suggested_comment": "AI-generated review\n\nPlease test a namespace-scoped alias both outside its namespace and under a shadowing local alias. The rewritten call should use the same type in both cases."
+    }
+  ]
+}
