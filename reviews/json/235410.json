@@ -1,0 +1,75 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 235410,
+  "head_sha": "9000ec377170861540ada74420712e8d23c55e2e",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-18",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe PR fixes `bugprone-macro-repeated-side-effects` false positives in glibc 2.44-style `assert` macros. However, the new suppression logic introduces two confirmed false negatives for macros that evaluate their arguments twice.",
+  "findings": [
+    {
+      "id": "ast-141-11-1",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "11.1",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/bugprone/MacroRepeatedSideEffectsCheck.cpp",
+      "side": "RIGHT",
+      "line": 141,
+      "body": "`std::tie(Current, SkipFalseBranch) = CountAtQuestion.top()` discards occurrences in the evaluated true branch before skipping the dead false branch. Consider:\n\n```c\n#define LIVE(x) ((1 ? (x) : (x)), (x))\nLIVE(i++);\n```\n\nThe true branch increments `i`, and the expression following the comma increments it again. The baseline warns, but the patched check is silent. I independently confirmed both increments at runtime.",
+      "suggestion": "Preserve `Current` when skipping a known-dead false branch. Restore the saved count only when processing a potentially evaluated alternative:\n\n```cpp\nconst auto [SavedCount, SkipFalseBranch] = CountAtQuestion.top();\nCountAtQuestion.pop();\nif (SkipFalseBranch) {\n  DeadBranchDepth = ParenDepth;\n  continue;\n}\nCurrent = SavedCount;\n```\n\nAdd a positive regression test for `LIVE(i++)`.",
+      "suggested_comment": "AI-generated review\n\nRestoring the saved count before skipping the false branch loses the evaluated true branch. Could we preserve `Current` on that path and test `LIVE(i++)`?"
+    },
+    {
+      "id": "test-166-5-3",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "5.3",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/bugprone/MacroRepeatedSideEffectsCheck.cpp",
+      "side": "RIGHT",
+      "line": 166,
+      "body": "The new `T.isOneOf(tok::kw_sizeof, tok::kw_alignof, tok::kw__Alignof)` condition unconditionally skips parenthesized `sizeof` operands. C evaluates variable-length array bounds when determining the array size:\n\n```c\n#define VLA(x) (sizeof(int[(x)]), (x))\nVLA(i++);\n```\n\nThe baseline warns, but the patched check is silent. With `i` initially positive, the supplied Clang confirms that this expression increments `i` twice. The new `sizeofgood` and `sizeofbad` tests cover only unevaluated operands.",
+      "suggestion": "Narrow the `sizeof` suppression to forms that can safely be treated as unevaluated, preserving existing counting behavior for potentially evaluated VLA bounds. Add `VLA(i++)` as a positive regression test with the warning and macro-definition note.",
+      "suggested_comment": "AI-generated review\n\nIn C, a variable-length array bound inside `sizeof` can still evaluate `i++`. Please keep the warning when the macro also evaluates that argument elsewhere."
+    },
+    {
+      "id": "docs-209-7-9",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "7.9"
+      ],
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "side": "RIGHT",
+      "line": 209,
+      "body": "The wording “counting macro arguments that are never evaluated, such as inside `sizeof`” overstates the scope of the implementation. For example, `#define U(x) (sizeof x, (x))` still warns on `U(i++)`, although only one increment executes.",
+      "suggestion": "Describe the specific improvement instead: “Improved `bugprone-macro-repeated-side-effects` by fixing false positives in glibc 2.44 `assert` macros that use `sizeof` or a constant conditional expression.”",
+      "suggested_comment": "AI-generated review\n\nCould the release note describe the specific assertion pattern? Unparenthesized `sizeof x` can still produce a warning."
+    },
+    {
+      "id": "test-132-5-22",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.22",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/macro-repeated-side-effects.c",
+      "side": "RIGHT",
+      "start_line": 132,
+      "line": 134,
+      "body": "The literal-condition tests exercise only unsuffixed `0` and `1`. The new `getAsInteger(0, Value)` implementation does not recognize integer suffixes, so `#define SUFFIX(x) ((x), (1U ? 0 : (x)))` still warns on `SUFFIX(i++)`, despite executing only one increment.",
+      "suggestion": "Add a negative test for `1U` and a positive counterpart for `0U`. Consider using Clang's integer literal parsing facilities if the intended scope includes suffixed integer literals.",
+      "suggested_comment": "AI-generated review\n\nPlease cover `1U` and `0U` conditions too. The integer parser currently misses the suffix and warns even when `1U` makes the second use unreachable."
+    }
+  ]
+}
