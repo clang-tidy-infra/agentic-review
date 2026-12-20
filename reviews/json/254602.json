@@ -1,0 +1,43 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 254602,
+  "head_sha": "25b3315aaa764b65665bb810d5d6d0ae998b1b95",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-20",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\n`readability-isolate-declaration` keeps the warning but avoids duplicating the closure type in `decltype([] {}) a, b;`. The guard also withholds safe fixes for lambdas in individual array bounds.",
+  "findings": [
+    {
+      "id": "array-bound",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": ["bug", "5.13"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
+      "side": "RIGHT",
+      "line": 31,
+      "body": "`typeLoc(hasDescendant(lambdaExpr().bind(\"type_lambda\")))` searches the whole written type. `RecursiveASTVisitor` visits the array bound in `int x, y[([] { return 2; })()];`, so the guard at line 258 can suppress a safe edit. Only `int` is repeated by `declRanges` here.",
+      "suggestion": "Limit the guard to lambdas in the repeated prefix and check for `int x;` followed by `int y[([] { return 2; })()];`.",
+      "suggested_comment": "AI-generated review\n\nCould you restrict the guard to the source prefix that gets repeated? In `int x, y[([] { return 2; })()];` the lambda belongs only to `y`, so a regression test should still expect the split."
+    },
+    {
+      "id": "lambda-limitation",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["6.7", "6.8"],
+      "body": "The check page lists warning-only cases under Limitations but does not explain why `decltype([] {}) a, b;` needs a manual edit.",
+      "suggestion": "Show how to preserve a single closure type with `using F = decltype([] {}); F a; F b;`.",
+      "suggested_comment": "AI-generated review\n\nCould you add this case to Limitations and show `using F = decltype([] {}); F a; F b;`? Repeating the lambda would give the variables different types."
+    },
+    {
+      "id": "release-note",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["7.1"],
+      "body": "The fix changes what `--fix` writes, but the release notes omit `readability-isolate-declaration`.",
+      "suggestion": "Describe the warning-only behavior under Changes in existing checks.",
+      "suggested_comment": "AI-generated review\n\nPlease add a release note that `readability-isolate-declaration` still warns but no longer splits declarations when that would duplicate a lambda in the shared type."
+    }
+  ]
+}

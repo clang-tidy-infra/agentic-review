@@ -1,0 +1,33 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 254603,
+  "head_sha": "14342fb26c28b79377793d8c2462fc933db3d313",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-20",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\n`cppcoreguidelines-macro-usage` defers `constexpr` suggestions and excludes individual definitions expanded in directives. The tests distinguish redefinitions correctly. Tests of whether a macro is defined remain outside this expansion-only filter.",
+  "findings": [
+    {
+      "id": "definedness",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": ["5.3", "11.1"],
+      "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/MacroUsageCheck.cpp",
+      "side": "RIGHT",
+      "line": 63,
+      "body": "`void MacroExpands(const Token &, const MacroDefinition &MD, SourceRange,` covers expansions only. For `#define FEATURE 1` followed by `#if defined(FEATURE)` or `#ifdef FEATURE`, the preprocessor checks existence without expanding `FEATURE`. Replacing it with a variable would still change which branch compiles. This is an adjacent case, not a regression.",
+      "suggestion": "Consider recording definitions in `Defined`, `Ifdef` and `Ifndef` too. Test that the queried definition stays silent and an unused replacement still warns.",
+      "suggested_comment": "AI-generated review\n\nCould you also track definedness checks such as `#ifdef FEATURE` and `#if defined(FEATURE)`? They bypass `MacroExpands`, but replacing `#define FEATURE 1` with a `constexpr` variable would still change the selected branch."
+    },
+    {
+      "id": "release-note",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["7.1"],
+      "body": "The check page explains the new exclusion, but the release notes omit this change to diagnostics.",
+      "suggestion": "Add `cppcoreguidelines-macro-usage` under Changes in existing checks and distinguish `constexpr` suggestions from naming checks.",
+      "suggested_comment": "AI-generated review\n\nPlease note in the release notes that `cppcoreguidelines-macro-usage` skips `constexpr` suggestions for macros expanded in directives such as `#if` and `#include`. Naming checks still apply."
+    }
+  ]
+}

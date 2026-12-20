@@ -39,17 +39,28 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#254604](https://github.com/llvm/llvm-project/pull/254604) | [[clang-tidy] Skip constant-evaluation-only throws in std-exception-baseclass (fixes #245912)](reviews/254604.md) | REQUEST CHANGES | 2026-12-20 |
+| [#254603](https://github.com/llvm/llvm-project/pull/254603) | [[clang-tidy] Skip constexpr suggestions for macros expanded in directives](reviews/254603.md) | COMMENT | 2026-12-20 |
+| [#254602](https://github.com/llvm/llvm-project/pull/254602) | [[clang-tidy] Avoid duplicating lambdas in isolate-declaration fixes (fixes #247067)](reviews/254602.md) | COMMENT | 2026-12-20 |
 | [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-20 |
+| [#240117](https://github.com/llvm/llvm-project/pull/240117) | [[clang-tidy] Fix use-trailing-return-type insert location for lambdas](reviews/240117.md) | REQUEST CHANGES | 2026-12-20 |
+| [#240116](https://github.com/llvm/llvm-project/pull/240116) | [[clang-tidy] Add parameter clause in use-trailing-return-type lambda fixes](reviews/240116.md) | COMMENT | 2026-12-20 |
 | [#253669](https://github.com/llvm/llvm-project/pull/253669) | [[clang-tidy][misc] Avoid false positive in const-correctness for decl…](reviews/253669.md) | REQUEST CHANGES | 2026-12-19 |
 | [#253280](https://github.com/llvm/llvm-project/pull/253280) | [[clang-tidy] Add clangTidyMainNoInit for callers that own InitLLVM](reviews/253280.md) | APPROVE | 2026-12-19 |
 | [#252903](https://github.com/llvm/llvm-project/pull/252903) | [[clang-tidy]  in `readability-isolation-declaration-check`  supress wrong fix-its on case of reference decl in type collide with variable](reviews/252903.md) | REQUEST CHANGES | 2026-12-19 |
 | [#251551](https://github.com/llvm/llvm-project/pull/251551) | [[clang-tidy] Add `bugprone-unchecked-expected-access` check [PR 5/5]](reviews/251551.md) | COMMENT | 2026-12-19 |
+| [#231260](https://github.com/llvm/llvm-project/pull/231260) | [[clang-tidy] Fixed missing-std-forward false positives in lambdas](reviews/231260.md) | COMMENT | 2026-12-19 |
 | [#247371](https://github.com/llvm/llvm-project/pull/247371) | [[clang-tidy] Add google-objc-protocol-order check](reviews/247371.md) | REQUEST CHANGES | 2026-12-18 |
+| [#236086](https://github.com/llvm/llvm-project/pull/236086) | [[clang-tidy] Only flag uses of moved field in bugprone-use-after-move](reviews/236086.md) | COMMENT | 2026-12-18 |
 | [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-18 |
+| [#235410](https://github.com/llvm/llvm-project/pull/235410) | [[clang-tidy] Fix macro-repeated-side-effects false positive on assert](reviews/235410.md) | REQUEST CHANGES | 2026-12-18 |
 | [#253564](https://github.com/llvm/llvm-project/pull/253564) | [[clang-tidy][docs] Rewrite objc, openmp and portability check docs in Markdown](reviews/253564.md) | APPROVE | 2026-12-17 |
 | [#253563](https://github.com/llvm/llvm-project/pull/253563) | [[clang-tidy][docs] Rename objc, openmp and portability check docs to Markdown](reviews/253563.md) | APPROVE | 2026-12-17 |
 | [#253426](https://github.com/llvm/llvm-project/pull/253426) | [[include-cleaner] Count a derived-to-base conversion as a use of the derived class](reviews/253426.md) | REQUEST CHANGES | 2026-12-17 |
+| [#235716](https://github.com/llvm/llvm-project/pull/235716) | [[clang-tidy] Cache completed exception analyses within a traversal](reviews/235716.md) | COMMENT | 2026-12-17 |
 | [#230133](https://github.com/llvm/llvm-project/pull/230133) | [[include-cleaner] Report project declarations of standard library names](reviews/230133.md) | REQUEST CHANGES | 2026-12-17 |
+| [#227870](https://github.com/llvm/llvm-project/pull/227870) | [[clang-tidy] Report invalid header filter regexes](reviews/227870.md) | COMMENT | 2026-12-17 |
+| [#227600](https://github.com/llvm/llvm-project/pull/227600) | [[clang-tidy][doc] Document that Class* options apply only to static members](reviews/227600.md) | COMMENT | 2026-12-17 |
 | [#217627](https://github.com/llvm/llvm-project/pull/217627) | [[clang-tidy][docs] Document identifier-naming option fallbacks](reviews/217627.md) | APPROVE | 2026-12-17 |
 | [#252958](https://github.com/llvm/llvm-project/pull/252958) | [ [clang-tidy] readability-redundant-smartptr-get: Handle type aliases ](reviews/252958.md) | REQUEST CHANGES | 2026-12-16 |
 | [#245996](https://github.com/llvm/llvm-project/pull/245996) | [[clang-tidy] Allow disabling color in clang-tidy-diff](reviews/245996.md) | APPROVE | 2026-12-16 |
@@ -59,8 +70,11 @@ drafts without reviewing the PR again.
 | [#242929](https://github.com/llvm/llvm-project/pull/242929) | [[clang-tidy] Handle inclusive array bounds in modernize-loop-convert](reviews/242929.md) | REQUEST CHANGES | 2026-12-16 |
 | [#241556](https://github.com/llvm/llvm-project/pull/241556) | [[clang-tidy] Fix readability-trailing-comma after multi-line comments](reviews/241556.md) | APPROVE | 2026-12-16 |
 | [#239637](https://github.com/llvm/llvm-project/pull/239637) | [[clang-tidy] Fix readability-redundant-parentheses removing required parentheses in address-of](reviews/239637.md) | APPROVE | 2026-12-16 |
+| [#236597](https://github.com/llvm/llvm-project/pull/236597) | [[clang][Lex] Exclude leading escaped newlines from token ranges](reviews/236597.md) | REQUEST CHANGES | 2026-12-16 |
 | [#234687](https://github.com/llvm/llvm-project/pull/234687) | [[clang-tidy][clangd] modernize-use-ranges: use token-based comma removal](reviews/234687.md) | COMMENT | 2026-12-16 |
+| [#222159](https://github.com/llvm/llvm-project/pull/222159) | [[clang-tidy] Add performance-inefficient-container-assignment check](reviews/222159.md) | REQUEST CHANGES | 2026-12-16 |
 | [#221961](https://github.com/llvm/llvm-project/pull/221961) | [[clang-tidy] Fix loading clang-tidy as a Clang frontend plugin](reviews/221961.md) | COMMENT | 2026-12-16 |
+| [#208762](https://github.com/llvm/llvm-project/pull/208762) | [[clang-tidy] Fix invalid code generation for member typedefs in readability-use-std-min-max](reviews/208762.md) | REQUEST CHANGES | 2026-12-16 |
 | [#200173](https://github.com/llvm/llvm-project/pull/200173) | [[clang-tidy] Change AllowCastToVoid default to true in bugprone-unused-return-value](reviews/200173.md) | APPROVE | 2026-12-16 |
 | [#252701](https://github.com/llvm/llvm-project/pull/252701) | [[clang-tidy] Avoid invalid string comparison fixes for overloaded arrows](reviews/252701.md) | COMMENT | 2026-12-15 |
 | [#251872](https://github.com/llvm/llvm-project/pull/251872) | [[clang-tidy] Add performance-unnecessary-const-ref-param check](reviews/251872.md) | REQUEST CHANGES | 2026-12-15 |
