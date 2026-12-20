@@ -1,0 +1,60 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 254677,
+  "head_sha": "66fd6c34ac8f94802cf3694ab6f85c8a3ce69512",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-20",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\nThe shared mutation analyzer now recognizes dependent calls through pointers, so `misc-const-correctness` can distinguish `update` from `read` in the generic lambda test. Parenthesized calls may still trigger the original false positive, and the test misses overload resolution.",
+  "findings": [
+    {
+      "id": "parenthesized-callee",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang/lib/Analysis/ExprMutationAnalyzer.cpp",
+      "side": "RIGHT",
+      "start_line": 769,
+      "line": 779,
+      "body": "Would `(widget->update)(value)` still get an unsafe `const` suggestion? `callee(memberExpr(` matches the immediate callee, but the dependent call retains a `ParenExpr` around the member access. The unresolved alternative also matches the callee directly.",
+      "suggestion": "Wrap both callee matchers in `ignoringParenImpCasts` and test that the parenthesized call leaves the pointee mutable.",
+      "suggested_comment": "AI-generated review\n\nCould you test `(widget->update)(value)` too? The parentheses can hide the member access from both callee matchers, so consider using `ignoringParenImpCasts` inside `callee`."
+    },
+    {
+      "id": "overload-coverage",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": ["5.22"],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/misc/const-correctness-cxx17.cpp",
+      "side": "RIGHT",
+      "line": 70,
+      "body": "`return widget->update(value);` names a single method. Neither this nor the `read` control exercises the new `unresolvedMemberExpr` branch.",
+      "suggestion": "Add `bool change(int); bool change(double);` and call `widget->change(value)` in a separate generic lambda. Expect no pointee warning or edit.",
+      "suggested_comment": "AI-generated review\n\nCould you cover `unresolvedMemberExpr` with overloads `bool change(int); bool change(double);`? Calling `widget->change(value)` in another generic lambda should leave the pointer declaration unchanged without a pointee warning."
+    },
+    {
+      "id": "shared-matcher",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": ["8.2"],
+      "path": "clang/lib/Analysis/ExprMutationAnalyzer.cpp",
+      "side": "RIGHT",
+      "start_line": 769,
+      "line": 779,
+      "body": "Both dependent call patterns duplicate `findDirectMutation` lines 438–447 with `canResolveToExprPointee(Exp)` in place of `canResolveToExpr(Exp)`. Fixes to callee handling now need two edits.",
+      "suggestion": "Share the dependent call patterns in a file-local helper taking the object matcher. Keep the resolved calls separate.",
+      "suggested_comment": "AI-generated review\n\nCould these two dependent call patterns share a helper with `findDirectMutation`? Passing in the object matcher would keep callee handling consistent while leaving the resolved calls separate."
+    },
+    {
+      "id": "release-note",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["7.1", "7.3"],
+      "body": "The existing `misc-const-correctness` release note omits the fix for #245916.",
+      "suggestion": "Add a nested bullet describing the false positive for non-const member calls with dependent arguments through pointers.",
+      "suggested_comment": "AI-generated review\n\nPlease extend the `misc-const-correctness` release note to mention that the check no longer suggests a const pointee when a generic lambda calls a non-const method through a pointer with a dependent argument."
+    }
+  ]
+}
