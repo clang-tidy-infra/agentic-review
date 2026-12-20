@@ -14,6 +14,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import ctit
+
 REPO = "llvm/llvm-project"
 
 
@@ -58,11 +60,12 @@ def main():
     pr = str(args.pr)
     for _ in range(3):
         info = json.loads(gh("pr", "view", pr, "-R", REPO, "--json",
-                             "title,body,url,files,additions,deletions,author,headRefOid,state"))
+                             "title,body,url,files,additions,deletions,author,headRefOid,baseRefOid,state"))
         diff = gh("pr", "diff", pr, "-R", REPO)
+        digest = ctit.patch_hash(pr)
         comments = list(discussion(pr))
-        head = gh("pr", "view", pr, "-R", REPO, "--json", "headRefOid", "--jq", ".headRefOid")
-        if head.strip() == info["headRefOid"]:
+        refs = json.loads(gh("pr", "view", pr, "-R", REPO, "--json", "headRefOid,baseRefOid"))
+        if all(refs[k] == info[k] for k in ("headRefOid", "baseRefOid")):
             break
     else:
         raise SystemExit(f"PR #{pr} kept changing during fetch; retry preparation")
@@ -72,6 +75,12 @@ def main():
     for ref in ("review-guidelines.md", "robust-check-guidelines.md"):
         shutil.copy(skill / "references" / ref, out / "references")
     info["rules_sha"] = revision
+    if digest:
+        info["patch_sha256"] = digest
+    results = ctit.fetch(pr)
+    for run in results.get("runs", []):
+        run["reviewed_patch"] = ctit.match(run, digest)
+    (out / "ctit.json").write_text(json.dumps(results, indent=2))
     (out / "pr.json").write_text(json.dumps(info, indent=2))
     (out / "comments.json").write_text(json.dumps(comments, indent=2, ensure_ascii=False))
     (out / "full.diff").write_text(diff)

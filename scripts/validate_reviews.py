@@ -19,6 +19,8 @@ def validate(path, validator):
         if str(review[field]) != meta.get(field):
             raise ValueError(f"{field} differs from Markdown")
 
+    if review.get("patch_sha256") != meta.get("patch_sha256"):
+        raise ValueError("patch_sha256 differs from Markdown")
     if review["summary"] not in body:
         raise ValueError("summary differs from Markdown")
     levels = [f["severity"] for f in review["findings"]]

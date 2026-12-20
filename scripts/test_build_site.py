@@ -9,6 +9,7 @@ import build_site
 
 class ReviewIndexTest(unittest.TestCase):
     def setUp(self):
+        self.ctit = self.enterContext(patch('ctit.fetch', return_value={}))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
@@ -47,6 +48,29 @@ class ReviewIndexTest(unittest.TestCase):
         self.build('CLOSED', 'OPEN', 'MERGED')
         self.assertIn('2.html', self.index.read_text())
         self.assertNotIn('1.html', self.index.read_text())
+
+    @patch('ctit.patch_hash', return_value='a' * 64)
+    def test_late_run_does_not_change_verdict(self, digest):
+        run = dict(check='check', report='run/test.html', groups={'lib': 3},
+                   patch='a' * 64, fp=3, new=1, existing=2, complete=True, warnings=4,
+                   new_examples=[dict(project='lib', file='a.cpp', line=42, column=3, message='<warn>')],
+                   baseline='base', comparable=1, project_count=1, unclassified=0)
+        self.ctit.return_value = {'1': [run], '4': [run]}
+        self.build('OPEN', 'CLOSED', 'MERGED', 'OPEN')
+        text = (self.site / '1.html').read_text()
+        self.assertIn('1 new · Critical candidates', text)
+        self.assertIn('lib/a.cpp:42:3: &lt;warn&gt;', text)
+        self.assertIn('2 existing', text)
+        self.assertIn('Reviewed patch: unverified', text)
+        self.assertIn('No review yet', (self.site / '4.html').read_text())
+        self.assertIn('APPROVE', self.index.read_text())
+        self.assertEqual(self.index.read_text().count('data-fp="yes"'), 2)
+        self.assertEqual(len(json.loads((self.site / 'reviews.json').read_text())), 3)
+        digest.return_value = 'b' * 64
+        self.build('OPEN', 'CLOSED', 'MERGED', 'OPEN')
+        self.assertIn('Outdated', self.index.read_text())
+        self.assertNotIn('data-fp="yes"', self.index.read_text())
+        self.assertNotIn('Critical candidates', (self.site / '1.html').read_text())
 
     def test_partial_response_preserves_last_index(self):
         self.build('OPEN', 'OPEN', 'MERGED')

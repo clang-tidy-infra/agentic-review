@@ -17,9 +17,12 @@ import json
 import re
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from markdown_it import MarkdownIt
+
+import ctit
 
 ROOT = Path(__file__).resolve().parent.parent
 USERSCRIPT = ROOT / "userscript" / "agentic-review.user.js"
@@ -42,16 +45,25 @@ blockquote { margin: 4px 0 8px; padding: 0 12px; color: #57606a;
 .COMMENT { background: #fff8c5; color: #7d4e00; }
 .REQUEST-CHANGES { background: #ffebe9; color: #a40e26; }
 nav { margin-bottom: 16px; font-size: 14px; }
+.ctit { padding: 12px 16px; margin: 12px 0; border-radius: 8px; background: #f6f8fa; overflow-wrap: anywhere; }
+.ctit.alert { background: #fff8c5; border-left: 4px solid #bf8700; }
+.ctit summary { cursor: pointer; font-weight: 600; }
+.ctit article { margin-top: 8px; }
+.ctit strong { color: #9a3412; }
 """
 
 REVIEW_TABLE = """
 <style>
 .search { margin-bottom: 16px; }
-.search input { width: min(100%, 380px); padding: 8px 12px; font: inherit;
+.search label { margin-left: 10px; cursor: pointer; }
+.search input[type=search] { width: min(100%, 380px); padding: 8px 12px; font: inherit;
                 border: 1px solid #8c959f; border-radius: 6px; }
 .search output { margin-left: 10px; color: #57606a; font-size: 14px; }
 .reviews { overflow-x: auto; }
-.reviews table { table-layout: fixed; min-width: 610px; }
+.reviews table { table-layout: fixed; min-width: 780px; }
+.reviews th:nth-child(4) { width: 10em; }
+.reviews td:nth-child(4) { font-size: 13px; }
+.reviews [data-fp=yes] td:nth-child(4) a { color: #805000; font-weight: 600; }
 .reviews th:first-child { width: 5em; }
 .reviews th:nth-child(3) { width: 10em; }
 .reviews th:last-child { width: 8em; }
@@ -67,11 +79,12 @@ th[aria-sort=descending] button::after { content: ' ↓'; color: inherit; }
 <div class="search" hidden>
   <input type="search" aria-label="Search by PR number or title"
          placeholder="Search by PR number or title">
+  <label><input type="checkbox"> Has AI FP</label>
   <output></output>
 </div>
 <div class="reviews">
 <table>
-  <thead><tr><th>PR</th><th>Title</th><th>Verdict</th>
+  <thead><tr><th>PR</th><th>Title</th><th>Verdict</th><th>CTIT</th>
     <th aria-sort="descending">Last update</th></tr></thead>
   <tbody>{rows}</tbody>
 </table>
@@ -79,6 +92,7 @@ th[aria-sort=descending] button::after { content: ' ↓'; color: inherit; }
 <script type="module">
 const search = document.querySelector('.search');
 const input = search.querySelector('input');
+const fp = search.querySelector('[type=checkbox]');
 const table = document.querySelector('.reviews table');
 const body = table.tBodies[0];
 const rows = Array.from(body.rows);
@@ -87,20 +101,22 @@ function filterReviews() {
   const query = input.value.trim().toLowerCase();
   let matches = 0;
   for (const row of rows) {
-    row.hidden = !row.cells[0].textContent.includes(query) &&
-                 !row.cells[1].textContent.toLowerCase().includes(query);
+    row.hidden = (fp.checked && row.dataset.fp !== 'yes') ||
+                 (!row.cells[0].textContent.includes(query) &&
+                  !row.cells[1].textContent.toLowerCase().includes(query));
     if (!row.hidden) matches++;
   }
-  search.querySelector('output').textContent = !query ? '' :
-    matches ? `${matches} of ${rows.length}` : 'No matching reviews';
+  search.querySelector('output').textContent = !query && !fp.checked ? '' :
+    matches ? `${matches} of ${rows.length}` : 'No matching PRs';
 }
 
 search.hidden = false;
 input.addEventListener('input', filterReviews);
+fp.addEventListener('change', filterReviews);
 filterReviews();
 
 const collator = new Intl.Collator('en', {numeric: true});
-for (const column of [0, 2, 3]) {
+for (const column of [0, 2, 4]) {
   const header = table.tHead.rows[0].cells[column];
   const button = document.createElement('button');
   button.textContent = header.textContent;
@@ -167,6 +183,65 @@ def open_prs(numbers):
     return opened
 
 
+def critical_examples(run):
+    items = []
+    for example in run.get('new_examples', []):
+        source = html.escape(f"{example['project']}/{example['file']}:{example['line']}:{example['column']}")
+        url = example.get('url')
+        if isinstance(url, str) and url.startswith('https://github.com/'):
+            source = f'<a href="{html.escape(url)}">{source}</a>'
+        items.append(f'<li>{source}: {html.escape(example["message"])}</li>')
+    if not items:
+        return ''
+    return ('<details><summary>Inspect Critical candidates</summary><ul>'
+            + ''.join(items) + '</ul></details>')
+
+
+def ctit_summary(runs, current, reviewed):
+    if not runs:
+        return '', '—', False
+    matching = [r for r in runs if ctit.match(r, current) == 'match']
+    selected = matching or runs[:1]
+    outdated = ctit.match(selected[0], current) == 'outdated'
+    alert = not outdated and any(r['fp'] for r in selected)
+    labels, articles = [], []
+    for r in selected:
+        label = [f"{r['fp']} AI FP"]
+        if not r['warnings'] and r['complete']:
+            label = ['No warnings']
+        if not matching:
+            label.append('Outdated' if outdated else 'Patch unverified')
+        if not r['complete']:
+            label.append('Incomplete')
+        if r['unclassified']:
+            label.append(f"{r['unclassified']} unclassified")
+        if not r.get('baseline'):
+            label.append('No baseline')
+        elif r['comparable'] != r['project_count'] or not r['comparable']:
+            label.append('Incomplete baseline')
+        if r['existing']:
+            label.append(f"{r['existing']} existing")
+        if r['new']:
+            label.append(f"{r['new']} new" + (' · Critical candidates' if matching and r['complete'] else ''))
+        labels.append(' · '.join(label))
+        groups = ' · '.join(f'{html.escape(name)} ({html.escape(str(count))})'
+                            for name, count in r['groups'].items())
+        review = ctit.match(r, reviewed)
+        examples = critical_examples(r) if matching and r['complete'] else ''
+        articles.append(f'<article><a href="{ctit.SITE}{r["report"]}">{html.escape(r["check"])}</a>'
+                        f' · <strong>{labels[-1]}</strong><br>{groups} '
+                        f'<div>Current patch at build: {ctit.match(r, current)} · Reviewed patch: {review}</div>{examples}</article>')
+    history = ''.join(f'<li><a href="{ctit.SITE}{r["report"]}">{html.escape(r["check"])}</a>'
+                      f' · {r["fp"]} AI FP · Current: {ctit.match(r, current)} · Reviewed: {ctit.match(r, reviewed)}</li>'
+                      for r in runs if r not in selected)
+    heading = 'Check possible false positives' if alert else 'Run details'
+    panel = (f'<details id="ctit" class="ctit{" alert" if alert else ""}"{" open" if alert else ""}>'
+             f'<summary>CTIT · {heading}</summary>{"".join(articles)}'
+             + (f'<details><summary>Other patches</summary><ul>{history}</ul></details>' if history else '')
+             + '</details>')
+    return panel, '<br>'.join(labels), alert
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "_site"))
@@ -180,25 +255,42 @@ def main():
                  reverse=True)
 
     opened = open_prs([int(meta["pr"]) for meta, _ in reviews])
+    index = ctit.fetch()
+    extra = set(index) - {meta['pr'] for meta, _ in reviews}
+    try:
+        unreviewed = open_prs(sorted(map(int, extra)))
+    except (ValueError, subprocess.SubprocessError):
+        unreviewed = set()  # Optional CTIT-only entries cannot block reviews.
+    opened.update(unreviewed)
+    pages = reviews + [({'pr': str(n), 'title': index[str(n)][0]['check'],
+                         'url': f'https://github.com/llvm/llvm-project/pull/{n}'}, '')
+                       for n in sorted(unreviewed, reverse=True) if index[str(n)]]
+    numbers = [m['pr'] for m, _ in pages if index.get(m['pr'])]
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        current = dict(zip(numbers, pool.map(ctit.patch_hash, numbers)))
     rows = []
-    for meta, body in reviews:
+    for meta, body in pages:
         number, title = meta["pr"], meta["title"]
+        panel, label, alert = ctit_summary(index.get(number), current.get(number), meta.get('patch_sha256'))
+        cell = f'<a href="{number}.html#ctit">{label}</a>' if panel else '—'
         content = MarkdownIt("commonmark").enable("table").render(body)
+        if not body:
+            content = f'<h1>PR #{number}: {html.escape(title)}</h1><p>No review yet.</p>'
         nav = (f'<nav><a href="index.html">&larr; Open PRs</a> &middot; '
                f'<a href="{meta["url"]}">PR #{number} on GitHub</a></nav>')
         (out / f"{number}.html").write_text(
-            page(f"#{number} {title}", nav + content))
+            page(f"#{number} {title}", nav + panel + content))
         if int(number) not in opened:
             continue
         rows.append(
-            f'<tr><td><a href="{meta["url"]}">#{number}</a></td>'
+            f'<tr data-fp="{"yes" if alert else "no"}"><td><a href="{meta["url"]}">#{number}</a></td>'
             f'<td><a href="{number}.html">{html.escape(title)}</a></td>'
-            f'<td>{badge(meta["verdict"])}</td>'
-            f'<td>{meta["reviewed_at"]}</td></tr>')
+            f'<td>{badge(meta["verdict"]) if body else "No review yet"}</td><td>{cell}</td>'
+            f'<td>{meta.get("reviewed_at", "")}</td></tr>')
 
     (out / "index.html").write_text(page("clang-tidy PR reviews", (
         "<h1>clang-tidy PR reviews</h1>"
-        f"<p>Open pull requests with reviews: <strong>{len(rows)}</strong>. "
+        f"<p>Open pull requests with reviews or CTIT runs: <strong>{len(rows)}</strong>. "
         '<a href="https://github.com/clang-tidy-infra/agentic-review#reviews">'
         "All reviews, including closed and merged PRs</a></p>"
         + REVIEW_TABLE.replace("{rows}", "".join(rows)) +
@@ -216,7 +308,8 @@ def main():
         {"number": int(meta["pr"]), "title": meta["title"],
          "verdict": meta["verdict"], "url": f'{meta["pr"]}.html',
          "pr_url": meta["url"], "updated": meta["reviewed_at"],
-         "head_sha": meta["head_sha"]} for meta, _ in reviews], indent=1))
+         "head_sha": meta["head_sha"], **({'patch_sha256': meta['patch_sha256']}
+                                        if 'patch_sha256' in meta else {})} for meta, _ in reviews], indent=1))
     shutil.copy(USERSCRIPT, out / USERSCRIPT.name)
     shutil.copy(ROOT / "review.schema.json", out)
     structured = out / "reviews/json"

@@ -8,6 +8,7 @@
     "version": {"const": 1},
     "pr": {"type": "integer", "minimum": 1},
     "head_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "patch_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "rules_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
     "reviewed_at": {"type": "string", "format": "date"},
     "verdict": {"enum": ["APPROVE", "COMMENT", "REQUEST CHANGES"]},

@@ -1,11 +1,13 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.3.0
-// @description  Show local clang-tidy review comments in Files changed on LLVM pull requests.
+// @version      2.4.0
+// @description  Show CTIT results and local clang-tidy review comments on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
 // @connect      raw.githubusercontent.com
+// @connect      github.com
+// @connect      patch-diff.githubusercontent.com
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -30,16 +32,16 @@
     'REQUEST CHANGES': ['#ffebe9', '#a40e26'],
   };
 
-  function readJSON(url) {
+  function request(url, binary = false) {
     return new Promise(resolve => {
       const fail = () => resolve(null);
       GM_xmlhttpRequest({
-        method: 'GET', url, anonymous: true, timeout: 8000,
+        method: 'GET', url, anonymous: true, timeout: 8000, responseType: binary ? 'arraybuffer' : 'text',
         onerror: fail, ontimeout: fail, onabort: fail,
         onload(res) {
           if (res.status !== 200) return fail();
           try {
-            resolve(JSON.parse(res.responseText));
+            resolve(binary ? res.response : JSON.parse(res.responseText));
           } catch { fail(); }
         },
       });
@@ -50,12 +52,12 @@
     const file = `reviews/json/${number}.json`;
     // main may be ahead of Pages. Keep the title link for Markdown-only reviews.
     for (const base of [RAW, SITE]) {
-      const data = await readJSON(base + file).catch(() => null);
+      const data = await request(base + file).catch(() => null);
       if (data?.version === 1 && data.pr === number && Array.isArray(data.findings)) {
         return { ...data, number, updated: data.reviewed_at };
       }
     }
-    const index = await readJSON(SITE + 'reviews.json');
+    const index = await request(SITE + 'reviews.json');
     if (!Array.isArray(index)) throw new Error('Review index unavailable');
     return index.find(r => r.number === number);
   }
@@ -108,6 +110,16 @@
     .ar-tools button,.ar-tools select,.ar-copy {background:var(--bgColor-muted,#f6f8fa);color:inherit;padding:3px 8px;
       border:1px solid var(--borderColor-default,#d1d9e0);border-radius:6px;cursor:pointer;font:inherit}
     .ar-tools button:hover,.ar-copy:hover {border-color:var(--fgColor-accent,#0969da)}
+    .ar-ctit {font:14px/1.55 system-ui,sans-serif;max-width:min(850px,87vw);overflow-wrap:anywhere;margin-block:6px}
+    .ar-ctit section {border:1px solid var(--borderColor-default,#d1d9e0);border-radius:8px;padding:12px 16px;margin-top:6px;max-height:52vh;overflow:auto}
+    .ar-ctit .attention {border-left:4px solid var(--borderColor-attention-emphasis,#bf8700)}
+    .ar-ctit summary {cursor:pointer;display:list-item;list-style:disclosure-closed inside;padding:5px 0}
+    .ar-ctit details[open]>summary {list-style-type:disclosure-open}
+    .ar-ctit details {border-top:1px solid var(--borderColor-muted,#d1d9e0)}
+    .ar-ctit small {display:block;color:var(--fgColor-muted,#59636e);font-size:13px;margin:4px 0}
+    .ar-ctit article {margin:6px 0 12px 18px}
+    .ar-ctit article a {font:12px/1.5 ui-monospace,monospace}
+    .ar-ctit strong {color:var(--fgColor-attention,#9a6700)}
     .ar-copy {margin-top:8px;font-size:12px;font-weight:600}
     .ar-copy + span {margin-left:8px;font-size:12px;color:var(--fgColor-muted,#59636e)}
     .ar-tray {overflow:auto;max-height:52vh;max-width:min(900px,88vw)}
@@ -190,11 +202,15 @@
     return node;
   }
 
+  async function sha256(data) {
+    const bytes = await crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+  }
+
   // GitHub uses the SHA-256 of the repository-relative path in diff permalinks.
   async function anchor(f) {
     if (!f.line) return null;
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(f.path));
-    const hash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+    const hash = await sha256(new TextEncoder().encode(f.path));
     return `diff-${hash}${f.side[0]}${f.start_line ?? f.line}`;
   }
 
@@ -375,7 +391,125 @@
       const text = `Other (${other})`;
       if (more.textContent !== text) more.textContent = text;
     }
-    return { render, remove() { panel.remove(); for (const x of items) x.row?.remove(); } };
+    return { tools, render, remove() { panel.remove(); for (const x of items) x.row?.remove(); } };
+  }
+
+  const CTIT = 'https://clang-tidy.com/CTIT-results/';
+  async function patchHash(number, refs) {
+    const key = `ctit:${number}`;
+    const cached = GM_getValue(key);
+    if (refs && cached?.refs === refs && Date.now() - cached.time < 120000) return cached.hash;
+    const data = await request(`https://github.com/llvm/llvm-project/pull/${number}.diff`, true);
+    if (!data || new TextDecoder().decode(data.slice(0, 11)) !== 'diff --git ') return;
+    const hash = await sha256(data);
+    if (refs) GM_setValue(key, {refs, hash, time: Date.now()});
+    return hash;
+  }
+
+  function link(text, url) {
+    if (!/^https:\/\/(github\.com|clang-tidy\.com)\//.test(url)) return el('span', '', text);
+    const a = el('a', '', text);
+    a.href = url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  }
+
+  function details(label) {
+    const group = el('details');
+    group.append(el('summary', '', label));
+    return group;
+  }
+
+  function ctitPanel(runs, hash, reviewed) {
+    const status = (run, digest) => !digest || !run.patch ? 'Patch unverified'
+      : run.patch === digest ? 'Patch matches' : 'Outdated';
+    const matches = runs.filter(r => !r.repeat && status(r, hash) === 'Patch matches');
+    const selected = matches.length ? matches : [runs[0]];
+    const state = status(selected[0], hash);
+    const stale = state === 'Outdated';
+    const alert = !stale && selected.some(r => r.fp);
+    const panel = el('div', 'ar-ctit');
+    const tools = el('div', 'ar-tools');
+    const button = el('button');
+    button.type = 'button';
+    const counts = selected.map(r => `${r.fp} AI FP` + (!r.complete ? ' · Incomplete' : '') +
+      (r.unclassified ? ` · ${r.unclassified} unclassified` : '')).join(' / ');
+    const label = `CTIT · ${counts}` + (matches.length ? '' : ` · ${state}`);
+    const body = el('section', alert ? 'attention' : '');
+    function expand(open) {
+      body.hidden = !open;
+      button.textContent = `${label} ${open ? '▴' : '▾'}`;
+      button.setAttribute('aria-expanded', String(open));
+    }
+    button.onclick = () => expand(body.hidden);
+    tools.append(button);
+    panel.append(tools, body);
+    expand(alert);
+    body.append(el('b', '', stale ? 'Previous patch only' : alert ? 'Check possible false positives' : 'CTIT results'));
+    for (const r of selected) {
+      const candidate = matches.length && r.complete && r.new;
+      const baseline = r.baseline ? `Baseline ${r.baseline.slice(0, 10)} · ${r.comparable}/${r.project_count} projects comparable`
+        : 'No baseline · New warnings unknown';
+      body.append(el('small', '', `${r.check} · ${r.arch} · ${r.date.slice(0, 10)} · ${r.status}`),
+        el('div', '', `${r.warnings} warnings · ${r.tp} TP · ${r.fp} AI FP · ${r.unclassified} unclassified`),
+        el('small', '', `Current: ${state} · Reviewed: ${status(r, reviewed)} · ${baseline}`));
+      if (r.baseline) body.append(el('strong', '', `${r.new} new${candidate ? ' Critical candidates' : ''} · ${r.existing} existing · ${r.fp-r.new-r.existing} unknown`));
+      const other = details(`Other projects · ${r.projects.filter(p => !p.examples.length).length}`);
+      for (const p of r.projects) {
+        if (!p.examples.length) {
+          other.append(el('div', '', `${p.name} · ${p.status} · ${p.warnings} warnings`));
+          continue;
+        }
+        const group = details(`${p.name} · ${p.examples.length} AI FP · ${p.warnings} warnings · ${p.status}`);
+        group.ontoggle = () => {
+          if (!group.open || group.childElementCount > 1) return;
+          for (const d of p.examples) {
+            const item = el('article');
+            item.append(link(`${d.file}:${d.line}:${d.column}`, d.url), el('div', '', d.message));
+            if (r.baseline) item.append(el('strong', '', candidate && d.change === 'new' ? 'New · Critical candidate' : d.change));
+            group.append(item);
+          }
+        };
+        body.append(group);
+      }
+      const config = details('Configuration');
+      config.append(el('div', '', `LLVM: ${r.llvm_revision}`), el('div', '', `Options: ${JSON.stringify(r.config)} · Toolchain: ${JSON.stringify(r.toolchain || 'default')}`));
+      if (other.childElementCount > 1) body.append(other);
+      body.append(config, link('Full CTIT report ↗', CTIT + r.report), ' · ', link('Run JSON ↗', r.json));
+    }
+    const history = details(`Run history (${runs.length})`);
+    for (const r of runs) {
+      const row = el('div');
+      row.append(link(r.id, CTIT + r.report), ` · ${r.check} · ${r.fp} AI FP · ${r.status} · ${status(r, hash)}`);
+      history.append(row);
+    }
+    body.append(history);
+    return panel;
+  }
+
+  function updateCTIT(active, number) {
+    const script = document.querySelector(embeddedData);
+    if (active.ctitScript !== script) {
+      active.ctitScript = script;
+      active.refs = null;
+      try {
+        const pr = JSON.parse(script.textContent).payload.pullRequestsLayoutRoute.pullRequest;
+        if (+pr.number === number && pr.headSha && pr.baseSha) active.refs = `${pr.headSha}:${pr.baseSha}`;
+      } catch { /* Without both refs, bypass the cache. */ }
+    }
+    const key = `${active.refs}:${active.review?.patch_sha256}`;
+    if (active.key === key) return;
+    active.key = key;
+    active.ctit?.remove();
+    active.ctit = null;
+    active.results.then(async data => {
+      if (active !== page || active.key !== key || data?.pr !== number || !data.runs?.length) return;
+      const hash = await patchHash(number, active.refs).catch(() => null);
+      if (active !== page || active.key !== key) return;
+      active.ctit = ctitPanel(data.runs, hash, active.review?.patch_sha256);
+      schedule();
+    }).catch(() => { /* The review is independent of optional CTIT data. */ });
   }
 
   let page;
@@ -385,10 +519,12 @@
     const path = location.pathname + location.search;
     if (page?.path !== path) {
       page?.overlay?.remove();
+      page?.ctit?.remove();
       document.getElementById(BUTTON_ID)?.remove();
       page = { path };
       if (!number) return;
       const active = page;
+      active.results = request(`${CTIT}api/pr/${number}.json`).catch(() => null);
       loadReview(number).then(async review => {
         if (!review) return;
         const ids = match[2] && await Promise.all((review.findings || []).map(anchor));
@@ -403,19 +539,27 @@
         retry.onclick = () => { active.path = null; schedule(); };
         const panel = el('div', 'ar-tools');
         panel.append(el('span', '', 'Could not load review'), retry);
-        page.overlay = { render: title => mount(panel, title), remove: () => panel.remove() };
+        page.overlay = { tools: panel, render: title => mount(panel, title), remove: () => panel.remove() };
         schedule();
       });
     }
-    if (!page.review && !page.overlay) return;
+    if (!number) return;
+    updateCTIT(page, number);
     const title = titleElement();
-    if (page.overlay) return page.overlay.render(title);
-    if (title) {
+    if (page.overlay) page.overlay.render(title);
+    if (title && !page.overlay && page.review) {
       const suffix = title.nextElementSibling;
       const link = document.getElementById(BUTTON_ID) || button(page.review);
       if (suffix?.classList.value.includes('titleSuffix')) {
         if (suffix.nextElementSibling !== link) suffix.after(link);
       } else if (!title.contains(link)) title.append(link);
+    }
+    if (title && page.ctit) {
+      const bar = page.overlay?.tools;
+      const link = document.getElementById(BUTTON_ID);
+      const target = bar || (link && !title.contains(link) && link);
+      if (!target) mount(page.ctit, title);
+      else if (target.nextElementSibling !== page.ctit) target.after(page.ctit);
     }
   }
 
@@ -430,6 +574,7 @@
   new MutationObserver(changes => {
     if (changes.every(c => c.type === 'attributes' && c.target.closest('.ar-panel'))) return;
     if (page?.script && changes.some(change => change.target === page.script)) page.script = null;
+    if (page?.ctitScript && changes.some(change => change.target === page.ctitScript)) page.ctitScript = null;
     schedule();
   }).observe(document.documentElement,
     { childList: true, subtree: true, attributes: true,

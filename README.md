@@ -26,6 +26,19 @@ not determine the commit. Use **Retry review** if loading failed.
 **Copy suggested comment** copies only the English draft shown in the card.
 Keep the AI disclosure when sharing a draft. The script never posts to GitHub.
 
+**CTIT** works even without a review. Allow requests to `github.com` and
+`patch-diff.githubusercontent.com` for the public PR diff. When CTIT has runs,
+the script hashes the original bytes and caches the digest for two minutes
+per PR, head and base. Reopen the page to pick up later runs. The site checks
+the current patch at build time and compares the reviewed patch separately
+when the review saved `patch_sha256`. Older reviews have no such evidence.
+
+**Has AI FP** includes unverified patches, but excludes known outdated runs.
+Counts are per run, never added across retries. Expand a project for AI FP
+examples or open the full report for all warnings. Only new examples on a
+matching patch with a comparable baseline and complete run are Critical
+candidates. These labels do not change the review verdict.
+
 ## Review data
 
 Agents save [Markdown](reviews/) for readers and [JSON](reviews/json/) for

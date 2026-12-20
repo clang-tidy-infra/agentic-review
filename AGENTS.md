@@ -21,7 +21,7 @@ Never post comments, pending reviews or verdicts to LLVM.
 3. For each `to_review` PR run
    `scripts/prepare_review.py <number> --skills /tmp/llvm-ai-skills --out /tmp/review/<number>`
    adding `--previous-sha <previous_sha>` for updates. It writes `pr.json`,
-   `full.diff`, `comments.json`, `SKILL.md`, both `references/` files and,
+   `full.diff`, `comments.json`, `ctit.json` (optional evidence for Correctness & Tests), `SKILL.md`, both `references/` files and,
    for updates, `since.diff`. Use a clean output directory. If preparation fails,
    retry before reviewing. `since.diff` diffs
    each PR file between the old and new head, so shared files such as
@@ -77,6 +77,7 @@ a userscript that adds a review button to reviewed PRs on GitHub. Bump its
 
 ## Structured review
 
+- Copy `patch_sha256` from `pr.json` into both Markdown front matter and JSON when available. Omit it in both when unavailable. Never infer it from the head or carry it over from an earlier review.
 - Write `reviews/json/<number>.json` following [review.schema.json](review.schema.json). Use `Correctness`, `Impl` or `Docs`. For behavior bugs include `bug` in `rules` and `verified` as `yes`, `no` or `no (clang-query)`. Mirror this evidence in Markdown. Record `rules_sha` in both formats.
 - During daily Markdown sync, check every review, including unchanged heads. Transcribe missing or outdated JSON from Markdown. If only drafts are missing, add just those fields. Preserve the Markdown, SHA, review date, verdict and existing finding IDs. Do not repeat the review.
 - Start both summaries and every `suggested_comment` with `AI-generated review` on its own line followed by a blank line. For nits start the following paragraph with `Nit: `. Keep each draft separate from `body` and `suggestion`. Write 1–3 direct English sentences without internal metadata. Refresh drafts when findings change. Never post them.
