@@ -1,0 +1,131 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 235716,
+  "head_sha": "0df44040ecb7eb4ce2356e29cdddc8e19e610f1c",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-17",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\nThe PR caches completed exception analyses within a traversal, tracks unresolved recursive dependencies, and rebases diagnostic call stacks when reusing results. The implementation addresses the exponential repeated-call case without any confirmed correctness regressions, though the tests could better protect diagnostic accuracy.",
+  "findings": [
+    {
+      "id": "style-579-8-8",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "8.8"
+      ],
+      "path": "clang-tools-extra/clang-tidy/utils/ExceptionAnalyzer.cpp",
+      "side": "RIGHT",
+      "line": 579,
+      "body": "Both `return Finish(Result);` here and at line 609 copy `ExceptionInfo` into the lambda's by-value parameter, including its exception map and diagnostic call stacks. This adds unnecessary work to every completed analysis.",
+      "suggestion": "Use `return Finish(std::move(Result));` at both sites. Neither local is used afterward, and `ExceptionInfo` already has a move constructor.",
+      "suggested_comment": "AI-generated review\n\nCould both calls pass `std::move(Result)` to `Finish`? Neither site needs the local afterward."
+    },
+    {
+      "id": "docs-242-7-1",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "7.1"
+      ],
+      "body": "`clang-tools-extra/docs/ReleaseNotes.md:242`: The original diff omits a release note for a user-visible performance fix. Both `bugprone-exception-escape` and `openmp-exception-escape` use the improved analyzer.",
+      "suggestion": "Add an entry under “Changes in existing checks” describing how caching completed exception analyses avoids exponential analysis time for repeated calls. Link both checks using the existing MyST `{doc}` convention.",
+      "suggested_comment": "AI-generated review\n\nPlease add a release note describing the performance improvement for checks that share the exception analyzer."
+    },
+    {
+      "id": "test-1-5-4",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.4"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/exception-escape-repeated-calls.cpp",
+      "side": "RIGHT",
+      "line": 1,
+      "body": "The RUN line restricts coverage to C++20, although the check supports C++ with exceptions enabled and this regression requires only C++11 for `noexcept`.",
+      "suggestion": "Use `-std=c++11-or-later`. The existing expectations pass under all six language modes exercised by the test helper.",
+      "suggested_comment": "AI-generated review\n\nCould we run this test with `-std=c++11-or-later`? The expectations also pass outside C++20."
+    },
+    {
+      "id": "test-17-5-3",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.3"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/exception-escape-repeated-calls.cpp",
+      "side": "RIGHT",
+      "line": 17,
+      "body": "`escaped_after_catch()` verifies the rebased call location of a cached leaf, but that leaf has no descendant frames. The test would miss `withCallerStack()` dropping descendant frames or replacing their original call locations.",
+      "suggestion": "Add `void relay() { leaf(); }` and `void probe() noexcept { try { relay(); } catch (int) {} relay(); }`. Check the warning and all three diagnostic frames: the throw in `leaf`, the call inside `relay`, and the second call to `relay` in `probe`.",
+      "suggested_comment": "AI-generated review\n\nPlease test a cached call through a relay function so we check both the updated caller location and the original nested call site."
+    },
+    {
+      "id": "test-34-5-14",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.14"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/exception-escape-repeated-calls.cpp",
+      "side": "RIGHT",
+      "line": 34,
+      "body": "`caught_contexts()` checks only that an exception escapes. Incorrectly reusing the first `rethrows_current()` analysis could propagate `int` instead of `double` through the second handler and still satisfy the warning expectation.",
+      "suggestion": "Check the diagnostic immediately after `throw 2.0;` to establish which exception escaped:\n```cpp\n// CHECK-MESSAGES: :[[@LINE-1]]:5: note: frame #0: unhandled exception of type 'double' may be thrown in function 'caught_contexts' here\n```",
+      "suggested_comment": "AI-generated review\n\nPlease check that the escaping exception is `double` at `throw 2.0;`. The current test still passes if the second throw and handler use `int`."
+    },
+    {
+      "id": "style-10-2-31",
+      "severity": "nit",
+      "category": "Impl",
+      "rules": [
+        "2.31"
+      ],
+      "path": "clang-tools-extra/clang-tidy/utils/ExceptionAnalyzer.cpp",
+      "side": "RIGHT",
+      "line": 10,
+      "body": "The newly added `#include \"llvm/ADT/STLExtras.h\"` has no corresponding use in the implementation. Remove it.",
+      "suggested_comment": "AI-generated review\n\nNit: Please remove the unused `llvm/ADT/STLExtras.h` include."
+    },
+    {
+      "id": "docs-16-6-24",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "6.24"
+      ],
+      "path": "clang-tools-extra/clang-tidy/utils/ExceptionAnalyzer.cpp",
+      "side": "RIGHT",
+      "line": 16,
+      "body": "Add a brief Doxygen comment explaining that `AnalysisContext` tracks reusable results, call edges, and unresolved recursive dependencies for a single traversal.",
+      "suggested_comment": "AI-generated review\n\nNit: Could a short Doxygen comment explain which results and dependencies `AnalysisContext` tracks?"
+    },
+    {
+      "id": "test-14-5-23",
+      "severity": "nit",
+      "category": "Correctness",
+      "rules": [
+        "5.23"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/exception-escape-repeated-calls.cpp",
+      "side": "RIGHT",
+      "line": 14,
+      "body": "The six warning expectations include `[bugprone-exception-escape]`, although the RUN line enables only that check. The suffixes can be omitted.",
+      "suggested_comment": "AI-generated review\n\nNit: Could we omit the check-name suffix in these six expectations? The test enables only one check."
+    },
+    {
+      "id": "test-76-5-12",
+      "severity": "nit",
+      "category": "Correctness",
+      "rules": [
+        "5.12"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/exception-escape-repeated-calls.cpp",
+      "side": "RIGHT",
+      "line": 76,
+      "body": "The `CHECK-MESSAGES-NOT` directives here and at lines 98 and 121 duplicate the test helper's implicit rejection of unmatched warnings. Retain the negative test functions without the redundant directives.",
+      "suggested_comment": "AI-generated review\n\nNit: The test helper already rejects unexpected warnings. Could we drop the redundant `CHECK-MESSAGES-NOT` lines?"
+    }
+  ]
+}

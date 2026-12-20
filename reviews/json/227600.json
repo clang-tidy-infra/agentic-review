@@ -1,0 +1,47 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 227600,
+  "head_sha": "27f7a7b542d496d63f5ee8fbdb1bf353c56f3b8b",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-17",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\nThe PR correctly clarifies that the `ClassConstexpr`, `ClassConstant`, `ClassMember`, and `ClassMethod` options in `readability-identifier-naming` apply to static members. The implementation supports these clarifications, but the updated `constexpr` example needs a small correction to compile and demonstrate the actual fix-it.",
+  "findings": [
+    {
+      "id": "docs-601-6-9",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.9"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/readability/identifier-naming.md",
+      "side": "RIGHT",
+      "line": 601,
+      "body": "The updated declaration `static constexpr int pre_class_constexpr_post;` requires an initializer. Additionally, the documented `ClassConstexprHungarianPrefix: On` configuration produces an `i` prefix for `int`, which the example omits.",
+      "suggestion": "Add `= 42` to both declarations and show the actual fix-it output:\n```cpp\nstatic constexpr int pre_iclass_constexpr_post = 42;\n```",
+      "suggested_comment": "AI-generated review\n\nBoth `constexpr` declarations need an initializer. With `= 42` and Hungarian prefixes enabled, the fixed name is `pre_iclass_constexpr_post`."
+    },
+    {
+      "id": "docs-753-6-22",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "6.22"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/readability/identifier-naming.md",
+      "body": "`clang-tools-extra/docs/clang-tidy/checks/readability/identifier-naming.md:753`: `ClassMethodSuffix` still says “class method names,” whereas the other three `ClassMethod` option descriptions now say “class static method names.” Update the suffix description for consistency.",
+      "suggested_comment": "AI-generated review\n\nNit: Could `ClassMethodSuffix` say “class static method names” like the other three options?"
+    },
+    {
+      "id": "style-1-10-6",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "10.6"
+      ],
+      "body": "The title omits the check name, and `Class*` is broader than the four option families changed. Consider `[clang-tidy][doc] Clarify static member options in readability-identifier-naming`.",
+      "suggested_comment": "AI-generated review\n\nNit: Could the title name `readability-identifier-naming` and specify the static member options?"
+    }
+  ]
+}

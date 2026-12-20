@@ -1,0 +1,54 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 227870,
+  "head_sha": "0cd3df7b11e8fe0cedbcf2b13b5e3661c2805d00",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-17",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\nThe PR reports invalid header filter regexes during analysis and `--verify-config`, documents the supported POSIX extended regex syntax, and preserves intentional empty-filter behavior. The implementation works as described, with a few non-blocking opportunities to improve test coverage and avoid repeated regex compilation.",
+  "findings": [
+    {
+      "id": "style-245-8-8",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "8.8"
+      ],
+      "path": "clang-tools-extra/clang-tidy/ClangTidyDiagnosticConsumer.cpp",
+      "side": "RIGHT",
+      "line": 245,
+      "body": "`llvm::Regex(Regex).isValid(Error)` compiles and immediately discards the regex during `setCurrentFile()`. The existing `getHeaderFilter()` and `getExcludeHeaderFilter()` then compile the same patterns again when filtering header diagnostics.",
+      "suggestion": "Consider storing the compiled filters in `ClangTidyContext`, validating them when setting the current file, and reusing them for matching. Preserve the intentional empty-filter behavior.",
+      "suggested_comment": "AI-generated review\n\nCould `ClangTidyContext` retain the compiled filters after validation so we avoid compiling the same regex again?"
+    },
+    {
+      "id": "test-3-5-3",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.3"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/infrastructure/invalid-header-filter.cpp",
+      "side": "RIGHT",
+      "line": 3,
+      "body": "The tests exercise configuration and command-line filters separately, missing the distinction between analysis validating effective options and `--verify-config` validating individual configuration sources. An invalid configured filter overridden by a valid command-line filter should produce no configuration warning during analysis, while verification should still report the invalid configuration.",
+      "suggestion": "Add a run combining `--config='{HeaderFilterRegex: \"(\"}'` with `-header-filter='header1[.]h$'`, requiring the header diagnostic and forbidding `clang-tidy-config`. Add the corresponding verification case in `verify-config.cpp`.",
+      "suggested_comment": "AI-generated review\n\nPlease test an invalid configured filter overridden by a valid command-line filter. Only the effective filter should be validated."
+    },
+    {
+      "id": "test-50-5-2",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.2"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/infrastructure/verify-config.cpp",
+      "side": "RIGHT",
+      "line": 50,
+      "body": "The only new successful verification case uses empty filters, which bypass regex compilation through `if (!Regex || Regex->empty())`. A regression rejecting every nonempty filter would pass the new verification tests.",
+      "suggestion": "Add a `CHECK-VERIFY-OK` run with `--config='{HeaderFilterRegex: \"(src|include)/.*\", ExcludeHeaderFilterRegex: \"third_party/.*\"}'`.",
+      "suggested_comment": "AI-generated review\n\nCould `--verify-config` also cover valid nonempty filters? Empty strings skip regex compilation."
+    }
+  ]
+}
