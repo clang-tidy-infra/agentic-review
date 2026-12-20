@@ -1,0 +1,230 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 222159,
+  "head_sha": "01878487859f546f33697d466525af263986431e",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe PR adds `performance-inefficient-container-assignment` to replace temporary container assignments with `assign` or `assign_range`, and extracts reusable type traits. The check covers common cases well, but I reproduced six unsafe fix-its, including two that break compilation and four that change observable behavior.",
+  "findings": [
+    {
+      "id": "ast-116-4-8",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "4.8",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/performance/InefficientContainerAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 116,
+      "body": "`utils::type_traits::isCopyAssignable(*Record)` accepts private, non-deleted copy assignment operators. For example:\n```cpp\nstruct Y {\n  Y(const Y &);\nprivate:\n  Y &operator=(const Y &);\n};\n\nvoid fill(std::vector<Y> &y, const Y &value) {\n  y = std::vector<Y>(2, value);\n}\n```\nThe original compiles, but the generated `y.assign(2, value)` fails because the copy assignment operator is private.",
+      "suggestion": "Require an accessible assignment operator usable with the actual source type. Keep the stricter requirement local to this check if changing the shared trait would affect `cppcoreguidelines-avoid-const-or-ref-data-members`. Add a negative regression test alongside `elementRequirements`.",
+      "suggested_comment": "AI-generated review\n\nA private copy assignment operator passes this test, but `assign` cannot call it. Could we check accessibility before suggesting the rewrite?"
+    },
+    {
+      "id": "ast-177-4-8",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "4.8",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/performance/InefficientContainerAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 177,
+      "body": "`if (Param == Source)` compares types after stripping references and qualifiers, losing the value category required for assignment.\n```cpp\nstruct X {\n  explicit X(int);\n  X &operator=(int &&);\n};\n\nvoid range(std::vector<X> &x, int *p) {\n  x = std::vector<X>(p, p + 2);\n}\n```\nThe original compiles, but the generated `x.assign(p, p + 2)` fails because dereferencing `p` produces an lvalue that cannot bind to `int &&`.",
+      "suggestion": "Preserve the dereference expression's value category and cv-qualification when checking assignment viability. Suppress the diagnostic when compatibility cannot be established.",
+      "suggested_comment": "AI-generated review\n\nStripping references makes an lvalue look compatible with an `int &&` assignment operator. Please check assignment with the actual dereference expression's qualifiers and value category."
+    },
+    {
+      "id": "ast-202-4-8",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "4.8",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/performance/InefficientContainerAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 202,
+      "body": "`return isCopyAssignable(Element);` assumes assigning existing elements is equivalent to constructing replacements. Reference-bearing tuples demonstrate why this is unsafe:\n```cpp\nint a = 1, b = 2;\nstd::vector<std::tuple<int &>> t{std::tie(a)};\nt = std::vector<std::tuple<int &>>(1, std::tie(b));\n```\nThe original leaves `a` equal to 1 and makes the tuple reference `b`. The generated `t.assign(1, std::tie(b))` changes `a` to 2 and retains the reference to `a` with libstdc++.",
+      "suggestion": "Conservatively exclude reference-bearing element types such as `std::tuple<T &>` and `std::pair<T &, U>` where assignment can write through existing references instead of replacing them.",
+      "suggested_comment": "AI-generated review\n\nAssigning a `std::tuple<T &>` writes through the old reference instead of rebinding it. Could we exclude reference-bearing elements from this rewrite?"
+    },
+    {
+      "id": "ast-217-4-8",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "4.8",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/performance/InefficientContainerAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 217,
+      "body": "`refersToAnyOf(*Arg, LHSDecls)` only examines declarations directly referenced in the argument expression. It misses iterators stored in local variables:\n```cpp\nstd::vector<int> v{1, 2, 3};\nauto first = v.rbegin(), last = v.rend();\nv = std::vector<int>(first, last);\n```\nThe generated `v.assign(first, last)` violates the destination-overlap precondition. The original produced `321`; the rewritten version produced `323` with libstdc++.",
+      "suggestion": "Trace local iterator and range initializers back to the destination, including iterator adaptors. Suppress the rewrite when the source is known to overlap the destination. Add this case alongside the existing direct-alias tests.",
+      "suggested_comment": "AI-generated review\n\nLocal reverse iterators can alias the destination without naming it in the constructor call. Please trace their initializers before offering the fix."
+    },
+    {
+      "id": "ast-279-4-8",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "4.8",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/performance/InefficientContainerAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 279,
+      "body": "`readsOnlyUnmentionedLocals(LHS, ArgDecls)` assumes that evaluating an argument cannot modify an unmentioned local. A lambda capturing that local by reference defeats this assumption:\n```cpp\nstd::vector<int> w[2];\nint i = 0;\nauto count = [&] { i = 1; return 2; };\nw[i] = std::vector<int>(count(), 0);\n```\nSince C++17, the original evaluates `count()` before selecting the destination and populates `w[1]`. The generated `w[i].assign(count(), 0)` selects `w[0]` first and populates the wrong vector.",
+      "suggestion": "Withhold the fix when an argument call could modify state read by the destination. Disjoint sets of directly referenced declarations do not establish evaluation-order independence.",
+      "suggested_comment": "AI-generated review\n\nAn argument can change the destination index through a lambda capture. Could we skip the fix when a call can affect destination evaluation?"
+    },
+    {
+      "id": "ast-333-4-8",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "4.8",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/performance/InefficientContainerAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 333,
+      "body": "`Form == Rewrite::AssignRange ? Args.drop_front() : Args` unconditionally discards the expression supplying the `std::from_range_t` argument.\n```cpp\nstd::from_range_t tag() {\n  puts(\"tag\");\n  return std::from_range;\n}\n\nint a[] = {1, 2};\nv = std::vector<int>(tag(), a);\n```\nThe generated `v.assign_range(a)` removes the observable call to `tag()`. The existing C++23 positive tests use only `std::from_range`, so they miss this case.",
+      "suggestion": "Require the discarded tag expression to be side-effect-free before offering the fix, or restrict the rewrite to a reference to `std::from_range`. Add a C++23 regression test with a side-effecting tag expression.",
+      "suggested_comment": "AI-generated review\n\nDropping the `from_range` argument also drops its side effects. Please restrict the fix to a side-effect-free tag expression."
+    },
+    {
+      "id": "ast-372-3-12",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "3.12"
+      ],
+      "path": "clang-tools-extra/clang-tidy/performance/InefficientContainerAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 372,
+      "body": "`unless(isInTemplateInstantiation())` runs before `hasOverloadedOperatorName(\"=\")`, performing the template-context check even for unrelated overloaded operators.",
+      "suggestion": "Put the operator-name predicate first, followed by the container-specific callee restriction and template-instantiation exclusion.",
+      "suggested_comment": "AI-generated review\n\nCould we check the operator name and callee before looking for template instantiations? That avoids ancestor searches for unrelated operators."
+    },
+    {
+      "id": "docs-21-6-7",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.7"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/performance/inefficient-container-assignment.md",
+      "side": "RIGHT",
+      "line": 21,
+      "body": "The documentation promises that assignments are not diagnosed “when an argument refers into the destination.” The local reverse-iterator reproducer demonstrates that this guarantee is currently too strong.",
+      "suggestion": "Document remaining alias-analysis limitations in a `Limitations` section and qualify the exclusion to describe what the implementation can establish.",
+      "suggested_comment": "AI-generated review\n\nPlease qualify the aliasing guarantee. Local iterators into the destination can escape the current check."
+    },
+    {
+      "id": "test-1-5-22",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.22"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/performance/inefficient-container-assignment.cpp",
+      "side": "RIGHT",
+      "line": 1,
+      "body": "Neither lit file exercises `ContainerClasses`. The supplied binary correctly diagnosed only `std::vector` by default and only a custom `Buffer<T>` when configured with `ContainerClasses: '::Buffer'`.",
+      "suggestion": "Add a configured RUN with separate check suffixes that verifies both the custom-container rewrite and the exclusion of default containers. This guards against ignoring the option or accidentally extending the default list.",
+      "suggested_comment": "AI-generated review\n\nCould a configured `ContainerClasses` run check that a custom container is diagnosed and the default containers are excluded?"
+    },
+    {
+      "id": "test-1-5-4",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.4"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/performance/inefficient-container-assignment.cpp",
+      "side": "RIGHT",
+      "line": 1,
+      "body": "The check accepts every C++ language mode through `LangOpts.CPlusPlus`, while the unqualified RUN defaults to `c++11-or-later`.",
+      "suggestion": "Add a C++98-compatible case for ordinary fill assignment, potentially combined with the custom-container test to avoid C++11-only mocks.",
+      "suggested_comment": "AI-generated review\n\nPlease add a C++98 fill-assignment case since the check also runs in that mode."
+    },
+    {
+      "id": "style-342-2-2",
+      "severity": "nit",
+      "category": "Impl",
+      "rules": [
+        "2.2"
+      ],
+      "path": "clang-tools-extra/clang-tidy/performance/InefficientContainerAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 342,
+      "body": "Consider using `llvm::Twine` for the replacement string to avoid the explicit `Method.str()` conversion and chained `std::string` concatenations, following `InefficientAlgorithmCheck.cpp`.",
+      "suggested_comment": "AI-generated review\n\nNit: Could `llvm::Twine` avoid the temporary strings in this replacement?"
+    },
+    {
+      "id": "style-404-8-13",
+      "severity": "nit",
+      "category": "Impl",
+      "rules": [
+        "8.13"
+      ],
+      "path": "clang-tools-extra/clang-tidy/performance/InefficientContainerAssignmentCheck.cpp",
+      "side": "RIGHT",
+      "line": 404,
+      "body": "The minimum argument-count restriction is split between `check()` and `getRewrite()`. Use `if (Args.size() < 2 || passesAllocator(*CtorDecl, Args.size()))` in `check()` and remove the redundant guard from `getRewrite()`.",
+      "suggested_comment": "AI-generated review\n\nNit: Could we check the minimum argument count once in `check()` before testing for an allocator?"
+    },
+    {
+      "id": "docs-17-7-9",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "7.9"
+      ],
+      "path": "clang-tools-extra/clang-tidy/performance/InefficientContainerAssignmentCheck.h",
+      "side": "RIGHT",
+      "line": 17,
+      "body": "Include the same-type restriction in the header summary to match the check page, release notes and `hasSameUnqualifiedType()` guard.",
+      "suggested_comment": "AI-generated review\n\nNit: Please mention that the source and destination must have the same type in the header summary."
+    },
+    {
+      "id": "docs-7-6-2",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "6.2"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/performance/inefficient-container-assignment.md",
+      "side": "RIGHT",
+      "line": 7,
+      "body": "Insert a blank line after “instead.” so the summary sentence stands alone.",
+      "suggested_comment": "AI-generated review\n\nNit: Could we put a blank line after “instead.” to separate the summary?"
+    },
+    {
+      "id": "test-27-5-1, 5-23",
+      "severity": "nit",
+      "category": "Correctness",
+      "rules": [
+        "5.1",
+        "5.23"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/performance/inefficient-container-assignment.cpp",
+      "side": "RIGHT",
+      "line": 27,
+      "body": "Most expectations truncate the diagnostic after `use 'assign'`. Match the complete diagnostic through `to reuse the existing storage`, including the corresponding `assign_range` expectation in the C++23 test. The check-name suffix is redundant because the RUN invokes only this check. Omit it at `inefficient-container-assignment-cxx23.cpp:8` and line 23 of the main test.",
+      "suggested_comment": "AI-generated review\n\nNit: Please match the full `assign` and `assign_range` diagnostics through `to reuse the existing storage`. The check-name suffix is redundant in both single-check runs."
+    }
+  ]
+}

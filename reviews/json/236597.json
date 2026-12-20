@@ -1,0 +1,66 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 236597,
+  "head_sha": "7eb506763f363983d21b30e6cfe5c243580dc65b",
+  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
+  "reviewed_at": "2026-12-16",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe PR corrects token locations and lengths after leading escaped newlines, preserving spelling cleanup and improving diagnostic locations. The ordinary backslash case works, but backward token lookup introduces a confirmed regression that causes clang-tidy to generate invalid C++ when trigraphs are enabled.",
+  "findings": [
+    {
+      "id": "ast-1430-4-8",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "4.8",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang/lib/Lex/Lexer.cpp",
+      "side": "RIGHT",
+      "line": 1430,
+      "body": "Backward lookup can return the `/` inside a trigraph-escaped newline as a standalone token. The new guard, `if (Loc.isFileID() && Tok.getLocation() != Loc)`, rejects tokens that advance past the candidate location, but relexing at the final `/` of `??/` produces a `tok::slash` at that exact location. This breaks `readability-trailing-comma` on valid C++14:\n\n```cpp\nenum E {\n A,??/\n};\n```\n\nWith `-trigraphs`, the patched clang-tidy incorrectly reports a missing trailing comma and rewrites the second line to `A,??/,`. The resulting file fails compilation with `error: expected identifier`. The unpatched compiler leaves the input unchanged.",
+      "suggestion": "Make backward lookup skip the entire escaped-newline sequence, including trigraph escapes when `LangOpts.Trigraphs` is enabled. Extend `FindPreviousToken` to verify that the token preceding `}` is the comma, and add a clang-tidy regression test confirming that no fix is emitted for this example.",
+      "suggested_comment": "AI-generated review\n\nWith trigraphs enabled, backward lookup can return the slash inside an escaped newline. Could we skip the entire escape so `readability-trailing-comma` does not insert an invalid comma?"
+    },
+    {
+      "id": "docs-1585-7-1",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "7.1"
+      ],
+      "body": "`clang/docs/ReleaseNotes.md:1585`: The original diff contains no release note for the user-visible diagnostic location changes. The updated `highlight-text.c` demonstrates that both macro expansion locations and displayed macro names improve.",
+      "suggestion": "Add an entry under “Miscellaneous Bug Fixes”: “Fixed diagnostics pointing at leading escaped newlines instead of the first character of the affected token.”",
+      "suggested_comment": "AI-generated review\n\nPlease mention the change to diagnostic locations after leading escaped newlines in the Clang release notes."
+    },
+    {
+      "id": "test-543-5-3",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.3"
+      ],
+      "path": "clang/unittests/Lex/LexerTest.cpp",
+      "side": "RIGHT",
+      "line": 543,
+      "body": "`TokenWithLeadingEscapedNewLine` exercises normal preprocessing, but no new test protects the `!isKeepWhitespaceMode()` guard. Removing that guard would allow the new lexer tests to pass while changing whitespace-preserving token ranges.",
+      "suggestion": "Add a companion raw lexer test with `SetKeepWhitespaceMode(true)` on `\"\\\\\\nB\"`. Check that the identifier starts at offset 0, has length 3, retains `needsCleaning()`, and spells `B`.",
+      "suggested_comment": "AI-generated review\n\nCould we test the raw lexer with `SetKeepWhitespaceMode(true)` too? The identifier should retain the escaped prefix and still spell `B`."
+    },
+    {
+      "id": "style-63-2-6",
+      "severity": "nit",
+      "category": "Impl",
+      "rules": [
+        "2.6"
+      ],
+      "path": "clang-tools-extra/clang-tidy/utils/LexerUtils.h",
+      "side": "RIGHT",
+      "line": 63,
+      "body": "Consider spelling out `const std::optional<Token> T` in the new `while` condition to match the adjacent `findNextAnyTokenKind` helper and the implementation file.",
+      "suggested_comment": "AI-generated review\n\nNit: Could we spell out `const std::optional<Token> T` to match the neighboring loop?"
+    }
+  ]
+}
