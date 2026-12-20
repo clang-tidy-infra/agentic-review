@@ -1,0 +1,56 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 231260,
+  "head_sha": "d5fc1f6240f8e183fb96db3c9d28d33cce64531e",
+  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
+  "reviewed_at": "2026-12-19",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\nThe PR fixes false positives in `cppcoreguidelines-missing-std-forward` by matching parameters against their owning functions and traversing implicit lambda call operators. The fix works in the tested cases, although the broader traversal inflates warning counts for unforwarded parameters.",
+  "findings": [
+    {
+      "id": "ast-139-3-12",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "3.12"
+      ],
+      "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/MissingStdForwardCheck.cpp",
+      "side": "RIGHT",
+      "line": 139,
+      "body": "`unless(isInstantiated())` now runs before `isTemplateTypeParameter()`. Clang implements `isInstantiated()` using `hasAncestor(IsInstantiation)`, so ordinary named parameters incur an ancestor search before the matcher establishes whether they could be forwarding references.",
+      "suggestion": "Move `unless(isInstantiated())` immediately after `isTemplateTypeParameter()` to reject unrelated parameters before traversing their ancestors.",
+      "suggested_comment": "AI-generated review\n\nPlease check `isTemplateTypeParameter()` before `unless(isInstantiated())` to avoid ancestor searches on unrelated parameters."
+    },
+    {
+      "id": "ast-31-3-9",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "3.9",
+        "bug"
+      ],
+      "verified": "yes",
+      "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/MissingStdForwardCheck.h",
+      "side": "RIGHT",
+      "line": 31,
+      "body": "Switching to `TK_AsIs` causes duplicate diagnostic generation. For `auto g = [](auto &&y) { (void)y; };` in C++14, warm-base reports `1 warning generated`, whereas the patched binary reports `4 warnings generated`. Clang-tidy deduplicates the displayed diagnostic, but the summary remains inflated. `unless(isInstantiated())` does not prevent repeated visits to uninstantiated declarations.",
+      "suggestion": "Retain the traversal needed to recognize forwarding, but ensure each source parameter produces only one diagnostic. Check whether the traversal can be narrowed before introducing explicit deduplication.",
+      "suggested_comment": "AI-generated review\n\nWith `TK_AsIs`, an unused generic lambda parameter now counts as four warnings even though only one appears. Can we limit traversal to diagnose each source parameter once?"
+    },
+    {
+      "id": "test-27-5-2",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.2"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/cppcoreguidelines/missing-std-forward-cxx20.cpp",
+      "side": "RIGHT",
+      "line": 27,
+      "body": "`explicitly_templated_lambda_forwards()` verifies only the absence of a warning. The test would also pass if the matcher stopped analyzing explicitly templated lambdas entirely.",
+      "suggestion": "Add a positive case such as `auto lambda = []<typename T>(T &&x) { (void)x; };` and check for the missing-forward diagnostic on `x`. Alternatively, forward only one of two parameters and check that the other warns.",
+      "suggested_comment": "AI-generated review\n\nPlease add an explicitly templated lambda that fails to forward `x`. The current negative case also passes if the matcher skips those lambdas entirely."
+    }
+  ]
+}
