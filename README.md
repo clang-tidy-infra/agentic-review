@@ -39,11 +39,11 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-20 |
 | [#253669](https://github.com/llvm/llvm-project/pull/253669) | [[clang-tidy][misc] Avoid false positive in const-correctness for decl…](reviews/253669.md) | REQUEST CHANGES | 2026-12-19 |
 | [#253280](https://github.com/llvm/llvm-project/pull/253280) | [[clang-tidy] Add clangTidyMainNoInit for callers that own InitLLVM](reviews/253280.md) | APPROVE | 2026-12-19 |
 | [#252903](https://github.com/llvm/llvm-project/pull/252903) | [[clang-tidy]  in `readability-isolation-declaration-check`  supress wrong fix-its on case of reference decl in type collide with variable](reviews/252903.md) | REQUEST CHANGES | 2026-12-19 |
 | [#251551](https://github.com/llvm/llvm-project/pull/251551) | [[clang-tidy] Add `bugprone-unchecked-expected-access` check [PR 5/5]](reviews/251551.md) | COMMENT | 2026-12-19 |
-| [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-19 |
 | [#247371](https://github.com/llvm/llvm-project/pull/247371) | [[clang-tidy] Add google-objc-protocol-order check](reviews/247371.md) | REQUEST CHANGES | 2026-12-18 |
 | [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-18 |
 | [#253564](https://github.com/llvm/llvm-project/pull/253564) | [[clang-tidy][docs] Rewrite objc, openmp and portability check docs in Markdown](reviews/253564.md) | APPROVE | 2026-12-17 |
