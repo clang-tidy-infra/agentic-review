@@ -6,8 +6,9 @@ pass runs. The [site](https://clang-tidy.com/agentic-review/) lists open PRs.
 The [table below](#reviews) includes closed and merged PRs too.
 
 GitHub Pages checks PR status on pushes to `main` and hourly, including
-reopened PRs. If GitHub fails to return all statuses, the last successful
-site stays online. Direct review links and the userscript work for all PRs.
+reopened PRs. If GitHub reports a specific PR as not found, the build logs
+its number and skips it on the homepage. Other lookup failures leave the last
+successful site online. Direct review links and the userscript work for all reviews.
 To rebuild locally, sign in with `gh` and run
 `uv run --with markdown-it-py scripts/build_site.py --readme`.
 

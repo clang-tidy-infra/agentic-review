@@ -17,6 +17,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -163,18 +164,38 @@ def page(title, body):
 
 
 def open_prs(numbers):
-    """Require a complete snapshot before replacing the published index."""
+    """Require a known state or an explicit per-PR NOT_FOUND for every lookup."""
     opened = set()
     for start in range(0, len(numbers), 50):
         batch = numbers[start:start + 50]
         fields = " ".join(f"p{n}: pullRequest(number: {n}) {{ state }}" for n in batch)
         query = '{ repository(owner: "llvm", name: "llvm-project") { ' + fields + ' } }'
-        response = json.loads(subprocess.check_output(
-            ["gh", "api", "graphql", "-f", f"query={query}"], timeout=90))
-        if response.get("errors"):
-            raise ValueError(f"GitHub PR lookup failed: {response['errors']}")
-        repository = response["data"]["repository"]
+        try:
+            response = json.loads(subprocess.check_output(
+                ["gh", "api", "graphql", "-f", f"query={query}"], timeout=90))
+        except subprocess.CalledProcessError as exc:
+            # gh exits 1 even when GraphQL returns data alongside field errors.
+            if exc.returncode != 1 or not exc.output:
+                raise
+            response = json.loads(exc.output)
+            if not response.get("errors"):
+                raise
+
+        repository = (response.get("data") or {}).get("repository")
+        if not isinstance(repository, dict):
+            raise ValueError(f"GitHub repository lookup failed: {response.get('errors')}")
+        missing = {("repository", f"p{n}"): n for n in batch if repository.get(f"p{n}") is None}
+        unavailable = set()
+        for error in response.get("errors") or []:
+            n = missing.get(tuple(error.get("path", [])))
+            if error.get("type") != "NOT_FOUND" or n is None:
+                raise ValueError(f"GitHub PR lookup failed: {error}")
+            unavailable.add(n)
         for n in batch:
+            if n in unavailable:
+                print(f"Warning: GitHub could not find PR #{n}; omitting it from the homepage.",
+                      file=sys.stderr)
+                continue
             state = (repository.get(f"p{n}") or {}).get("state")
             if state == "OPEN":
                 opened.add(n)
@@ -254,14 +275,10 @@ def main():
     reviews.sort(key=lambda r: (r[0]["reviewed_at"], int(r[0]["pr"])),
                  reverse=True)
 
-    opened = open_prs([int(meta["pr"]) for meta, _ in reviews])
     index = ctit.fetch()
-    extra = set(index) - {meta['pr'] for meta, _ in reviews}
-    try:
-        unreviewed = open_prs(sorted(map(int, extra)))
-    except (ValueError, subprocess.SubprocessError):
-        unreviewed = set()  # Optional CTIT-only entries cannot block reviews.
-    opened.update(unreviewed)
+    reviewed = {int(meta['pr']) for meta, _ in reviews}
+    opened = open_prs(sorted(reviewed.union(map(int, index))))
+    unreviewed = opened - reviewed
     pages = reviews + [({'pr': str(n), 'title': index[str(n)][0]['check'],
                          'url': f'https://github.com/llvm/llvm-project/pull/{n}'}, '')
                        for n in sorted(unreviewed, reverse=True) if index[str(n)]]

@@ -1,4 +1,6 @@
+import io
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,13 +26,50 @@ class ReviewIndexTest(unittest.TestCase):
                 'verdict: APPROVE\nhead_sha: abc\nreviewed_at: 2020-01-01\n---\nBody')
             (self.root / f'reviews/json/{pr}.json').write_text(json.dumps({'pr': pr}))
 
-    def build(self, *states):
-        repository = {f'p{i}': {'state': state} for i, state in enumerate(states, 1)}
-        response = json.dumps({'data': {'repository': repository}})
+    def build(self, *states, errors=None):
+        repository = {f'p{i}': {'state': state} if state else None
+                      for i, state in enumerate(states, 1)}
+        response = json.dumps({'data': {'repository': repository}, 'errors': errors}).encode()
+        if errors:
+            response = subprocess.CalledProcessError(1, 'gh', output=response)
         with patch.object(build_site, 'ROOT', self.root), \
                 patch('sys.argv', ['build_site.py', '--readme']), \
-                patch('subprocess.check_output', return_value=response):
+                patch('subprocess.check_output', side_effect=[response]):
             build_site.main()
+
+    @patch('sys.stderr', new_callable=io.StringIO)
+    @patch('ctit.patch_hash', return_value=None)
+    def test_not_found_skips_only_unavailable_prs(self, digest, stderr):
+        run = dict(check='check', report='run/test.html', groups={}, fp=0, new=0,
+                   existing=0, complete=True, warnings=0, unclassified=0)
+        self.ctit.return_value = {'4': [run], '5': [run]}
+        self.build('OPEN', None, 'MERGED', None, 'OPEN', errors=[
+            {'type': 'NOT_FOUND', 'path': ['repository', 'p2']},
+            {'type': 'NOT_FOUND', 'path': ['repository', 'p4']},
+        ])
+        index = self.index.read_text()
+        self.assertIn('1.html', index)
+        self.assertIn('5.html', index)
+        self.assertNotIn('3.html', index)
+        for pr in (2, 4):
+            self.assertIn(f'PR #{pr}', stderr.getvalue())
+            self.assertNotIn(f'{pr}.html', index)
+        self.assertIn('Body', (self.site / '2.html').read_text())
+        self.assertTrue((self.site / 'reviews/json/2.json').exists())
+        self.assertIn('reviews/2.md', (self.root / 'README.md').read_text())
+        manifest = json.loads((self.site / 'reviews.json').read_text())
+        self.assertEqual({r['number'] for r in manifest}, {1, 2, 3})
+
+    def test_global_error_preserves_last_index(self):
+        self.build('OPEN', 'OPEN', 'MERGED')
+        before = self.index.read_bytes()
+        self.ctit.return_value = {'4': []}
+        with self.assertRaises((ValueError, subprocess.CalledProcessError)):
+            self.build('CLOSED', 'CLOSED', 'MERGED', None, errors=[
+                {'type': 'NOT_FOUND', 'path': ['repository', 'p4']},
+                {'type': 'FORBIDDEN', 'message': 'Access denied'},
+            ])
+        self.assertEqual(before, self.index.read_bytes())
 
     def test_only_index_tracks_state(self):
         self.build('OPEN', 'CLOSED', 'MERGED')
