@@ -1,0 +1,30 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 254699,
+  "verdict": "COMMENT",
+  "findings": [
+    {
+      "id": "nested-invocation",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "bug",
+        "5.22"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/misc/StaticAssertCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 66,
+      "line": 67,
+      "body": "Would `assert([&] { assert(sizeof(int) > 0); return N > 0; }());` lose the inner warning with `STATIC_CAST_ASSERT`? `isExpandedFromMacro(\"assert\")` checks the ancestor's endpoints, but `hasAncestor` does not require the candidate to belong to that same invocation. The outer assertion depends on runtime `N`, while the inner statement can use `static_assert`.",
+      "suggestion": "Distinguish separate invocations when filtering nested conditionals. Add this lambda case and expect a warning only for the inner assertion.",
+      "suggested_comment": "AI-generated review\n\nCould you test `assert([&] { assert(sizeof(int) > 0); return N > 0; }());` with `STATIC_CAST_ASSERT`? The ancestor can come from a separate `assert` invocation, so please check that the inner constant assertion still warns."
+    }
+  ],
+  "head_sha": "65725faad09b28e089528590204c3c357f79a825",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "patch_sha256": "c470235cea631aee8c345b87eb46420093ec7ec1af494b19410ffada5836a64e",
+  "reviewed_at": "2026-12-21",
+  "summary": "AI-generated review\n\n`misc-static-assert` ignores nested conditionals in `assert` expansions, covering glibc 2.44 and conditional arguments. The ancestor filter may also hide a separate assertion in a lambda."
+}

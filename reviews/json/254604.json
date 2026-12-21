@@ -2,17 +2,19 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 254604,
-  "head_sha": "fcc31e706660217051d59fb0582617d1bf5dfbde",
-  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
-  "reviewed_at": "2026-12-20",
+  "head_sha": "cbeaa71b3f98b629a1df719fd8f3049343d1b5ae",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-21",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`bugprone-std-exception-baseclass` skips throws it identifies as compile-time only. The parent walk can hide a runtime throw reached through a label and still warn on a shared throw in a `consteval` template.",
+  "summary": "AI-generated review\n\n`bugprone-std-exception-baseclass` filters throws by walking up to a compile-time branch or an immediate function. It can suppress a runtime throw reached by a jump and still diagnose a throw shared by two immediate functions.",
   "findings": [
     {
       "id": "runtime-entry",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/StdExceptionBaseclassCheck.cpp",
       "side": "RIGHT",
@@ -25,7 +27,9 @@
       "id": "shared-throw",
       "severity": "critical",
       "category": "Impl",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/StdExceptionBaseclassCheck.cpp",
       "side": "RIGHT",
@@ -33,15 +37,7 @@
       "body": "`if (Parents.size() != 1)` returns false before reaching either function for a shared throw. In `template<class T> consteval int f(T x) { if (x < 0) throw 1; return x; } static_assert(f(1) == 1);`, instantiation rebuilds the dependent `if` but `TreeTransform.h:15413–15415` reuses the unchanged throw. The parent map includes instantiations, so both parents can lead to `consteval` functions and the warning still fires.",
       "suggestion": "Follow each parent path to its own function boundary. Suppress only when every path proves constant evaluation, and test this instantiation.",
       "suggested_comment": "AI-generated review\n\nA template and its instantiation can share `throw 1` in `template<class T> consteval int f(T x) { if (x < 0) throw 1; return x; } static_assert(f(1) == 1);`. Could you check all parent paths before giving up and test that this produces no warning?"
-    },
-    {
-      "id": "release-note",
-      "severity": "suggestion",
-      "category": "Docs",
-      "rules": ["7.1"],
-      "body": "The check page describes the new exclusions, but the release notes omit the change to `bugprone-std-exception-baseclass`.",
-      "suggestion": "Add an entry under Changes in existing checks describing which compile-time throws stop warning.",
-      "suggested_comment": "AI-generated review\n\nPlease add a release note for `bugprone-std-exception-baseclass` covering `consteval` functions and constant-evaluation branches."
     }
-  ]
+  ],
+  "patch_sha256": "59f06f065734c7c4abd0d00683316760387c42df49498e7da4b92749450a032e"
 }

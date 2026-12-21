@@ -2,17 +2,20 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 254602,
-  "head_sha": "25b3315aaa764b65665bb810d5d6d0ae998b1b95",
-  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
-  "reviewed_at": "2026-12-20",
+  "head_sha": "a3ec6c02876ef0599d30fc2c3850ed3b5731d0ea",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-21",
   "verdict": "COMMENT",
-  "summary": "AI-generated review\n\n`readability-isolate-declaration` keeps the warning but avoids duplicating the closure type in `decltype([] {}) a, b;`. The guard also withholds safe fixes for lambdas in individual array bounds.",
+  "summary": "AI-generated review\n\n`readability-isolate-declaration` now warns without splitting a shared `decltype([] {})` type. The guard also skips safe splits when a lambda occurs only in an array bound, and the check page lacks guidance for manual splits.",
   "findings": [
     {
       "id": "array-bound",
       "severity": "suggestion",
       "category": "Correctness",
-      "rules": ["bug", "5.13"],
+      "rules": [
+        "bug",
+        "5.13"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
       "side": "RIGHT",
@@ -25,19 +28,14 @@
       "id": "lambda-limitation",
       "severity": "suggestion",
       "category": "Docs",
-      "rules": ["6.7", "6.8"],
+      "rules": [
+        "6.7",
+        "6.8"
+      ],
       "body": "The check page lists warning-only cases under Limitations but does not explain why `decltype([] {}) a, b;` needs a manual edit.",
       "suggestion": "Show how to preserve a single closure type with `using F = decltype([] {}); F a; F b;`.",
       "suggested_comment": "AI-generated review\n\nCould you add this case to Limitations and show `using F = decltype([] {}); F a; F b;`? Repeating the lambda would give the variables different types."
-    },
-    {
-      "id": "release-note",
-      "severity": "suggestion",
-      "category": "Docs",
-      "rules": ["7.1"],
-      "body": "The fix changes what `--fix` writes, but the release notes omit `readability-isolate-declaration`.",
-      "suggestion": "Describe the warning-only behavior under Changes in existing checks.",
-      "suggested_comment": "AI-generated review\n\nPlease add a release note that `readability-isolate-declaration` still warns but no longer splits declarations when that would duplicate a lambda in the shared type."
     }
-  ]
+  ],
+  "patch_sha256": "17b099b9b751ce6c8de0c98812f5e31e00863a5b6e0332737f4a6c78f77d29ac"
 }

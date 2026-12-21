@@ -52,10 +52,11 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
-| [#254677](https://github.com/llvm/llvm-project/pull/254677) | [[clang][Analysis] Handle dependent member calls in findPointeeMemberMutation](reviews/254677.md) | COMMENT | 2026-12-20 |
-| [#254604](https://github.com/llvm/llvm-project/pull/254604) | [[clang-tidy] Skip constant-evaluation-only throws in std-exception-baseclass (fixes #245912)](reviews/254604.md) | REQUEST CHANGES | 2026-12-20 |
-| [#254603](https://github.com/llvm/llvm-project/pull/254603) | [[clang-tidy] Skip constexpr suggestions for macros expanded in directives](reviews/254603.md) | COMMENT | 2026-12-20 |
-| [#254602](https://github.com/llvm/llvm-project/pull/254602) | [[clang-tidy] Avoid duplicating lambdas in isolate-declaration fixes (fixes #247067)](reviews/254602.md) | COMMENT | 2026-12-20 |
+| [#254699](https://github.com/llvm/llvm-project/pull/254699) | [[clang-tidy] Fix false positives in misc-static-assert with glibc 2.44](reviews/254699.md) | COMMENT | 2026-12-21 |
+| [#254677](https://github.com/llvm/llvm-project/pull/254677) | [[clang][Analysis] Handle dependent member calls in findPointeeMemberMutation](reviews/254677.md) | REQUEST CHANGES | 2026-12-21 |
+| [#254604](https://github.com/llvm/llvm-project/pull/254604) | [[clang-tidy] Skip constant-evaluation-only throws in std-exception-baseclass (fixes #245912)](reviews/254604.md) | REQUEST CHANGES | 2026-12-21 |
+| [#254603](https://github.com/llvm/llvm-project/pull/254603) | [[clang-tidy] Skip constexpr suggestions for macros expanded in directives](reviews/254603.md) | COMMENT | 2026-12-21 |
+| [#254602](https://github.com/llvm/llvm-project/pull/254602) | [[clang-tidy] Avoid duplicating lambdas in isolate-declaration fixes (fixes #247067)](reviews/254602.md) | COMMENT | 2026-12-21 |
 | [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-20 |
 | [#240117](https://github.com/llvm/llvm-project/pull/240117) | [[clang-tidy] Fix use-trailing-return-type insert location for lambdas](reviews/240117.md) | REQUEST CHANGES | 2026-12-20 |
 | [#240116](https://github.com/llvm/llvm-project/pull/240116) | [[clang-tidy] Add parameter clause in use-trailing-return-type lambda fixes](reviews/240116.md) | COMMENT | 2026-12-20 |

@@ -2,17 +2,32 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 254677,
-  "head_sha": "66fd6c34ac8f94802cf3694ab6f85c8a3ce69512",
-  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
-  "reviewed_at": "2026-12-20",
-  "verdict": "COMMENT",
-  "summary": "AI-generated review\n\nThe shared mutation analyzer now recognizes dependent calls through pointers, so `misc-const-correctness` can distinguish `update` from `read` in the generic lambda test. Parenthesized calls may still trigger the original false positive, and the test misses overload resolution.",
+  "head_sha": "fd58306ea85feb7cced712d807f10164f8d507a7",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-21",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\n`misc-const-correctness` now recognizes dependent calls through pointers. The new analyzer test can fail on MSVC targets because delayed template parsing leaves the matcher without a function body.",
   "findings": [
+    {
+      "id": "delayed-template-parsing",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug", "5.10"],
+      "verified": "no",
+      "path": "clang/unittests/Analysis/ExprMutationAnalyzerTest.cpp",
+      "side": "RIGHT",
+      "line": 2571,
+      "body": "`auto AST = buildASTFromCodeWithArgs(Code, {\"-Wno-everything\"});` uses the default target. On MSVC targets before C++20, the driver enables delayed template parsing. Nothing instantiates `f`, so `declRefTo(\"x\")` has no body to search and `isPointeeMutated` reaches `assert(S && E)` at line 1645 with empty bindings.",
+      "suggestion": "Pass `\"-fno-delayed-template-parsing\"` as in the template tests at lines 2065–2066 and 2078–2079.",
+      "suggested_comment": "AI-generated review\n\nCould you pass `-fno-delayed-template-parsing` here as the nearby template tests do? On MSVC targets the uninstantiated body can remain unparsed, leaving `declRefTo(\"x\")` without a match and tripping `assert(S && E)`."
+    },
     {
       "id": "parenthesized-callee",
       "severity": "suggestion",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang/lib/Analysis/ExprMutationAnalyzer.cpp",
       "side": "RIGHT",
@@ -26,19 +41,23 @@
       "id": "overload-coverage",
       "severity": "suggestion",
       "category": "Correctness",
-      "rules": ["5.22"],
+      "rules": [
+        "5.22"
+      ],
       "path": "clang-tools-extra/test/clang-tidy/checkers/misc/const-correctness-cxx17.cpp",
       "side": "RIGHT",
       "line": 70,
-      "body": "`return widget->update(value);` names a single method. Neither this nor the `read` control exercises the new `unresolvedMemberExpr` branch.",
+      "body": "`return widget->update(value);` names a single method. The new analyzer test adds `T* x = nullptr; x->update();`, which exercises dependent member access, not an overload set on a known class. Neither test targets `unresolvedMemberExpr`.",
       "suggestion": "Add `bool change(int); bool change(double);` and call `widget->change(value)` in a separate generic lambda. Expect no pointee warning or edit.",
-      "suggested_comment": "AI-generated review\n\nCould you cover `unresolvedMemberExpr` with overloads `bool change(int); bool change(double);`? Calling `widget->change(value)` in another generic lambda should leave the pointer declaration unchanged without a pointee warning."
+      "suggested_comment": "AI-generated review\n\nThe new `T*` case exercises dependent member access. Could you also add `bool change(int); bool change(double);` on a known class and check that `widget->change(value)` in a generic lambda produces no pointee warning or edit?"
     },
     {
       "id": "shared-matcher",
       "severity": "suggestion",
       "category": "Impl",
-      "rules": ["8.2"],
+      "rules": [
+        "8.2"
+      ],
       "path": "clang/lib/Analysis/ExprMutationAnalyzer.cpp",
       "side": "RIGHT",
       "start_line": 769,
@@ -46,15 +65,7 @@
       "body": "Both dependent call patterns duplicate `findDirectMutation` lines 438–447 with `canResolveToExprPointee(Exp)` in place of `canResolveToExpr(Exp)`. Fixes to callee handling now need two edits.",
       "suggestion": "Share the dependent call patterns in a file-local helper taking the object matcher. Keep the resolved calls separate.",
       "suggested_comment": "AI-generated review\n\nCould these two dependent call patterns share a helper with `findDirectMutation`? Passing in the object matcher would keep callee handling consistent while leaving the resolved calls separate."
-    },
-    {
-      "id": "release-note",
-      "severity": "suggestion",
-      "category": "Docs",
-      "rules": ["7.1", "7.3"],
-      "body": "The existing `misc-const-correctness` release note omits the fix for #245916.",
-      "suggestion": "Add a nested bullet describing the false positive for non-const member calls with dependent arguments through pointers.",
-      "suggested_comment": "AI-generated review\n\nPlease extend the `misc-const-correctness` release note to mention that the check no longer suggests a const pointee when a generic lambda calls a non-const method through a pointer with a dependent argument."
     }
-  ]
+  ],
+  "patch_sha256": "a90d04132a3b397f288ca9a1dca5c44c754ef7b76c08cb38dfe3ca0ed6a38f2b"
 }
