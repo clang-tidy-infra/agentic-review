@@ -58,6 +58,7 @@ drafts without reviewing the PR again.
 | [#254604](https://github.com/llvm/llvm-project/pull/254604) | [[clang-tidy] Skip constant-evaluation-only throws in std-exception-baseclass (fixes #245912)](reviews/254604.md) | REQUEST CHANGES | 2026-12-21 |
 | [#254603](https://github.com/llvm/llvm-project/pull/254603) | [[clang-tidy] Skip constexpr suggestions for macros expanded in directives](reviews/254603.md) | COMMENT | 2026-12-21 |
 | [#254602](https://github.com/llvm/llvm-project/pull/254602) | [[clang-tidy] Avoid duplicating lambdas in isolate-declaration fixes (fixes #247067)](reviews/254602.md) | COMMENT | 2026-12-21 |
+| [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-21 |
 | [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-20 |
 | [#240117](https://github.com/llvm/llvm-project/pull/240117) | [[clang-tidy] Fix use-trailing-return-type insert location for lambdas](reviews/240117.md) | REQUEST CHANGES | 2026-12-20 |
 | [#240116](https://github.com/llvm/llvm-project/pull/240116) | [[clang-tidy] Add parameter clause in use-trailing-return-type lambda fixes](reviews/240116.md) | COMMENT | 2026-12-20 |
@@ -68,7 +69,6 @@ drafts without reviewing the PR again.
 | [#231260](https://github.com/llvm/llvm-project/pull/231260) | [[clang-tidy] Fixed missing-std-forward false positives in lambdas](reviews/231260.md) | COMMENT | 2026-12-19 |
 | [#247371](https://github.com/llvm/llvm-project/pull/247371) | [[clang-tidy] Add google-objc-protocol-order check](reviews/247371.md) | REQUEST CHANGES | 2026-12-18 |
 | [#236086](https://github.com/llvm/llvm-project/pull/236086) | [[clang-tidy] Only flag uses of moved field in bugprone-use-after-move](reviews/236086.md) | COMMENT | 2026-12-18 |
-| [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-18 |
 | [#235410](https://github.com/llvm/llvm-project/pull/235410) | [[clang-tidy] Fix macro-repeated-side-effects false positive on assert](reviews/235410.md) | REQUEST CHANGES | 2026-12-18 |
 | [#253564](https://github.com/llvm/llvm-project/pull/253564) | [[clang-tidy][docs] Rewrite objc, openmp and portability check docs in Markdown](reviews/253564.md) | APPROVE | 2026-12-17 |
 | [#253563](https://github.com/llvm/llvm-project/pull/253563) | [[clang-tidy][docs] Rename objc, openmp and portability check docs to Markdown](reviews/253563.md) | APPROVE | 2026-12-17 |
