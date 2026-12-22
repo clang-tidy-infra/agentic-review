@@ -2,11 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 242598,
-  "head_sha": "95028a8c56eebc5f91c8c63c1c1f772ae75f48ed",
-  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
-  "reviewed_at": "2026-12-20",
+  "head_sha": "ff4857b7c4fb50cfa1fb63b60a3568fef75d7c3e",
+  "patch_sha256": "9caa5e988ae45744048dad9ee5f3be81f022be2448fa8a2cf17d6faed96a389b",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-22",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe check now shares the simplification logic for `&&` and `||`, but it scans every left operand for side effects. The fixes can still drop initializers, change control flow or scope, corrupt tokens and trigger an assertion on partial macro expansions.",
+  "summary": "AI-generated review\n\nThe check simplifies longer `&&` and `||` chains and negated conditions in nested `if` statements. Its fixes can still discard initializer calls, change control flow or scope, and corrupt adjacent tokens. A partial macro expansion can also trigger an assertion.",
   "findings": [
     {
       "id": "alternative-and-token",
@@ -85,7 +86,7 @@
       "side": "RIGHT",
       "start_line": 165,
       "line": 167,
-      "body": "`SM.isBeforeInTranslationUnit(OuterRg.getEnd(), InnerRg.getEnd())` requires valid locations. With `#define END ready)` and `if (flag) { if (flag || END {} }`, `ready` is not the last token of the expansion. `Lexer::getLocForEndOfToken` returns an invalid end for the right operand. The filter compares it before the early return, which can trip the assertion in `SourceManager.cpp:2043`.",
+      "body": "`SM.isBeforeInTranslationUnit(OuterRg.getEnd(), InnerRg.getEnd())` requires valid locations. With `#define END ready)` and `if (flag) { if (flag || END {} }`, `ready` is not the last token of the expansion. `Lexer::getLocForEndOfToken` returns an invalid end for the right operand. The filter compares it before the early return, which can trip the assertion in `SourceManager.cpp:2061`.",
       "suggestion": "Skip the filter when discarding all condition edits. Reject invalid ranges before comparing them and test a partial macro expansion.",
       "suggested_comment": "AI-generated review\n\nWith `#define END ready)` and `if (flag) { if (flag || END {} }`, the end of `ready` lies inside the expansion, so the removal has an invalid end. Could you check the ranges before comparing them and skip the filter when all condition edits will be discarded?"
     },
@@ -133,7 +134,7 @@
       "rules": ["6.22"],
       "path": "clang-tools-extra/docs/ReleaseNotes.md",
       "side": "RIGHT",
-      "line": 251,
+      "line": 279,
       "body": "“conjunction (`||`)” names the wrong operator.",
       "suggestion": "Say that the fix no longer evaluates the right operand of `||` when the left operand is known to be true.",
       "suggested_comment": "AI-generated review\n\nNit: `||` is disjunction. Could you say the fix no longer evaluates the right operand of `||` when the left operand is known to be true?"
