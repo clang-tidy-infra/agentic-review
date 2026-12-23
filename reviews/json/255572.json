@@ -1,0 +1,36 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 255572,
+  "head_sha": "103633dbf989a15c1d810e50f0d11ab7b8684964",
+  "patch_sha256": "a472f64c227247ac453e3da306b8ea909d30f7bc740479f8de214580ab688874",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-23",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThis LoopFlatten PR also includes the `modernize-use-using` changes from #247637. Reading the suffix after the closing brace avoids duplicating a commented struct body, but the fix can leave an unmatched `(` in parenthesized declarators.",
+  "findings": [
+    {
+      "id": "ast-1",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/modernize/UseUsingCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 468,
+      "line": 470,
+      "body": "For `typedef struct { int n; } /*alias*/ (S);`, the first non-whitespace character is `/`, so `Suffix[First] == '('` fails. The comment branch appends everything up to the name, producing `using S = struct { int n; } /*alias*/ (;`. For `typedef struct { int n; } (*P);`, `!SuffixTextInfo.Tokens.HasPointerOrRef` fails and the pointer branch copies only ` (*`, yielding `using P = struct { int n; } (*;`.",
+      "suggestion": "Use `FunctionPointerCase` to avoid appending a partial declarator. Preserve both sides of the name or withhold the fix if reconstruction is unsafe. Add regressions for both cases.",
+      "suggested_comment": "AI-generated review\n\nMoving the comment before the parentheses in `typedef struct { int n; } /*alias*/ (S);` bypasses this guard and leaves `using S = struct { int n; } /*alias*/ (;`. The pointer case `typedef struct { int n; } (*P);` also copies only the opening half of the declarator. Could you preserve both sides or skip the fix when that is unsafe, and test both cases?"
+    },
+    {
+      "id": "unrelated-tidy-changes",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["10.1", "10.2", "10.4"],
+      "body": "The title `[LoopFlatten] Clear samesign when flattening loops` and description cover only LoopFlatten. Including the independent `modernize-use-using` fix, tests and release note couples unrelated reviews and reverts.",
+      "suggestion": "Leave the clang-tidy changes in [#247637](https://github.com/llvm/llvm-project/pull/247637) and remove them from this PR.",
+      "suggested_comment": "AI-generated review\n\nThis PR also includes the `modernize-use-using` fix, tests and release note from #247637. Could you leave those changes in #247637 so the two fixes can be reviewed and reverted independently?"
+    }
+  ]
+}

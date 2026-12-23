@@ -53,6 +53,8 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#255572](https://github.com/llvm/llvm-project/pull/255572) | [[LoopFlatten] Clear samesign when flattening loops](reviews/255572.md) | REQUEST CHANGES | 2026-12-23 |
+| [#253669](https://github.com/llvm/llvm-project/pull/253669) | [[clang-tidy][misc] Avoid false positive in const-correctness for decl…](reviews/253669.md) | REQUEST CHANGES | 2026-12-23 |
 | [#247637](https://github.com/llvm/llvm-project/pull/247637) | [[clang-tidy] Fix duplicated struct body in modernize-use-using](reviews/247637.md) | REQUEST CHANGES | 2026-12-23 |
 | [#245347](https://github.com/llvm/llvm-project/pull/245347) | [[clang-tidy][false-positive] misc-const-correctness warns for expression dependent on pack expansion](reviews/245347.md) | REQUEST CHANGES | 2026-12-23 |
 | [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-22 |
@@ -64,7 +66,6 @@ drafts without reviewing the PR again.
 | [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-21 |
 | [#240117](https://github.com/llvm/llvm-project/pull/240117) | [[clang-tidy] Fix use-trailing-return-type insert location for lambdas](reviews/240117.md) | REQUEST CHANGES | 2026-12-20 |
 | [#240116](https://github.com/llvm/llvm-project/pull/240116) | [[clang-tidy] Add parameter clause in use-trailing-return-type lambda fixes](reviews/240116.md) | COMMENT | 2026-12-20 |
-| [#253669](https://github.com/llvm/llvm-project/pull/253669) | [[clang-tidy][misc] Avoid false positive in const-correctness for decl…](reviews/253669.md) | REQUEST CHANGES | 2026-12-19 |
 | [#253280](https://github.com/llvm/llvm-project/pull/253280) | [[clang-tidy] Add clangTidyMainNoInit for callers that own InitLLVM](reviews/253280.md) | APPROVE | 2026-12-19 |
 | [#252903](https://github.com/llvm/llvm-project/pull/252903) | [[clang-tidy]  in `readability-isolation-declaration-check`  supress wrong fix-its on case of reference decl in type collide with variable](reviews/252903.md) | REQUEST CHANGES | 2026-12-19 |
 | [#251551](https://github.com/llvm/llvm-project/pull/251551) | [[clang-tidy] Add `bugprone-unchecked-expected-access` check [PR 5/5]](reviews/251551.md) | COMMENT | 2026-12-19 |
