@@ -53,6 +53,8 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#247637](https://github.com/llvm/llvm-project/pull/247637) | [[clang-tidy] Fix duplicated struct body in modernize-use-using](reviews/247637.md) | REQUEST CHANGES | 2026-12-23 |
+| [#245347](https://github.com/llvm/llvm-project/pull/245347) | [[clang-tidy][false-positive] misc-const-correctness warns for expression dependent on pack expansion](reviews/245347.md) | REQUEST CHANGES | 2026-12-23 |
 | [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-22 |
 | [#254699](https://github.com/llvm/llvm-project/pull/254699) | [[clang-tidy] Fix false positives in misc-static-assert with glibc 2.44](reviews/254699.md) | COMMENT | 2026-12-21 |
 | [#254677](https://github.com/llvm/llvm-project/pull/254677) | [[clang][Analysis] Handle dependent member calls in findPointeeMemberMutation](reviews/254677.md) | REQUEST CHANGES | 2026-12-21 |
@@ -99,11 +101,9 @@ drafts without reviewing the PR again.
 | [#251028](https://github.com/llvm/llvm-project/pull/251028) | [[clang-tidy] Add IgnoreBadAlloc option to bugprone-exception-escape](reviews/251028.md) | REQUEST CHANGES | 2026-12-15 |
 | [#250110](https://github.com/llvm/llvm-project/pull/250110) | [[clang-tidy] Fix later names of multi-name typedefs in modernize-use-using](reviews/250110.md) | REQUEST CHANGES | 2026-12-15 |
 | [#249248](https://github.com/llvm/llvm-project/pull/249248) | [[clang-tidy] Ignore internal-linkage functions in concurrency-mt-unsafe](reviews/249248.md) | APPROVE | 2026-12-15 |
-| [#247637](https://github.com/llvm/llvm-project/pull/247637) | [[clang-tidy] Fix duplicated struct body in modernize-use-using](reviews/247637.md) | REQUEST CHANGES | 2026-12-15 |
 | [#246962](https://github.com/llvm/llvm-project/pull/246962) | [Fix UDL suffix false positive in default member initializer](reviews/246962.md) | REQUEST CHANGES | 2026-12-15 |
 | [#246921](https://github.com/llvm/llvm-project/pull/246921) | [[clang-tidy] Preserve NaN semantics in De Morgan fixes](reviews/246921.md) | APPROVE | 2026-12-15 |
 | [#246912](https://github.com/llvm/llvm-project/pull/246912) | [[clang-tidy]  Fix unnecessary-value-param AllowedTypes for specializations](reviews/246912.md) | REQUEST CHANGES | 2026-12-15 |
-| [#245347](https://github.com/llvm/llvm-project/pull/245347) | [[clang-tidy][false-positive] misc-const-correctness warns for expression dependent on pack expansion](reviews/245347.md) | REQUEST CHANGES | 2026-12-15 |
 | [#244989](https://github.com/llvm/llvm-project/pull/244989) | [[clang-tidy] Validate macro expansions before enum conversion](reviews/244989.md) | REQUEST CHANGES | 2026-12-15 |
 | [#243430](https://github.com/llvm/llvm-project/pull/243430) | [[clang-tidy] Start the largest files first in run-clang-tidy](reviews/243430.md) | COMMENT | 2026-12-15 |
 | [#242976](https://github.com/llvm/llvm-project/pull/242976) | [[clang-tidy] Qualify the AllowExplicitObjectParameters rationale](reviews/242976.md) | COMMENT | 2026-12-15 |

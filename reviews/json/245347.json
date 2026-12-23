@@ -1,11 +1,12 @@
 {
   "version": 1,
   "pr": 245347,
-  "head_sha": "2d4c6ff0b7a2abb0d1914ad6b9671b980a429e3a",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-15",
+  "head_sha": "fcab3dbafd39bd0d152d385fb4eb4aca47c85f04",
+  "patch_sha256": "21483a51838dd01f3f4420f911823f88139acf3dd8d5fb084aba6488cc2c458b",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-23",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe check now consults the template body for writes to locals and pointees that disappear when a pack is empty. The tests cover ordinary functions and a generic lambda, but a local whose deduced type depends on a template argument can still receive an unsafe `const` fix.",
+  "summary": "AI-generated review\n\nThe check uses the template body to catch writes to locals and pointees that disappear for empty packs. It still skips locals with dependent types, so a `const` fix suggested for one instantiation can break another.",
   "findings": [
     {
       "id": "dependent-auto-pack-write",

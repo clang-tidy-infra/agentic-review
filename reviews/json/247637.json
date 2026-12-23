@@ -2,11 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 247637,
-  "head_sha": "e5ba66423e6cb2b746aea0ac3648f1d27918d10f",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-15",
+  "head_sha": "ebce04b36afe93f09632c260c88484d78ef8bcea",
+  "patch_sha256": "572876802a9962cb4c69f3f796aa28a153fb77968b03cc1f4cd686f1078a7e8b",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-23",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`modernize-use-using` now extracts suffix text after the complete tag definition, preventing a member comment from duplicating the struct body. The new extraction also runs for parenthesized declarators, where it can copy an opening parenthesis without its closing counterpart.",
+  "summary": "AI-generated review\n\n`modernize-use-using` now reads the suffix after the closing brace so a member comment no longer duplicates the struct body. A comment before a parenthesized alias or a parenthesized pointer can still leave an unmatched `(` in the replacement.",
   "findings": [
     {
       "id": "ast-1",
@@ -16,22 +17,11 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/modernize/UseUsingCheck.cpp",
       "side": "RIGHT",
-      "line": 464,
-      "body": "`SuffixTextInfo = getRangeTextInfo(AfterTag, NameLoc, SM, LO);` bypasses the `FunctionPointerCase` guard in `getSuffixTextInfo()`. For `typedef struct { int n; } (/*alias*/ S);`, the type range contains `S`, so the helper initially returns an empty suffix. The new assignment replaces it with ` (/*alias*/ `, and `SuffixHasComment` causes the entire fragment to be appended. The resulting `using S = struct { int n; } (/*alias*/;` is missing the closing parenthesis. GCC accepts the original declaration and rejects this replacement.",
-      "suggestion": "Do not append a partial declarator when `FunctionPointerCase` is true. Preserve the balanced declarator and comment, or emit only the warning if the check cannot safely reconstruct them. Add a regression test for the parenthesized example.",
-      "suggested_comment": "AI-generated review\n\nThis bypasses the `FunctionPointerCase` guard in `getSuffixTextInfo()`. For `typedef struct { int n; } (/*alias*/ S);` the suffix includes `(/*alias*/` but not the closing `)`, producing invalid C++. Could you handle the balanced declarator or suppress the fix here and add a regression test?"
-    },
-    {
-      "id": "test-1",
-      "severity": "suggestion",
-      "category": "Correctness",
-      "rules": ["5.3"],
-      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-using.cpp",
-      "side": "RIGHT",
-      "line": 150,
-      "body": "`} S2LeadingComment;` exercises a comment inside the tag but leaves only whitespace in the recalculated suffix. The test would also pass if the implementation simply discarded all suffix text for tag definitions.",
-      "suggestion": "Add `typedef struct { int n; } /*alias*/ S;` and check for `using S = struct { int n; } /*alias*/;` to verify that a genuine suffix comment survives exactly once.",
-      "suggested_comment": "AI-generated review\n\nCould you also test `typedef struct { int n; } /*alias*/ S;`? Checking for `using S = struct { int n; } /*alias*/;` would catch an implementation that simply drops the suffix after the closing brace."
+      "start_line": 468,
+      "line": 470,
+      "body": "For `typedef struct { int n; } /*alias*/ (S);`, the first non-whitespace character is `/`, so `Suffix[First] == '('` fails. The comment branch appends everything up to the name, producing `using S = struct { int n; } /*alias*/ (;`. For `typedef struct { int n; } (*P);`, `!SuffixTextInfo.Tokens.HasPointerOrRef` fails and the pointer branch copies only ` (*`, yielding `using P = struct { int n; } (*;`.",
+      "suggestion": "Use `FunctionPointerCase` to avoid appending a partial declarator. Preserve both sides of the name or withhold the fix if reconstruction is unsafe. Add regressions for both cases.",
+      "suggested_comment": "AI-generated review\n\nMoving the comment before the parentheses in `typedef struct { int n; } /*alias*/ (S);` bypasses this guard and leaves `using S = struct { int n; } /*alias*/ (;`. The pointer case `typedef struct { int n; } (*P);` also copies only the opening half of the declarator. Could you preserve both sides or skip the fix when that is unsafe, and test both cases?"
     }
   ]
 }
