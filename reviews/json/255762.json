@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 255762,
+  "head_sha": "f488c5b0792540b45d05a730959b9abd0af45fba",
+  "patch_sha256": "8e27b249b2d25862fd92df09e007df8a42c165e3a3775c1481c7e9e49d0b8e55",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-23",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nLLVM's root configuration now excludes `misc-static-assert` after enabling `misc-*`. The exclusion leaves the other checks enabled and does not change clang-tidy defaults for other projects.",
+  "findings": []
+}

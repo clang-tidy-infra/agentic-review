@@ -2,11 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 252903,
-  "head_sha": "cb4fb9bd67df45e6d7d2e15cede571475041757e",
-  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
-  "reviewed_at": "2026-12-19",
+  "head_sha": "2e3a1cbb4e48520f8db97468be0d74a300af4c16",
+  "patch_sha256": "0c2da1a94d4c3bbd816994d9d9a57200f44da9db0a0946618cc094ef0d0a8f1f",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-23",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`readability-isolate-declaration` now withholds a fix when a variable hides the alias the matcher finds. If the shared type uses two aliases, the check can miss the second one and split valid C++ into invalid declarations.",
+  "summary": "AI-generated review\n\n`readability-isolate-declaration` now checks both type and value names before splitting a declaration. It can still miss a hidden second template argument and produce invalid C++.",
   "findings": [
     {
       "id": "second-alias-hidden",
@@ -16,10 +17,11 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
       "side": "RIGHT",
-      "line": 37,
-      "body": "`hasDescendant(typedefType(hasDeclaration(typedefNameDecl().bind(` selects the first matching alias. With `template<class, class> struct Pair {}; using A = int; using B = long;` and `void f() { Pair<A,B> B, other; }`, the callback compares only `A`. Repeating the prefix produces `Pair<A,B> B; Pair<A,B> other;`, where the second `B` template argument names a variable. G++ in C++14 mode accepts the original and rejects the predicted split. No matching clang-tidy build was available.",
-      "suggestion": "Check all references in the shared type before issuing a single fix. Add this case with a warning and unchanged text.",
-      "suggested_comment": "AI-generated review\n\nWith two aliases in `Pair<A,B> B, other;`, `hasDescendant` can bind `A` and miss that the first variable hides `B` in the next declaration. Could you check all references before splitting and add a warning-only test for this case?"
+      "start_line": 35,
+      "line": 36,
+      "body": "`optionally(hasDescendant(typeLoc(loc(qualType(` binds only one nested type as `ref_type_inner`. With `template<class, class> struct Pair {}; using A = int; using B = long;` and `void f() { Pair<A,B> B, other; }`, the matcher can bind `A` and miss `B`. In `Pair<A,B> B; Pair<A,B> other;` the second template argument now names a variable. G++ in C++14 mode accepted the original and rejected the predicted split. No clang-tidy build of this head was available.",
+      "suggestion": "Collect all references in the shared type before emitting one fix. Add a regression test expecting a warning and unchanged text.",
+      "suggested_comment": "AI-generated review\n\nIn `Pair<A,B> B, other;`, `ref_type_inner` can bind `A` and miss that the first variable hides alias `B` in the next declaration. Could you check all nested references before splitting and add a warning-only test with two aliases?"
     },
     {
       "id": "last-declarator",
@@ -28,10 +30,10 @@
       "rules": ["3.27"],
       "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
       "side": "RIGHT",
-      "line": 294,
-      "body": "`isTypeAliasRefCoincide(RefTypeAliasDecl, WholeDecl)` compares against every declarator. With `using A = int;` outside the function, `A first, A;` can safely become `A first; A A;` because no later declaration needs the alias.",
-      "suggestion": "Compare only names introduced before the last declarator, and test that this split still happens.",
-      "suggested_comment": "AI-generated review\n\nCould you exclude the last declarator from the collision check? `A first, A;` can still become `A first; A A;` because the final variable hides the alias only after its last use."
+      "line": 64,
+      "body": "`llvm::any_of(WholeDecl->decls(), [RefName](Decl *D) {` compares every declarator by bare name. With an outer `using A = int;`, `A first, A;` can become `A first; A A;` because the alias is no longer needed. In `ns::A A, other;` the local variable cannot hide the qualified type either.",
+      "suggestion": "Restrict the comparison to earlier declarators and names they can actually hide. Test that both safe splits still happen.",
+      "suggested_comment": "AI-generated review\n\nCould you limit the guard to names that an earlier declarator can hide? `A first, A;` uses the alias for the last time before declaring `A`, and `ns::A A, other;` still resolves `ns::A` after splitting."
     },
     {
       "id": "release-note-aliases",
@@ -40,10 +42,11 @@
       "rules": ["7.5"],
       "path": "clang-tools-extra/docs/ReleaseNotes.md",
       "side": "RIGHT",
-      "line": 507,
-      "body": "`invalid fix-its when variable declaration name collides with reference` describes a variable reference but omits the alias and typedef cases exercised by all four new tests.",
-      "suggestion": "Say that the check skips splitting declarations when a variable would hide a type alias or variable used in the repeated type specifier.",
-      "suggested_comment": "AI-generated review\n\nCould you mention type aliases in the release note? All four new tests cover a variable hiding a `using` alias or typedef, while the note mentions only variable references."
+      "start_line": 507,
+      "line": 508,
+      "body": "`variable inside type specifier` omits the struct, typedef and `using` names covered by the tests.",
+      "suggestion": "Say that the check skips a split when a variable would hide a type or value name in the repeated type specifier.",
+      "suggested_comment": "AI-generated review\n\nCould you mention type names as well as variables in the release note? The new tests also cover hiding a struct name, a typedef and a `using` alias."
     }
   ]
 }
