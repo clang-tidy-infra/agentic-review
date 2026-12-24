@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.5.1
+// @version      2.5.2
 // @description  Show CTIT results and local clang-tidy review comments on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -115,6 +115,9 @@
     .ar-ctit summary {cursor:pointer;display:list-item;list-style:disclosure-closed inside;padding:5px 0}
     .ar-ctit details[open]>summary {list-style-type:disclosure-open}
     .ar-ctit details {border-top:1px solid var(--borderColor-muted,#d1d9e0)}
+    .ar-ctit .ar-run-meta {margin-top:14px;padding-top:6px;border-top:1px solid var(--borderColor-default,#d1d9e0);
+      font-size:12px;color:var(--fgColor-muted,#59636e)}
+    .ar-run-meta > details {border-top:0}
     .ar-ctit small {display:block;color:var(--fgColor-muted,#59636e);font-size:13px;margin:4px 0}
     .ar-ctit article {margin:6px 0 12px 18px}
     .ar-ctit article a {font:12px/1.5 ui-monospace,monospace}
@@ -462,6 +465,7 @@
     button.append(arrow);
     button.title = `CTIT · ${counts} AI FP` + (warning ? ` · ${warning}` : '');
     const body = el('section', alert ? 'ar-ctit attention' : 'ar-ctit');
+    const meta = el('div', 'ar-run-meta');
     const headers = [];
     const revisions = [];
     function expand(open) {
@@ -471,20 +475,25 @@
       if (open) headers.splice(0).forEach((row, i) => addIssue(row, selected[i], pr));
     }
     button.onclick = () => expand(body.hidden);
-    for (const r of selected) {
+    for (const [i, r] of selected.entries()) {
+      const runLabel = selected.length > 1 ? `Run ${i + 1}` : '';
       const candidate = matches.length && r.complete && r.new;
       const row = el('div', 'ar-run');
       headers.push(row);
       const heading = el('b');
+      if (runLabel) heading.append(`${runLabel} · `);
       heading.append(el(r.fp ? 'strong' : 'span', '', `${r.fp} AI FP`), ` · ${r.check}`);
       row.append(heading);
       const result = r.complete ? '' : r.status === 'COMPLETED' ? 'Incomplete coverage · ' : `Incomplete (${r.status}) · `;
-      const unknown = r.fp - r.new - r.existing;
-      const baseline = !r.baseline ? 'No baseline · New warnings unknown'
-        : `${r.new} new${candidate ? ' Critical candidates' : ''} · ${r.existing} existing` +
+      body.append(row, el('div', '', `${result}${r.warnings} warnings · ${r.tp} TP · ${r.unclassified} unclassified`));
+      if (r.baseline) {
+        const unknown = r.fp - r.new - r.existing;
+        const baseline = `${r.new} new${candidate ? ' Critical candidates' : ''} · ${r.existing} existing` +
           (unknown ? ` · ${unknown} unknown` : '') + (r.comparable < r.project_count ? ' · Partial baseline' : '');
-      body.append(row, el('div', '', `${result}${r.warnings} warnings · ${r.tp} TP · ${r.unclassified} unclassified`),
-        el(candidate ? 'strong' : 'small', '', `${state} · ${baseline}`));
+        body.append(el(candidate ? 'strong' : 'small', '', `${state} · ${baseline}`));
+      } else if (!matches.length) {
+        body.append(el('small', '', state));
+      }
       const other = details(`Other projects · ${r.projects.filter(p => !p.examples.length).length}`);
       for (const p of r.projects) {
         if (!p.examples.length) {
@@ -503,14 +512,15 @@
         };
         body.append(group);
       }
-      const config = details(`Run details · ${r.arch} · ${r.date.slice(0, 10)}`);
+      const config = details(`${runLabel || 'Run'} details · ${r.arch} · ${r.date.slice(0, 10)}`);
       const revision = el('div');
       revisions.push(revision);
       config.append(link('Full CTIT report ↗', CTIT + r.report), revision, el('div', '', `LLVM: ${r.llvm_revision}`),
         el('div', '', `Options: ${JSON.stringify(r.config)} · Toolchain: ${JSON.stringify(r.toolchain || 'default')}`));
-      if (r.baseline) config.append(el('div', '', `Baseline: ${r.baseline} · ${r.comparable}/${r.project_count} projects comparable`));
+      config.append(el('div', '', r.baseline ? `Baseline: ${r.baseline} · ${r.comparable}/${r.project_count} projects comparable`
+        : 'No baseline · New warnings unknown'));
       if (other.childElementCount > 1) config.append(other);
-      body.append(config);
+      meta.append(config);
     }
     const history = details(`Run history (${runs.length})`);
     for (const r of runs) {
@@ -518,8 +528,9 @@
       row.append(link(r.id, CTIT + r.report), ` · ${r.check} · ${r.fp} AI FP · ${r.status} · ${status(r, hash)}`);
       history.append(row);
     }
-    if (runs.length > 1) body.append(history);
-    expand(alert);
+    if (runs.length > 1) meta.append(history);
+    body.append(meta);
+    expand(false);
     return {button, body, setReview(review) {
       revisions.forEach((node, i) => { node.textContent = `Reviewed: ${status(selected[i], review?.patch_sha256)}`; });
     }};
