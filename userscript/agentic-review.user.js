@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.5.0
+// @version      2.5.1
 // @description  Show CTIT results and local clang-tidy review comments on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -72,7 +72,7 @@
   }
 
   function button(review) {
-    const a = link(review.verdict, `${SITE}${review.number}.html`);
+    const a = link(`AI Review: ${review.verdict}`, `${SITE}${review.number}.html`);
     a.id = 'agentic-review-link';
     a.dataset.pr = String(review.number);
     a.dataset.verdict = review.verdict;
@@ -111,6 +111,7 @@
     .ar-ctit a.ar-issue {background:var(--bgColor-accent-emphasis,#0969da);color:var(--fgColor-onEmphasis,#fff)}
     @media(max-width:480px){.ar-tools .ar-pair > * {padding-inline:6px;font-size:11px}.ar-ctit {padding:10px}
       .ar-pair .ar-count-extra {display:none}}
+    @media(max-width:355px){.ar-tools .ar-pair > * {padding-inline:3px;font-size:10px;gap:2px}}
     .ar-ctit summary {cursor:pointer;display:list-item;list-style:disclosure-closed inside;padding:5px 0}
     .ar-ctit details[open]>summary {list-style-type:disclosure-open}
     .ar-ctit details {border-top:1px solid var(--borderColor-muted,#d1d9e0)}
