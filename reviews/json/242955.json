@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "pr": 242955,
+  "head_sha": "a6693cf4bc103997cf316000a44ea70e7f1648b2",
+  "patch_sha256": "d71fbf5e10610315551b3343c1c2d4bef395a0c97423382e37698898cfe402af",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-24",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe new check removes public overrides that forward to a base method, pairing declarations with out-of-line definitions. Removing an override can still make a descendant's call ambiguous, erase debug logging or break access in another build configuration.",
+  "findings": [
+    {
+      "id": "using-shadow",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/RedundantOverrideCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 223,
+      "line": 225,
+      "body": "`to(cxxMethodDecl(isOverride()).bind(\"referenced-method\"))` only collects targets of `declRefExpr`. The using-declaration below selects the unique `D` subobject. After removal, `e.f()` needs an ambiguous conversion to `B`. The single-base guard checks `D`, not `E`.\n\n```cpp\nstruct B { virtual void f() {} };\nstruct D : B { void f() override { B::f(); } };\nstruct C : B {};\nstruct E : D, C { using D::f; };\nvoid g(E &e) { e.f(); }\n```",
+      "suggestion": "Collect candidate targets of `UsingShadowDecl` in `ReferencedMethods` and add this no-fix regression.",
+      "suggested_comment": "AI-generated review\n\nWith `struct C : B {}; struct E : D, C { using D::f; };`, removing `D::f` makes `e.f()` ambiguous because `E` has two `B` subobjects. Could we preserve overrides targeted by using-declarations and add this regression?"
+    },
+    {
+      "id": "empty-macro",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "body": "`utils::lexer::rangeContainsExpansionsOrDirectives(` scans raw tokens. In `void f() override { TRACE B::f(); }`, an empty `TRACE` macro leaves just one AST statement and a file-spelled identifier in the raw token stream. If `TRACE` expands to `log_call();` under `-DDEBUG`, removing the override in a release build silently drops that call from debug builds.",
+      "suggestion": "Record expansion sites with `PPCallbacks::MacroExpands`, including empty expansions. Skip affected ranges and check that the fixed text preserves `TRACE` in both configurations.",
+      "suggested_comment": "AI-generated review\n\nWhen `TRACE` expands to nothing in release builds and `log_call();` in debug builds, `void f() override { TRACE B::f(); }` looks like a single forwarding call. The raw lexer sees `TRACE` as a file token, so removing the override also removes debug logging. Could we track expansion sites, including empty expansions, and preserve this method?",
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/RedundantOverrideCheck.cpp",
+      "side": "RIGHT",
+      "line": 171,
+      "start_line": 169
+    },
+    {
+      "id": "conditional-base-access",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/RedundantOverrideCheck.cpp",
+      "side": "RIGHT",
+      "line": 105,
+      "body": "`Base->getAccess() != AS_public` sees only the current configuration. Both methods below are unconditional. Removing `D::f` without `-DHIDE` breaks `call` with `-DHIDE` because the inherited method is protected.\n\n```cpp\nstruct B {\n#ifdef HIDE\nprotected:\n#endif\n  virtual void f() {}\n};\nstruct D : B { void f() override { B::f(); } };\nvoid call(D &d) { d.f(); }\n```",
+      "suggestion": "Withhold removal when conditional access labels can change base access. Compile the same fixed file with and without `-DHIDE`.",
+      "suggested_comment": "AI-generated review\n\nIf `#ifdef HIDE` guards only a `protected:` label before `B::f`, both method definitions are unconditional. Removing the public override without `-DHIDE` breaks calls through `D` with `-DHIDE`. Could we guard against conditional access changes and compile the fixed file both ways?"
+    },
+    {
+      "id": "shared-header",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.7",
+        "6.29"
+      ],
+      "body": "The “becomes:” example omits a shared-header risk. Another translation unit can depend on `decltype(&Derived::f)` being `void (Derived::*)()`. After removal it becomes `void (Base::*)()`, and the check cannot see those other uses.",
+      "suggestion": "Add a short caveat about checking member-pointer uses across translation units before applying header fixes.",
+      "suggested_comment": "AI-generated review\n\nCould you add a short caveat about applying this fix in a shared header? Another translation unit can depend on the type of `&Derived::f`, and the check only sees references in the translation unit it analyzes.",
+      "path": "clang-tools-extra/docs/clang-tidy/checks/readability/redundant-override.md",
+      "side": "RIGHT",
+      "line": 21
+    },
+    {
+      "id": "ai-disclosure",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "10.3"
+      ],
+      "body": "The [author's reply](https://github.com/llvm/llvm-project/pull/242955#discussion_r4828289617) acknowledges Codex assistance. The description lacks the disclosure requested by LLVM's AI Tool Policy.",
+      "suggestion": "Mention the assistance in the PR description.",
+      "suggested_comment": "AI-generated review\n\nCould you add a brief disclosure of the Codex assistance you mentioned in the documentation thread to the PR description? LLVM’s AI Tool Policy asks for that disclosure in the description itself."
+    },
+    {
+      "id": "linux-target",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "10.4"
+      ],
+      "body": "“under native and Linux targets” is stale after the separate Linux run was removed.",
+      "suggestion": "Describe the default-target syntax checks with and without `-DDEBUG`.",
+      "suggested_comment": "AI-generated review\n\nNit: The description still mentions separate native and Linux targets after the Linux-specific run was removed. Could you describe the default-target syntax checks with and without `-DDEBUG` instead?"
+    }
+  ]
+}

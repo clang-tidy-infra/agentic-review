@@ -1,11 +1,12 @@
 {
   "version": 1,
   "pr": 242945,
-  "head_sha": "f73e7393231050f4704aebdebcf59d9d0ccd3fd3",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-16",
+  "head_sha": "17cf2c5679f13aec682594222b5545197f9c48e1",
+  "patch_sha256": "6046dd07516905753c4a76dd20e6f8697e889bccac598941e14b2fcc570498e6",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-24",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe check now follows trailing blocks and final `if` branches to find redundant exits. Removing a branch's `return;` can break return type deduction before a recursive call, and a lone semicolon can trigger a compiler warning.",
+  "summary": "AI-generated review\n\nThe check follows nested blocks and final `if` branches to remove trailing `return` and `continue` statements. A recursive function can still need the first `return;` to deduce its type, and the fix can introduce an empty-body warning.",
   "findings": [
     {
       "id": "recursive-return-deduction",

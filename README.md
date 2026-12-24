@@ -53,7 +53,10 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#244989](https://github.com/llvm/llvm-project/pull/244989) | [[clang-tidy] Validate macro expansions before enum conversion](reviews/244989.md) | REQUEST CHANGES | 2026-12-24 |
 | [#243430](https://github.com/llvm/llvm-project/pull/243430) | [[clang-tidy] Start the largest files first in run-clang-tidy](reviews/243430.md) | COMMENT | 2026-12-24 |
+| [#242955](https://github.com/llvm/llvm-project/pull/242955) | [[clang-tidy] Add readability-redundant-override check](reviews/242955.md) | REQUEST CHANGES | 2026-12-24 |
+| [#242945](https://github.com/llvm/llvm-project/pull/242945) | [[clang-tidy] Detect redundant control flow in nested scopes](reviews/242945.md) | REQUEST CHANGES | 2026-12-24 |
 | [#255762](https://github.com/llvm/llvm-project/pull/255762) | [Disable the warning about replacing `assert` with `static_assert` in .clang-tidy](reviews/255762.md) | APPROVE | 2026-12-23 |
 | [#255715](https://github.com/llvm/llvm-project/pull/255715) | [[clang-tidy] Ignore signedness of bitwise shift counts](reviews/255715.md) | COMMENT | 2026-12-23 |
 | [#255572](https://github.com/llvm/llvm-project/pull/255572) | [[LoopFlatten] Clear samesign when flattening loops](reviews/255572.md) | REQUEST CHANGES | 2026-12-23 |
@@ -88,7 +91,6 @@ drafts without reviewing the PR again.
 | [#245996](https://github.com/llvm/llvm-project/pull/245996) | [[clang-tidy] Allow disabling color in clang-tidy-diff](reviews/245996.md) | APPROVE | 2026-12-16 |
 | [#245468](https://github.com/llvm/llvm-project/pull/245468) | [[clang-tidy] Report presumed location on preprocessed file](reviews/245468.md) | REQUEST CHANGES | 2026-12-16 |
 | [#243931](https://github.com/llvm/llvm-project/pull/243931) | [[clang-tidy] Fix llvm-header-guard for nested llvm directories](reviews/243931.md) | REQUEST CHANGES | 2026-12-16 |
-| [#242945](https://github.com/llvm/llvm-project/pull/242945) | [[clang-tidy] Detect redundant control flow in nested scopes](reviews/242945.md) | REQUEST CHANGES | 2026-12-16 |
 | [#242929](https://github.com/llvm/llvm-project/pull/242929) | [[clang-tidy] Handle inclusive array bounds in modernize-loop-convert](reviews/242929.md) | REQUEST CHANGES | 2026-12-16 |
 | [#241556](https://github.com/llvm/llvm-project/pull/241556) | [[clang-tidy] Fix readability-trailing-comma after multi-line comments](reviews/241556.md) | APPROVE | 2026-12-16 |
 | [#239637](https://github.com/llvm/llvm-project/pull/239637) | [[clang-tidy] Fix readability-redundant-parentheses removing required parentheses in address-of](reviews/239637.md) | APPROVE | 2026-12-16 |
@@ -108,7 +110,6 @@ drafts without reviewing the PR again.
 | [#246962](https://github.com/llvm/llvm-project/pull/246962) | [Fix UDL suffix false positive in default member initializer](reviews/246962.md) | REQUEST CHANGES | 2026-12-15 |
 | [#246921](https://github.com/llvm/llvm-project/pull/246921) | [[clang-tidy] Preserve NaN semantics in De Morgan fixes](reviews/246921.md) | APPROVE | 2026-12-15 |
 | [#246912](https://github.com/llvm/llvm-project/pull/246912) | [[clang-tidy]  Fix unnecessary-value-param AllowedTypes for specializations](reviews/246912.md) | REQUEST CHANGES | 2026-12-15 |
-| [#244989](https://github.com/llvm/llvm-project/pull/244989) | [[clang-tidy] Validate macro expansions before enum conversion](reviews/244989.md) | REQUEST CHANGES | 2026-12-15 |
 | [#242976](https://github.com/llvm/llvm-project/pull/242976) | [[clang-tidy] Qualify the AllowExplicitObjectParameters rationale](reviews/242976.md) | COMMENT | 2026-12-15 |
 | [#242936](https://github.com/llvm/llvm-project/pull/242936) | [[clang-tidy] Avoid brace fixes across conditional compilation regions](reviews/242936.md) | COMMENT | 2026-12-15 |
 | [#239430](https://github.com/llvm/llvm-project/pull/239430) | [[clang-tidy] Add portability-function-pointer-equality lint](reviews/239430.md) | COMMENT | 2026-12-15 |

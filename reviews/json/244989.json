@@ -2,11 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 244989,
-  "head_sha": "e427a9620dbb3d86d91d1533b785b080c8497788",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-15",
+  "head_sha": "5fa66e733d2116470919f9dfae393e3ff757d789",
+  "patch_sha256": "cdbe0542be74341b302e774611806cb5698c8ca61611924f530979464dc74534",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-24",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe check now validates individual expansions and substituted argument copies before converting a macro cluster. The new namespace and linkage support still allows fixes that change name lookup, break syntax or change a function's linkage.",
+  "summary": "AI-generated review\n\nThe check requires complete expressions for macro expansions and substituted arguments. Two unsafe conversions remain: an existing declaration can hide the enumerator, and inserting an enum before a container body can break syntax or redirect C linkage.",
   "findings": [
     {
       "id": "shadowed-enumerator",
