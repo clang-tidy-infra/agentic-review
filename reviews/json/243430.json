@@ -2,11 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 243430,
-  "head_sha": "e3c3b7c9a2e8263aa703bfea8ed1e589258e7afc",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-15",
+  "head_sha": "703b8fe16c708943b14fd3d221ebaf34ce1cce90",
+  "patch_sha256": "e7ff2bde54bc1a115e52e0941495c55d7688a1fbdf5355d685063d32fda7d95b",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-24",
   "verdict": "COMMENT",
-  "summary": "AI-generated review\n\n`run-clang-tidy.py` now schedules each distinct path by descending file size times compile-command count, breaking ties by path. The serial test verifies weighting and deduplication, but it never exercises the tie-breaker.",
+  "summary": "AI-generated review\n\n`run-clang-tidy.py` starts files in descending order of size times compile-command count. The revised test shows why a smaller file can run first, but it still leaves path ordering for equal weights untested.",
   "findings": [
     {
       "id": "test-1",
@@ -15,11 +16,11 @@
       "rules": ["5.3"],
       "path": "clang-tools-extra/test/clang-tidy/infrastructure/run-clang-tidy-file-order.cpp",
       "side": "RIGHT",
-      "start_line": 11,
-      "line": 15,
-      "body": "The comment promises `files of the same size in path order`, but `c-small.cpp` has two commands and `a-small.cpp` has one. Their weights differ, so reversing the path tie-breaker would still pass all three checks.",
-      "suggestion": "Add another small file with the same byte count and one command as `a-small.cpp`. List it before `a-small.cpp` in the database but give it a later name, then check both appear in path order after `c-small.cpp`.",
-      "suggested_comment": "AI-generated review\n\nThe two small files have different weights because `c-small.cpp` has two commands. Could you add another file with the same size and command count as `a-small.cpp` to exercise the path tie-breaker?"
+      "start_line": 8,
+      "line": 10,
+      "body": "The sequence ending in `// CHECK: [3/3]{{.*[/\\\\]}}a.cpp` has three distinct weights: 33 for `b.cpp`, 21 for `c.cpp` and 11 for `a.cpp`. Reversing the path tie-breaker would still pass all three checks.",
+      "suggestion": "Add `d.cpp` containing `int d = 0;` with one command before `a.cpp` in the database. Check for `b.cpp`, `c.cpp`, `a.cpp`, then `d.cpp` with `-j 1`.",
+      "suggested_comment": "AI-generated review\n\nAll three weights differ, so reversing the path tie-breaker would still pass. Could you list a one-command `d.cpp` the same size as `a.cpp` before it in the database and check that `a.cpp` runs first among the two?"
     }
   ]
 }

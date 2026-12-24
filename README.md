@@ -53,6 +53,7 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#243430](https://github.com/llvm/llvm-project/pull/243430) | [[clang-tidy] Start the largest files first in run-clang-tidy](reviews/243430.md) | COMMENT | 2026-12-24 |
 | [#255762](https://github.com/llvm/llvm-project/pull/255762) | [Disable the warning about replacing `assert` with `static_assert` in .clang-tidy](reviews/255762.md) | APPROVE | 2026-12-23 |
 | [#255715](https://github.com/llvm/llvm-project/pull/255715) | [[clang-tidy] Ignore signedness of bitwise shift counts](reviews/255715.md) | COMMENT | 2026-12-23 |
 | [#255572](https://github.com/llvm/llvm-project/pull/255572) | [[LoopFlatten] Clear samesign when flattening loops](reviews/255572.md) | REQUEST CHANGES | 2026-12-23 |
@@ -108,7 +109,6 @@ drafts without reviewing the PR again.
 | [#246921](https://github.com/llvm/llvm-project/pull/246921) | [[clang-tidy] Preserve NaN semantics in De Morgan fixes](reviews/246921.md) | APPROVE | 2026-12-15 |
 | [#246912](https://github.com/llvm/llvm-project/pull/246912) | [[clang-tidy]  Fix unnecessary-value-param AllowedTypes for specializations](reviews/246912.md) | REQUEST CHANGES | 2026-12-15 |
 | [#244989](https://github.com/llvm/llvm-project/pull/244989) | [[clang-tidy] Validate macro expansions before enum conversion](reviews/244989.md) | REQUEST CHANGES | 2026-12-15 |
-| [#243430](https://github.com/llvm/llvm-project/pull/243430) | [[clang-tidy] Start the largest files first in run-clang-tidy](reviews/243430.md) | COMMENT | 2026-12-15 |
 | [#242976](https://github.com/llvm/llvm-project/pull/242976) | [[clang-tidy] Qualify the AllowExplicitObjectParameters rationale](reviews/242976.md) | COMMENT | 2026-12-15 |
 | [#242936](https://github.com/llvm/llvm-project/pull/242936) | [[clang-tidy] Avoid brace fixes across conditional compilation regions](reviews/242936.md) | COMMENT | 2026-12-15 |
 | [#239430](https://github.com/llvm/llvm-project/pull/239430) | [[clang-tidy] Add portability-function-pointer-equality lint](reviews/239430.md) | COMMENT | 2026-12-15 |
