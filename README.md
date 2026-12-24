@@ -53,6 +53,8 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#256042](https://github.com/llvm/llvm-project/pull/256042) | [[clang-tidy] Fix crash in bugprone-implicit-widening-of-multiplicatio…](reviews/256042.md) | COMMENT | 2026-12-24 |
+| [#255970](https://github.com/llvm/llvm-project/pull/255970) | [[clang-tidy] Don't print unspellable types in use-trailing-return-type](reviews/255970.md) | REQUEST CHANGES | 2026-12-24 |
 | [#244989](https://github.com/llvm/llvm-project/pull/244989) | [[clang-tidy] Validate macro expansions before enum conversion](reviews/244989.md) | REQUEST CHANGES | 2026-12-24 |
 | [#243430](https://github.com/llvm/llvm-project/pull/243430) | [[clang-tidy] Start the largest files first in run-clang-tidy](reviews/243430.md) | COMMENT | 2026-12-24 |
 | [#242955](https://github.com/llvm/llvm-project/pull/242955) | [[clang-tidy] Add readability-redundant-override check](reviews/242955.md) | REQUEST CHANGES | 2026-12-24 |
