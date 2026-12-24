@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.5.2
+// @version      2.5.3
 // @description  Show CTIT results and local clang-tidy review comments on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -128,8 +128,7 @@
     .ar-copy + span {margin-left:8px;font-size:12px;color:var(--fgColor-muted,#59636e)}
     .ar-tray {overflow:auto;max-height:52vh;max-width:min(900px,88vw)}
     .ar-card {margin:8px 12px;max-width:min(900px,88vw);white-space:normal;overflow-wrap:anywhere;
-      border-left:4px solid var(--ar-color);scroll-margin-block:170px}
-    .ar-card[aria-current=true] {outline:2px solid var(--fgColor-accent,#0969da)}
+      border-left:4px solid var(--ar-color)}
     .ar-card summary {display:list-item;list-style:disclosure-closed inside;cursor:pointer;padding:8px 12px;
       font-size:12px;color:var(--fgColor-muted,#59636e);background:var(--bgColor-muted,#f6f8fa);border-radius:6px}
     .ar-card[open] summary {list-style-type:disclosure-open}
@@ -272,7 +271,6 @@
     const tray = el('div', 'ar-tray');
     tray.hidden = true;
     panel.append(tray);
-    let current;
     const items = (review.findings || []).map((f, i) => ({
       f, id: ids[i], node: card(f, !state.closed.includes(f.id), save),
     }));
@@ -303,22 +301,9 @@
       for (const x of visible()) x.node.open = open;
       save();
     }
-    function jump(step) {
-      const nodes = [...document.querySelectorAll('.ar-row .ar-card'), ...tray.children];
-      const index = nodes.indexOf(current);
-      current?.removeAttribute('aria-current');
-      const start = index < 0 && step < 0 ? 0 : index;
-      current = nodes[(start + step + nodes.length) % nodes.length];
-      if (!current) return;
-      tray.hidden = !tray.contains(current);
-      current.open = true;
-      current.setAttribute('aria-current', 'true');
-      current.scrollIntoView({block: 'center', behavior: 'instant'});
-    }
     const more = action('', () => { tray.hidden = !tray.hidden; });
-    const hide = action('Hide', () => { state.hidden = !state.hidden; save(); render(); });
-    const controls = [filter, action('↑ Prev', () => jump(-1)), action('↓ Next', () => jump(1)),
-      action('Expand all', () => expand(true)), action('Collapse all', () => expand(false)), more];
+    const hide = action('Hide review', () => { state.hidden = !state.hidden; save(); render(); });
+    const controls = [filter, action('Expand all', () => expand(true)), action('Collapse all', () => expand(false)), more];
     const status = el('span');
     const old = el('div', 'ar-old');
     old.hidden = true;
@@ -361,7 +346,7 @@
       hide.hidden = !known || stale || !items.length;
       const showInline = !hide.hidden && !state.hidden;
       for (const control of controls) control.hidden = !showInline;
-      const label = state.hidden ? 'Show review' : 'Hide';
+      const label = state.hidden ? 'Show review' : 'Hide review';
       if (hide.textContent !== label) hide.textContent = label;
       let other = 0;
       // Inserting after the same row reverses order, so place later findings first.
