@@ -85,6 +85,8 @@
       border:1px solid var(--borderColor-default,#d1d9e0);border-radius:10px;font:14px/1.5 system-ui,sans-serif;text-align:left}
     .ar-panel {margin:6px 0 10px;font:13px/1.5 system-ui,sans-serif;color:var(--fgColor-default,#1f2328)}
     .ar-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .ar-files > .ar-tools,.ar-files .ar-pair {justify-content:center}
+    .ar-files > :not(.ar-tools) {margin-inline:auto;text-align:left}
     .ar-pair {display:inline-flex;align-items:center;gap:4px;max-width:100%;flex-wrap:wrap}
     .ar-pair:empty {display:none}
     .ar-tools > span {color:var(--fgColor-attention,#9a6700)}
@@ -574,7 +576,7 @@
       page = { path };
       if (!number) return;
       const active = page;
-      active.panel = el('div', 'ar-panel');
+      active.panel = el('div', match[2] ? 'ar-panel ar-files' : 'ar-panel');
       active.tools = el('div', 'ar-tools');
       active.pair = el('div', 'ar-pair');
       active.tools.append(active.pair);
