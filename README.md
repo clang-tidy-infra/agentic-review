@@ -1,8 +1,11 @@
 # clang-tidy PR reviews
 
-Each day we review open llvm/llvm-project PRs touching clang-tidy in the last
-48 hours, including tests, docs and infrastructure. See [AGENTS.md](AGENTS.md) for how the
-pass runs. The [site](https://clang-tidy.com/agentic-review/) lists open PRs.
+We review open llvm/llvm-project PRs touching clang-tidy in the last 48 hours,
+including tests, docs and infrastructure. A new CTIT result can also prompt a
+[focused follow-up](AGENTS.md#ctit-follow-up) on an unchanged open PR, even
+after 48 hours of inactivity. The reviewer investigates possible false positives
+on the current patch. AI labels alone never change the review or verdict.
+The [site](https://clang-tidy.com/agentic-review/) lists open PRs.
 The [table below](#reviews) includes closed and merged PRs too.
 
 GitHub Pages checks PR status on pushes to `main` and hourly, including

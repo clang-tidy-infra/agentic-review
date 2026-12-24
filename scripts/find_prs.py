@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""List recently active open clang-tidy PRs and compare their heads to reviews."""
+"""Find recent clang-tidy changes and late CTIT evidence on reviewed heads."""
 
 import argparse
 import datetime
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
+
+import ctit
 
 REPO = "llvm/llvm-project"
 TIDY = ("clang-tools-extra/clang-tidy/", "clang-tools-extra/test/clang-tidy/",
@@ -104,29 +107,61 @@ def touches_tidy(pr):
 def recorded_sha(path):
     if not path.exists():
         return None
-    m = re.search(r"^head_sha:\s*(\w+)", path.read_text(), re.M)
+    m = re.search(r"^head_sha:\s*(\w+)", path.read_text(), re.MULTILINE)
     return m.group(1) if m else None
+
+
+def ctit_followup(reviews, number, previous, entry, runs):
+    candidates = ctit.pending(reviews, number, previous, runs)
+    if not candidates:
+        return None
+    if not entry:
+        # CTIT publishes independently of LLVM's updatedAt. Only look up quiet
+        # PRs with a review and a potentially actionable new attempt.
+        try:
+            pr = json.loads(api(f"repos/{REPO}/pulls/{number}"))
+            if pr["state"] != "open" or pr["head"]["sha"] != previous:
+                return None
+            entry = {"number": number, "head_sha": previous, "title": pr["title"],
+                     "url": pr["html_url"], "draft": pr["draft"],
+                     "author": (pr["user"] or {}).get("login"), "updated_at": pr["updated_at"]}
+        except (subprocess.CalledProcessError, ValueError, KeyError, TypeError) as error:
+            print(f"CTIT follow-up deferred for #{number}: {error}", file=sys.stderr)
+            return None
+    digest = ctit.patch_hash(number)
+    ids = [key for key, run in candidates.items() if ctit.match(run, digest) == "match"]
+    if ids:
+        return {**entry, "action": "ctit", "patch_sha256": digest, "run_ids": ids}
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--days", type=int, default=2)
-    parser.add_argument("--reviews-dir", type=Path, default=Path(__file__).resolve().parent.parent / "reviews")
+    parser.add_argument("--reviews-dir", type=Path, default=ctit.REVIEWS)
     args = parser.parse_args()
     since = (datetime.datetime.now(datetime.timezone.utc)
              - datetime.timedelta(days=args.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     found = {p["number"]: p for p in recent(since) if touches_tidy(p)}
+    index = ctit.fetch()
     to_review, skipped = [], []
-    for number, entry in sorted(found.items()):
-        del entry["files"]
-        entry["author"] = (entry["author"] or {}).get("login")
+    for number in sorted(found.keys() | set(map(int, index))):
+        entry = found.get(number)
         previous = recorded_sha(args.reviews_dir / f"{number}.md")
-        if previous == entry["head_sha"]:
-            skipped.append({**entry, "reason": "head unchanged since review"})
-        elif previous:
-            to_review.append({**entry, "action": "update", "previous_sha": previous})
-        else:
-            to_review.append({**entry, "action": "full"})
+        if entry:
+            del entry["files"]
+            entry["author"] = (entry["author"] or {}).get("login")
+            if not previous:
+                to_review.append({**entry, "action": "full"})
+                continue
+            if previous != entry["head_sha"]:
+                to_review.append({**entry, "action": "update", "previous_sha": previous})
+                continue
+        if previous:
+            followup = ctit_followup(args.reviews_dir, number, previous, entry, index.get(str(number), []))
+            if followup:
+                to_review.append(followup)
+            elif entry:
+                skipped.append({**entry, "reason": "head unchanged since review"})
     print(json.dumps({"since": since, "to_review": to_review, "skipped": skipped}, indent=2))
 
 

@@ -2,7 +2,7 @@
 """Write the inputs for one clang-tidy-review pass into a work directory.
 
 Usage: scripts/prepare_review.py PR_NUMBER --skills DIR --out DIR
-                                 [--previous-sha SHA]
+                                 [--previous-sha SHA | --ctit-only]
 
 All three passes share one head, full diff, discussion and skill snapshot.
 """
@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 import ctit
+from find_prs import recorded_sha
 
 REPO = "llvm/llvm-project"
 
@@ -52,7 +53,10 @@ def main():
     parser.add_argument("--skills", required=True,
                         help="checkout of vbvictor/llvm-ai-skills")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--previous-sha")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--previous-sha")
+    mode.add_argument("--ctit-only", action="store_true",
+                      help="Prepare only pending CTIT evidence on an unchanged reviewed head")
     args = parser.parse_args()
     out = Path(args.out)
     skill = (Path(args.skills) / "skills/clang-tidy-review").resolve()
@@ -60,15 +64,35 @@ def main():
     pr = str(args.pr)
     for _ in range(3):
         info = json.loads(gh("pr", "view", pr, "-R", REPO, "--json",
-                             "title,body,url,files,additions,deletions,author,headRefOid,baseRefOid,state"))
+                             "number,title,body,url,files,additions,deletions,author,headRefOid,baseRefOid,state"))
         diff = gh("pr", "diff", pr, "-R", REPO)
         digest = ctit.patch_hash(pr)
         comments = list(discussion(pr))
-        refs = json.loads(gh("pr", "view", pr, "-R", REPO, "--json", "headRefOid,baseRefOid"))
-        if all(refs[k] == info[k] for k in ("headRefOid", "baseRefOid")):
+        results = ctit.fetch(pr)
+        refs = json.loads(gh("pr", "view", pr, "-R", REPO, "--json", "headRefOid,baseRefOid,state"))
+        if all(refs[k] == info[k] for k in ("headRefOid", "baseRefOid", "state")):
             break
     else:
         raise SystemExit(f"PR #{pr} kept changing during fetch; retry preparation")
+
+    head = info["headRefOid"]
+    runs = results.get("runs", [])
+    for run in runs:
+        run["reviewed_patch"] = ctit.match(run, digest)
+        run["baseline_status"] = ctit.baseline_status(run)
+    candidates = ctit.pending(ctit.REVIEWS, pr, head, runs)
+    pending = [key for key, run in candidates.items()
+               if run["reviewed_patch"] == "match" and ctit.has_examples(run)]
+    if args.ctit_only:
+        if (not pending or info["state"] != "OPEN" or
+                recorded_sha(ctit.REVIEWS / f"{pr}.md") != head):
+            raise SystemExit(f"No current CTIT follow-up for #{pr}; refresh discovery")
+        review = json.loads((ctit.REVIEWS / "json" / f"{pr}.json").read_text())
+        if review["head_sha"] != head:
+            raise SystemExit(f"Sync the JSON review for #{pr} before the CTIT follow-up")
+        info["previous_finding_ids"] = [f["id"] for f in review["findings"]]
+        results["runs"] = [candidates[key] for key in pending]
+    info["ctit_run_ids"] = pending
 
     (out / "references").mkdir(parents=True, exist_ok=True)
     shutil.copy(skill / "SKILL.md", out)
@@ -77,9 +101,6 @@ def main():
     info["rules_sha"] = revision
     if digest:
         info["patch_sha256"] = digest
-    results = ctit.fetch(pr)
-    for run in results.get("runs", []):
-        run["reviewed_patch"] = ctit.match(run, digest)
     (out / "ctit.json").write_text(json.dumps(results, indent=2))
     (out / "pr.json").write_text(json.dumps(info, indent=2))
     (out / "comments.json").write_text(json.dumps(comments, indent=2, ensure_ascii=False))
