@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.4.0
+// @version      2.5.0
 // @description  Show CTIT results and local clang-tidy review comments on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -25,12 +25,6 @@
 
   const SITE = 'https://clang-tidy.com/agentic-review/';
   const RAW = 'https://raw.githubusercontent.com/clang-tidy-infra/agentic-review/main/';
-  const BUTTON_ID = 'agentic-review-link';
-  const COLORS = {
-    'APPROVE': ['#dafbe1', '#116329'],
-    'COMMENT': ['#fff8c5', '#7d4e00'],
-    'REQUEST CHANGES': ['#ffebe9', '#a40e26'],
-  };
 
   function request(url, binary = false) {
     return new Promise(resolve => {
@@ -78,21 +72,11 @@
   }
 
   function button(review) {
-    const [bg, fg] = COLORS[review.verdict] || ['#f6f8fa', '#1f2328'];
-    const a = document.createElement('a');
-    a.id = BUTTON_ID;
+    const a = link(review.verdict, `${SITE}${review.number}.html`);
+    a.id = 'agentic-review-link';
     a.dataset.pr = String(review.number);
-    a.href = `${SITE}${review.number}.html`;
-    a.target = '_blank';
-    a.rel = 'noopener';
-    a.textContent = 'Review: ' + review.verdict;
+    a.dataset.verdict = review.verdict;
     a.title = 'Automated clang-tidy review, updated ' + review.updated;
-    Object.assign(a.style, {
-      display: 'inline-block', marginLeft: '8px', padding: '2px 10px',
-      borderRadius: '12px', background: bg, color: fg, fontSize: '12px',
-      fontWeight: '600', lineHeight: '20px', whiteSpace: 'nowrap',
-      verticalAlign: 'middle', textDecoration: 'none', alignSelf: 'center',
-    });
     return a;
   }
 
@@ -101,8 +85,9 @@
       border:1px solid var(--borderColor-default,#d1d9e0);border-radius:10px;font:14px/1.5 system-ui,sans-serif;text-align:left}
     .ar-panel {margin:6px 0 10px;font:13px/1.5 system-ui,sans-serif;color:var(--fgColor-default,#1f2328)}
     .ar-tools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-    .ar-tools #agentic-review-link {margin-inline:0 4px!important}
-    .ar-tools span {color:var(--fgColor-attention,#9a6700)}
+    .ar-pair {display:inline-flex;align-items:center;gap:4px;max-width:100%;flex-wrap:wrap}
+    .ar-pair:empty {display:none}
+    .ar-tools > span {color:var(--fgColor-attention,#9a6700)}
     .ar-tools .ar-outdated {background:var(--bgColor-attention-muted,#fff8c5);font-weight:600;
       padding:3px 8px;border-radius:6px}
     .ar-old {margin-top:8px;padding:10px;border:1px solid var(--borderColor-attention-emphasis,#bf8700);
@@ -110,9 +95,22 @@
     .ar-tools button,.ar-tools select,.ar-copy {background:var(--bgColor-muted,#f6f8fa);color:inherit;padding:3px 8px;
       border:1px solid var(--borderColor-default,#d1d9e0);border-radius:6px;cursor:pointer;font:inherit}
     .ar-tools button:hover,.ar-copy:hover {border-color:var(--fgColor-accent,#0969da)}
-    .ar-ctit {font:14px/1.55 system-ui,sans-serif;max-width:min(850px,87vw);overflow-wrap:anywhere;margin-block:6px}
-    .ar-ctit section {border:1px solid var(--borderColor-default,#d1d9e0);border-radius:8px;padding:12px 16px;margin-top:6px;max-height:52vh;overflow:auto}
-    .ar-ctit .attention {border-left:4px solid var(--borderColor-attention-emphasis,#bf8700)}
+    .ar-tools .ar-pair > *, .ar-ctit a.ar-issue {display:inline-flex;align-items:center;gap:4px;box-sizing:border-box;
+      height:28px;padding:0 10px;border:1px solid transparent;border-radius:7px;cursor:pointer;white-space:nowrap;
+      font:600 12px/18px system-ui,sans-serif;text-decoration:none;background:var(--bgColor-accent-muted,#ddf4ff);color:var(--fgColor-accent,#0969da)}
+    .ar-pair > [data-verdict=APPROVE] {background:var(--bgColor-success-muted,#dafbe1);color:var(--fgColor-success,#116329)}
+    .ar-pair > [data-verdict="REQUEST CHANGES"] {background:var(--bgColor-danger-muted,#ffebe9);color:var(--fgColor-danger,#a40e26)}
+    .ar-pair > [data-verdict=COMMENT],.ar-pair > button.attention {background:var(--bgColor-attention-muted,#fff8c5);color:var(--fgColor-attention,#7d4e00)}
+    .ar-tools .ar-pair > *:hover,.ar-ctit a.ar-issue:hover {border-color:currentColor;text-decoration:none}
+    .ar-ctit {font:14px/1.5 system-ui,sans-serif;max-width:min(720px,88vw);overflow-wrap:anywhere;
+      border:1px solid var(--borderColor-default,#d1d9e0);border-radius:8px;padding:12px 16px;margin-top:8px;max-height:55vh;overflow:auto}
+    .ar-ctit.attention {border-left:4px solid var(--borderColor-attention-emphasis,#bf8700)}
+    .ar-run {display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap;margin-bottom:4px}
+    .ar-run:not(:first-child) {margin-top:14px}
+    .ar-run b {font-size:15px}
+    .ar-ctit a.ar-issue {background:var(--bgColor-accent-emphasis,#0969da);color:var(--fgColor-onEmphasis,#fff)}
+    @media(max-width:480px){.ar-tools .ar-pair > * {padding-inline:6px;font-size:11px}.ar-ctit {padding:10px}
+      .ar-pair .ar-count-extra {display:none}}
     .ar-ctit summary {cursor:pointer;display:list-item;list-style:disclosure-closed inside;padding:5px 0}
     .ar-ctit details[open]>summary {list-style-type:disclosure-open}
     .ar-ctit details {border-top:1px solid var(--borderColor-muted,#d1d9e0)}
@@ -262,14 +260,12 @@
     return page.publicHead;
   }
 
-  function overlay(review, ids) {
+  function overlay(review, ids, panel, tools) {
     const key = `review:${review.number}`;
     const state = GM_getValue(key, { closed: [], filter: '', hidden: false });
-    const panel = el('div', 'ar-panel');
-    const tools = el('div', 'ar-tools');
     const tray = el('div', 'ar-tray');
     tray.hidden = true;
-    panel.append(tools, tray);
+    panel.append(tray);
     let current;
     const items = (review.findings || []).map((f, i) => ({
       f, id: ids[i], node: card(f, !state.closed.includes(f.id), save),
@@ -342,11 +338,10 @@
       toggleOld.setAttribute('aria-expanded', String(show));
     }
     showOld(false);
-    tools.append(button(review), status, toggleOld, ...controls, hide);
+    tools.append(status, toggleOld, ...controls, hide);
     panel.append(old);
 
-    function render(title) {
-      mount(panel, title);
+    function render() {
       const head = diffHead(review.number);
       const known = /^[a-f0-9]{40}$/.test(head) && /^[a-f0-9]{40}$/.test(review.head_sha);
       const stale = known && head !== review.head_sha;
@@ -391,7 +386,7 @@
       const text = `Other (${other})`;
       if (more.textContent !== text) more.textContent = text;
     }
-    return { tools, render, remove() { panel.remove(); for (const x of items) x.row?.remove(); } };
+    return { render, remove() { for (const x of items) x.row?.remove(); } };
   }
 
   const CTIT = 'https://clang-tidy.com/CTIT-results/';
@@ -421,7 +416,33 @@
     return group;
   }
 
-  function ctitPanel(runs, hash, reviewed) {
+  // The trigger belongs to the workflow run, not the PR or even the check name.
+  const issues = new Map();
+  async function runIssue(id) {
+    const response = await fetch(`/clang-tidy-infra/CTIT/actions/runs/${id}`, {
+      credentials: 'omit', headers: {'Turbo-Frame': 'repo-content-turbo-frame'},
+      redirect: 'error', signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return;
+    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const links = doc.querySelectorAll('.col-triggered-content a[data-hovercard-type="issue"]');
+    if (links.length !== 1) return;
+    return links[0].getAttribute('href')?.match(/^\/clang-tidy-infra\/CTIT\/issues\/([1-9]\d*)(?:#issuecomment-\d+)?$/)?.[1];
+  }
+
+  async function addIssue(row, run, number) {
+    const parts = run.id.match(/^pr-(\d+)-(\d+)-\d+-[\w-]+$/);
+    if (!parts || +parts[1] !== number) return;
+    const id = parts[2];
+    if (!issues.has(id)) issues.set(id, runIssue(id).catch(() => { issues.delete(id); }));
+    const issue = await issues.get(id);
+    if (!issue) return;
+    const a = link(`CTIT issue #${issue} ↗`, `https://github.com/clang-tidy-infra/CTIT/issues/${issue}`);
+    a.className = 'ar-issue';
+    row.append(a);
+  }
+
+  function ctitPanel({runs, pr}, hash) {
     const status = (run, digest) => !digest || !run.patch ? 'Patch unverified'
       : run.patch === digest ? 'Patch matches' : 'Outdated';
     const matches = runs.filter(r => !r.repeat && status(r, hash) === 'Patch matches');
@@ -429,39 +450,47 @@
     const state = status(selected[0], hash);
     const stale = state === 'Outdated';
     const alert = !stale && selected.some(r => r.fp);
-    const panel = el('div', 'ar-ctit');
-    const tools = el('div', 'ar-tools');
-    const button = el('button');
+    const button = el('button', alert ? 'attention' : '');
     button.type = 'button';
-    const counts = selected.map(r => `${r.fp} AI FP` + (!r.complete ? ' · Incomplete' : '') +
-      (r.unclassified ? ` · ${r.unclassified} unclassified` : '')).join(' / ');
-    const label = `CTIT · ${counts}` + (matches.length ? '' : ` · ${state}`);
-    const body = el('section', alert ? 'attention' : '');
+    const counts = selected.map(r => r.fp).join('/');
+    const warning = stale ? 'Outdated' : !matches.length ? 'Unverified'
+      : selected.some(r => !r.complete) ? 'Incomplete' : selected.some(r => r.unclassified) ? 'Unclassified' : '';
+    button.append('CTIT', el('span', warning ? 'ar-count-extra' : '', ` · ${counts} AI FP`));
+    if (warning) button.append(` · ${warning}`);
+    const arrow = document.createTextNode('');
+    button.append(arrow);
+    button.title = `CTIT · ${counts} AI FP` + (warning ? ` · ${warning}` : '');
+    const body = el('section', alert ? 'ar-ctit attention' : 'ar-ctit');
+    const headers = [];
+    const revisions = [];
     function expand(open) {
       body.hidden = !open;
-      button.textContent = `${label} ${open ? '▴' : '▾'}`;
+      arrow.data = open ? ' ▴' : ' ▾';
       button.setAttribute('aria-expanded', String(open));
+      if (open) headers.splice(0).forEach((row, i) => addIssue(row, selected[i], pr));
     }
     button.onclick = () => expand(body.hidden);
-    tools.append(button);
-    panel.append(tools, body);
-    expand(alert);
-    body.append(el('b', '', stale ? 'Previous patch only' : alert ? 'Check possible false positives' : 'CTIT results'));
     for (const r of selected) {
       const candidate = matches.length && r.complete && r.new;
-      const baseline = r.baseline ? `Baseline ${r.baseline.slice(0, 10)} · ${r.comparable}/${r.project_count} projects comparable`
-        : 'No baseline · New warnings unknown';
-      body.append(el('small', '', `${r.check} · ${r.arch} · ${r.date.slice(0, 10)} · ${r.status}`),
-        el('div', '', `${r.warnings} warnings · ${r.tp} TP · ${r.fp} AI FP · ${r.unclassified} unclassified`),
-        el('small', '', `Current: ${state} · Reviewed: ${status(r, reviewed)} · ${baseline}`));
-      if (r.baseline) body.append(el('strong', '', `${r.new} new${candidate ? ' Critical candidates' : ''} · ${r.existing} existing · ${r.fp-r.new-r.existing} unknown`));
+      const row = el('div', 'ar-run');
+      headers.push(row);
+      const heading = el('b');
+      heading.append(el(r.fp ? 'strong' : 'span', '', `${r.fp} AI FP`), ` · ${r.check}`);
+      row.append(heading);
+      const result = r.complete ? '' : r.status === 'COMPLETED' ? 'Incomplete coverage · ' : `Incomplete (${r.status}) · `;
+      const unknown = r.fp - r.new - r.existing;
+      const baseline = !r.baseline ? 'No baseline · New warnings unknown'
+        : `${r.new} new${candidate ? ' Critical candidates' : ''} · ${r.existing} existing` +
+          (unknown ? ` · ${unknown} unknown` : '') + (r.comparable < r.project_count ? ' · Partial baseline' : '');
+      body.append(row, el('div', '', `${result}${r.warnings} warnings · ${r.tp} TP · ${r.unclassified} unclassified`),
+        el(candidate ? 'strong' : 'small', '', `${state} · ${baseline}`));
       const other = details(`Other projects · ${r.projects.filter(p => !p.examples.length).length}`);
       for (const p of r.projects) {
         if (!p.examples.length) {
           other.append(el('div', '', `${p.name} · ${p.status} · ${p.warnings} warnings`));
           continue;
         }
-        const group = details(`${p.name} · ${p.examples.length} AI FP · ${p.warnings} warnings · ${p.status}`);
+        const group = details(`${p.name} · ${p.examples.length} AI FP` + (p.status === 'COMPLETED' ? '' : ` · ${p.status}`));
         group.ontoggle = () => {
           if (!group.open || group.childElementCount > 1) return;
           for (const d of p.examples) {
@@ -473,10 +502,14 @@
         };
         body.append(group);
       }
-      const config = details('Configuration');
-      config.append(el('div', '', `LLVM: ${r.llvm_revision}`), el('div', '', `Options: ${JSON.stringify(r.config)} · Toolchain: ${JSON.stringify(r.toolchain || 'default')}`));
-      if (other.childElementCount > 1) body.append(other);
-      body.append(config, link('Full CTIT report ↗', CTIT + r.report), ' · ', link('Run JSON ↗', r.json));
+      const config = details(`Run details · ${r.arch} · ${r.date.slice(0, 10)}`);
+      const revision = el('div');
+      revisions.push(revision);
+      config.append(link('Full CTIT report ↗', CTIT + r.report), revision, el('div', '', `LLVM: ${r.llvm_revision}`),
+        el('div', '', `Options: ${JSON.stringify(r.config)} · Toolchain: ${JSON.stringify(r.toolchain || 'default')}`));
+      if (r.baseline) config.append(el('div', '', `Baseline: ${r.baseline} · ${r.comparable}/${r.project_count} projects comparable`));
+      if (other.childElementCount > 1) config.append(other);
+      body.append(config);
     }
     const history = details(`Run history (${runs.length})`);
     for (const r of runs) {
@@ -484,8 +517,11 @@
       row.append(link(r.id, CTIT + r.report), ` · ${r.check} · ${r.fp} AI FP · ${r.status} · ${status(r, hash)}`);
       history.append(row);
     }
-    body.append(history);
-    return panel;
+    if (runs.length > 1) body.append(history);
+    expand(alert);
+    return {button, body, setReview(review) {
+      revisions.forEach((node, i) => { node.textContent = `Reviewed: ${status(selected[i], review?.patch_sha256)}`; });
+    }};
   }
 
   function updateCTIT(active, number) {
@@ -498,16 +534,19 @@
         if (+pr.number === number && pr.headSha && pr.baseSha) active.refs = `${pr.headSha}:${pr.baseSha}`;
       } catch { /* Without both refs, bypass the cache. */ }
     }
-    const key = `${active.refs}:${active.review?.patch_sha256}`;
-    if (active.key === key) return;
-    active.key = key;
-    active.ctit?.remove();
+    if (active.lookup?.refs === active.refs) return;
+    const lookup = active.lookup = {refs: active.refs};
+    active.ctit?.button.remove();
+    active.ctit?.body.remove();
     active.ctit = null;
     active.results.then(async data => {
-      if (active !== page || active.key !== key || data?.pr !== number || !data.runs?.length) return;
-      const hash = await patchHash(number, active.refs).catch(() => null);
-      if (active !== page || active.key !== key) return;
-      active.ctit = ctitPanel(data.runs, hash, active.review?.patch_sha256);
+      if (active !== page || active.lookup !== lookup || data?.pr !== number || !data.runs?.length) return;
+      const hash = await patchHash(number, lookup.refs).catch(() => null);
+      if (active !== page || active.lookup !== lookup) return;
+      active.ctit = ctitPanel(data, hash);
+      active.ctit.setReview(active.review);
+      active.pair.append(active.ctit.button);
+      active.tools.after(active.ctit.body);
       schedule();
     }).catch(() => { /* The review is independent of optional CTIT data. */ });
   }
@@ -519,48 +558,39 @@
     const path = location.pathname + location.search;
     if (page?.path !== path) {
       page?.overlay?.remove();
-      page?.ctit?.remove();
-      document.getElementById(BUTTON_ID)?.remove();
+      page?.panel?.remove();
       page = { path };
       if (!number) return;
       const active = page;
+      active.panel = el('div', 'ar-panel');
+      active.tools = el('div', 'ar-tools');
+      active.pair = el('div', 'ar-pair');
+      active.tools.append(active.pair);
+      active.panel.append(active.tools);
       active.results = request(`${CTIT}api/pr/${number}.json`).catch(() => null);
       loadReview(number).then(async review => {
         if (!review) return;
         const ids = match[2] && await Promise.all((review.findings || []).map(anchor));
         if (active !== page) return;
         page.review = review;
-        if (ids) page.overlay = overlay(review, ids);
+        active.pair.prepend(button(review));
+        active.ctit?.setReview(review);
+        if (ids) page.overlay = overlay(review, ids, active.panel, active.tools);
         schedule();
       }).catch(() => {
         if (active !== page) return;
         const retry = el('button', '', 'Retry review');
         retry.type = 'button';
         retry.onclick = () => { active.path = null; schedule(); };
-        const panel = el('div', 'ar-tools');
-        panel.append(el('span', '', 'Could not load review'), retry);
-        page.overlay = { tools: panel, render: title => mount(panel, title), remove: () => panel.remove() };
+        active.tools.append(el('span', '', 'Could not load review'), retry);
         schedule();
       });
     }
     if (!number) return;
     updateCTIT(page, number);
-    const title = titleElement();
-    if (page.overlay) page.overlay.render(title);
-    if (title && !page.overlay && page.review) {
-      const suffix = title.nextElementSibling;
-      const link = document.getElementById(BUTTON_ID) || button(page.review);
-      if (suffix?.classList.value.includes('titleSuffix')) {
-        if (suffix.nextElementSibling !== link) suffix.after(link);
-      } else if (!title.contains(link)) title.append(link);
-    }
-    if (title && page.ctit) {
-      const bar = page.overlay?.tools;
-      const link = document.getElementById(BUTTON_ID);
-      const target = bar || (link && !title.contains(link) && link);
-      if (!target) mount(page.ctit, title);
-      else if (target.nextElementSibling !== page.ctit) target.after(page.ctit);
-    }
+    if (page.tools.textContent) mount(page.panel, titleElement());
+    else page.panel.remove();
+    page.overlay?.render();
   }
 
   // GitHub navigates client-side and re-renders the header, so re-check

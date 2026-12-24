@@ -18,7 +18,7 @@ To rebuild locally, sign in with `gh` and run
 2. Open [agentic-review.user.js](https://clang-tidy.com/agentic-review/agentic-review.user.js)
    and click **Install**.
 
-Open **Files changed** on a reviewed PR. Use the controls beside **Review**
+Click the verdict under the PR title to open the review. In **Files changed**, use the controls
 under the PR title to filter or hide local comments. **Other** lists findings without a visible
 line. If the commit changed, **Review outdated** shows the reviewed SHA.
 Use **Show old review** to see the original findings and source links without
@@ -27,7 +27,11 @@ not determine the commit. Use **Retry review** if loading failed.
 **Copy suggested comment** copies only the English draft shown in the card.
 Keep the AI disclosure when sharing a draft. The script never posts to GitHub.
 
-**CTIT** works even without a review. Allow requests to `github.com` and
+**CTIT** works even without a review. Open the panel to see possible false positives.
+The script checks the public GitHub Actions summary for each displayed run when
+the panel opens. **CTIT issue #…** links to the issue that triggered that run.
+Manual runs, ambiguous links and failed lookups leave the button out.
+Allow requests to `github.com` and
 `patch-diff.githubusercontent.com` for the public PR diff. When CTIT has runs,
 the script hashes the original bytes and caches the digest for two minutes
 per PR, head and base. Reopen the page to pick up later runs. The site checks
