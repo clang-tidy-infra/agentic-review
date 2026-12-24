@@ -53,12 +53,15 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#256099](https://github.com/llvm/llvm-project/pull/256099) | [[clang][dataflow] Fix crash and false positives on `ASSERT_TRUE` with a temporary optional](reviews/256099.md) | APPROVE | 2026-12-24 |
+| [#256071](https://github.com/llvm/llvm-project/pull/256071) | [[clang-tidy] Only check assert() conditions from macro arguments](reviews/256071.md) | REQUEST CHANGES | 2026-12-24 |
 | [#256042](https://github.com/llvm/llvm-project/pull/256042) | [[clang-tidy] Fix crash in bugprone-implicit-widening-of-multiplicatio…](reviews/256042.md) | COMMENT | 2026-12-24 |
 | [#255970](https://github.com/llvm/llvm-project/pull/255970) | [[clang-tidy] Don't print unspellable types in use-trailing-return-type](reviews/255970.md) | REQUEST CHANGES | 2026-12-24 |
 | [#244989](https://github.com/llvm/llvm-project/pull/244989) | [[clang-tidy] Validate macro expansions before enum conversion](reviews/244989.md) | REQUEST CHANGES | 2026-12-24 |
 | [#243430](https://github.com/llvm/llvm-project/pull/243430) | [[clang-tidy] Start the largest files first in run-clang-tidy](reviews/243430.md) | COMMENT | 2026-12-24 |
 | [#242955](https://github.com/llvm/llvm-project/pull/242955) | [[clang-tidy] Add readability-redundant-override check](reviews/242955.md) | REQUEST CHANGES | 2026-12-24 |
 | [#242945](https://github.com/llvm/llvm-project/pull/242945) | [[clang-tidy] Detect redundant control flow in nested scopes](reviews/242945.md) | REQUEST CHANGES | 2026-12-24 |
+| [#181570](https://github.com/llvm/llvm-project/pull/181570) | [[clang-tidy] Add bugprone-smart-ptr-initialization check](reviews/181570.md) | REQUEST CHANGES | 2026-12-24 |
 | [#255762](https://github.com/llvm/llvm-project/pull/255762) | [Disable the warning about replacing `assert` with `static_assert` in .clang-tidy](reviews/255762.md) | APPROVE | 2026-12-23 |
 | [#255715](https://github.com/llvm/llvm-project/pull/255715) | [[clang-tidy] Ignore signedness of bitwise shift counts](reviews/255715.md) | COMMENT | 2026-12-23 |
 | [#255572](https://github.com/llvm/llvm-project/pull/255572) | [[LoopFlatten] Clear samesign when flattening loops](reviews/255572.md) | REQUEST CHANGES | 2026-12-23 |
@@ -123,5 +126,4 @@ drafts without reviewing the PR again.
 | [#225804](https://github.com/llvm/llvm-project/pull/225804) | [[clang-tidy] Add `ReportAccessOnlyUseForTypes` option to `bugprone-use-after-move`](reviews/225804.md) | REQUEST CHANGES | 2026-12-15 |
 | [#209657](https://github.com/llvm/llvm-project/pull/209657) | [[clang-tidy] Add performance-substr-self-assignment check](reviews/209657.md) | REQUEST CHANGES | 2026-12-15 |
 | [#189962](https://github.com/llvm/llvm-project/pull/189962) | [[clang-tidy] Add `modernize-use-bit-cast` check](reviews/189962.md) | REQUEST CHANGES | 2026-12-15 |
-| [#181570](https://github.com/llvm/llvm-project/pull/181570) | [[clang-tidy] Add bugprone-smart-ptr-initialization check](reviews/181570.md) | REQUEST CHANGES | 2026-12-15 |
 <!-- reviews:end -->

@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 255970,
-  "head_sha": "e7f7640a26fb8db9403428343061d6f1ba8501b9",
+  "head_sha": "95abcf0d8dda956165d6d52d469a8f015ad2589c",
   "patch_sha256": "58c4eb218872c6b07b3263049aa7cfde93965e5efc851726380bc134e4625aec",
   "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
   "reviewed_at": "2026-12-24",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`modernize-use-trailing-return-type` falls back to `-> auto` from C++14 onward when the lambda returns a type it cannot name. A pointer to a member of a lambda-local class can still put that class name in the fix before its declaration.",
+  "summary": "AI-generated review\n\n`modernize-use-trailing-return-type` now uses `-> auto` for unspellable lambda results from C++14 onward. The visitor still misses a non-type template argument that names a member of a local class, so the fix can reference that class outside its scope.",
   "findings": [
     {
       "id": "member-pointer-argument",

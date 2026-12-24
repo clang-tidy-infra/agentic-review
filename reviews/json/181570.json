@@ -2,17 +2,20 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 181570,
-  "head_sha": "49c5c13a3f621c6bfc38f23bcb269f7a350aeafe",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-15",
+  "head_sha": "ae4ad8a2ca5916109f543c41b6c617ba22401fb1",
+  "patch_sha256": "c19167292b8cb7979df7ccb52198a8252af057cf61d31a3cc428add332e811ba",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-24",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`bugprone-smart-ptr-initialization` and its `cert-mem56-cpp` alias detect competing owners of a raw pointer and offer stricter checks on pointer sources. The implementation has a missing virtual definition, shares options between instances and can both miss double ownership and warn when no deletion can occur.",
+  "summary": "AI-generated review\n\n`bugprone-smart-ptr-initialization` and its `cert-mem56-cpp` alias look for competing owners and optionally restrict raw pointer sources. The base class still lacks a virtual method definition, and the check can miss competing owners or warn about transfers that never delete anything.",
   "findings": [
     {
       "id": "ast-1",
       "severity": "critical",
       "category": "Impl",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
@@ -25,7 +28,9 @@
       "id": "ast-2",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
@@ -38,7 +43,9 @@
       "id": "ast-3",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
@@ -51,7 +58,9 @@
       "id": "ast-4",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
@@ -64,7 +73,9 @@
       "id": "unevaluated-reset",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
@@ -77,7 +88,9 @@
       "id": "ast-5",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
@@ -90,7 +103,9 @@
       "id": "unrelated-release",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
@@ -103,7 +118,9 @@
       "id": "ast-6",
       "severity": "suggestion",
       "category": "Impl",
-      "rules": ["4.4"],
+      "rules": [
+        "4.4"
+      ],
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 548,
@@ -115,7 +132,9 @@
       "id": "test-11",
       "severity": "suggestion",
       "category": "Correctness",
-      "rules": ["5.22"],
+      "rules": [
+        "5.22"
+      ],
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/smart-ptr-initialization.cpp",
       "side": "RIGHT",
       "line": 1,
@@ -127,7 +146,9 @@
       "id": "docs-10",
       "severity": "suggestion",
       "category": "Docs",
-      "rules": ["6.8"],
+      "rules": [
+        "6.8"
+      ],
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
       "side": "RIGHT",
       "line": 23,
@@ -139,7 +160,9 @@
       "id": "docs-9",
       "severity": "suggestion",
       "category": "Docs",
-      "rules": ["6.4"],
+      "rules": [
+        "6.4"
+      ],
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
       "side": "RIGHT",
       "line": 29,
@@ -151,7 +174,9 @@
       "id": "test-15",
       "severity": "nit",
       "category": "Correctness",
-      "rules": ["5.8"],
+      "rules": [
+        "5.8"
+      ],
       "path": "clang-tools-extra/test/clang-tidy/checkers/Inputs/Headers/std/memory",
       "side": "RIGHT",
       "line": 89,
@@ -163,7 +188,9 @@
       "id": "docs-17",
       "severity": "nit",
       "category": "Docs",
-      "rules": ["6.21"],
+      "rules": [
+        "6.21"
+      ],
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
       "side": "RIGHT",
       "line": 49,

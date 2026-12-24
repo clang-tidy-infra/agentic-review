@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 256099,
+  "head_sha": "82f32d2307ebd80f784fc597d167df135f02173b",
+  "patch_sha256": "e45b2e646fc8aac80767a1057d46f814007c4f56d5348e8d73c2414223f1774e",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-24",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`bugprone-unchecked-optional-access` keeps the materialized temporary when modeling GTest assertions. The new `ASSERT_TRUE` regression checks that a successful assertion on a copy lets the caller read the original optional.",
+  "findings": []
+}
