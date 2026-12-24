@@ -557,7 +557,7 @@
       if (active !== page || active.lookup !== lookup) return;
       active.ctit = ctitPanel(data, hash);
       active.ctit.setReview(active.review);
-      active.pair.append(active.ctit.button);
+      active.pair.prepend(active.ctit.button);
       active.tools.after(active.ctit.body);
       schedule();
     }).catch(() => { /* The review is independent of optional CTIT data. */ });
@@ -585,7 +585,7 @@
         const ids = match[2] && await Promise.all((review.findings || []).map(anchor));
         if (active !== page) return;
         page.review = review;
-        active.pair.prepend(button(review));
+        active.pair.append(button(review));
         active.ctit?.setReview(review);
         if (ids) page.overlay = overlay(review, ids, active.panel, active.tools);
         schedule();
