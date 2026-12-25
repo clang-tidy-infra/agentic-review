@@ -2,11 +2,11 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 254677,
-  "head_sha": "fd58306ea85feb7cced712d807f10164f8d507a7",
+  "head_sha": "771d1a66b706aab8f2cd42d182666c23ea75cc04",
   "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
-  "reviewed_at": "2026-12-21",
+  "reviewed_at": "2026-12-25",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`misc-const-correctness` now recognizes dependent calls through pointers. The new analyzer test can fail on MSVC targets because delayed template parsing leaves the matcher without a function body.",
+  "summary": "AI-generated review\n\n`misc-const-correctness` now treats dependent calls to known non-const instance methods as pointee mutations while allowing calls to static methods. Delayed template parsing can still hide the function body from the analyzer test on MSVC targets.",
   "findings": [
     {
       "id": "delayed-template-parsing",
@@ -16,7 +16,7 @@
       "verified": "no",
       "path": "clang/unittests/Analysis/ExprMutationAnalyzerTest.cpp",
       "side": "RIGHT",
-      "line": 2571,
+      "line": 2584,
       "body": "`auto AST = buildASTFromCodeWithArgs(Code, {\"-Wno-everything\"});` uses the default target. On MSVC targets before C++20, the driver enables delayed template parsing. Nothing instantiates `f`, so `declRefTo(\"x\")` has no body to search and `isPointeeMutated` reaches `assert(S && E)` at line 1645 with empty bindings.",
       "suggestion": "Pass `\"-fno-delayed-template-parsing\"` as in the template tests at lines 2065–2066 and 2078–2079.",
       "suggested_comment": "AI-generated review\n\nCould you pass `-fno-delayed-template-parsing` here as the nearby template tests do? On MSVC targets the uninstantiated body can remain unparsed, leaving `declRefTo(\"x\")` without a match and tripping `assert(S && E)`."
@@ -31,9 +31,9 @@
       "verified": "no",
       "path": "clang/lib/Analysis/ExprMutationAnalyzer.cpp",
       "side": "RIGHT",
-      "start_line": 769,
-      "line": 779,
-      "body": "Would `(widget->update)(value)` still get an unsafe `const` suggestion? `callee(memberExpr(` matches the immediate callee, but the dependent call retains a `ParenExpr` around the member access. The unresolved alternative also matches the callee directly.",
+      "start_line": 226,
+      "line": 234,
+      "body": "Would `(widget->update)(value)` still get an unsafe `const` suggestion? Both `callee(expr(` and `callee(memberExpr(hasDeclaration(NonConstInstanceMethod),` match the immediate callee. A `ParenExpr` around the member access can prevent either pattern from matching.",
       "suggestion": "Wrap both callee matchers in `ignoringParenImpCasts` and test that the parenthesized call leaves the pointee mutable.",
       "suggested_comment": "AI-generated review\n\nCould you test `(widget->update)(value)` too? The parentheses can hide the member access from both callee matchers, so consider using `ignoringParenImpCasts` inside `callee`."
     },
@@ -46,26 +46,11 @@
       ],
       "path": "clang-tools-extra/test/clang-tidy/checkers/misc/const-correctness-cxx17.cpp",
       "side": "RIGHT",
-      "line": 70,
-      "body": "`return widget->update(value);` names a single method. The new analyzer test adds `T* x = nullptr; x->update();`, which exercises dependent member access, not an overload set on a known class. Neither test targets `unresolvedMemberExpr`.",
+      "line": 71,
+      "body": "`return widget->update(value);` and `return widget->helper(value);` each name a single method. The analyzer case `T* x = nullptr; x->update();` exercises dependent member access. Neither test exercises `unresolvedMemberExpr` with an overload set on a known class.",
       "suggestion": "Add `bool change(int); bool change(double);` and call `widget->change(value)` in a separate generic lambda. Expect no pointee warning or edit.",
-      "suggested_comment": "AI-generated review\n\nThe new `T*` case exercises dependent member access. Could you also add `bool change(int); bool change(double);` on a known class and check that `widget->change(value)` in a generic lambda produces no pointee warning or edit?"
-    },
-    {
-      "id": "shared-matcher",
-      "severity": "suggestion",
-      "category": "Impl",
-      "rules": [
-        "8.2"
-      ],
-      "path": "clang/lib/Analysis/ExprMutationAnalyzer.cpp",
-      "side": "RIGHT",
-      "start_line": 769,
-      "line": 779,
-      "body": "Both dependent call patterns duplicate `findDirectMutation` lines 438–447 with `canResolveToExprPointee(Exp)` in place of `canResolveToExpr(Exp)`. Fixes to callee handling now need two edits.",
-      "suggestion": "Share the dependent call patterns in a file-local helper taking the object matcher. Keep the resolved calls separate.",
-      "suggested_comment": "AI-generated review\n\nCould these two dependent call patterns share a helper with `findDirectMutation`? Passing in the object matcher would keep callee handling consistent while leaving the resolved calls separate."
+      "suggested_comment": "AI-generated review\n\nThe static and non-static examples each name a single method. Could you add `bool change(int); bool change(double);` on the same class and check that `widget->change(value)` in a generic lambda produces no pointee warning or edit?"
     }
   ],
-  "patch_sha256": "a90d04132a3b397f288ca9a1dca5c44c754ef7b76c08cb38dfe3ca0ed6a38f2b"
+  "patch_sha256": "68e4c0c97c9da706e0ec63c253d5bf469dad42d947476a8c6c34a3b1d7a99fc5"
 }
