@@ -57,6 +57,10 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#256245](https://github.com/llvm/llvm-project/pull/256245) | [[clang-tidy][docs] Rewrite top-level docs to Markdown [2/2]](reviews/256245.md) | APPROVE | 2026-12-25 |
+| [#256244](https://github.com/llvm/llvm-project/pull/256244) | [[clang-tidy][docs] Rename top-level docs to Markdown [2/2]](reviews/256244.md) | APPROVE | 2026-12-25 |
+| [#256242](https://github.com/llvm/llvm-project/pull/256242) | [[clang-tidy][docs] Rewrite top-level docs to Markdown [1/2]](reviews/256242.md) | APPROVE | 2026-12-25 |
+| [#256241](https://github.com/llvm/llvm-project/pull/256241) | [[clang-tidy][docs] Rename top-level docs to Markdown [1/2]](reviews/256241.md) | APPROVE | 2026-12-25 |
 | [#256111](https://github.com/llvm/llvm-project/pull/256111) | [[FlowSensitive][Expected] Model GoogleTest `ASSERT_TRUE` and `ASSERT_FALSE` in `UncheckedExpectedAccessModel`](reviews/256111.md) | REQUEST CHANGES | 2026-12-25 |
 | [#256099](https://github.com/llvm/llvm-project/pull/256099) | [[clang][dataflow] Fix crash and false positives on `ASSERT_TRUE` with a temporary optional](reviews/256099.md) | APPROVE | 2026-12-24 |
 | [#256071](https://github.com/llvm/llvm-project/pull/256071) | [[clang-tidy] Only check assert() conditions from macro arguments](reviews/256071.md) | REQUEST CHANGES | 2026-12-24 |

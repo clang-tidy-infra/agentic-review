@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 256242,
+  "head_sha": "04733f8c1edc7c30b5085e097d8d3754d54ca620",
+  "patch_sha256": "6bd7554a05e12ef2706b9e8b57e7d90975f7bd611d3e58b4ab43502acffaaa2b",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-25",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThis converts the clang-tidy index and editor integrations guide to MyST. The check groups, suppression syntax and editor feature matrix retain their meaning.",
+  "findings": []
+}

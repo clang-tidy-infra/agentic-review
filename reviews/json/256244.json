@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 256244,
+  "head_sha": "699a71fe8067b4c66d5a82872e007d53de97620c",
+  "patch_sha256": "d9f37691c38830d99a8b68286ce6eb8bedb24939abe23972fa9eb7b7c1f18c2e",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-25",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThis renames the contributor guide, external examples and query-based custom checks pages to `.md`. All three keep their existing document names for the conversion in #256245.",
+  "findings": []
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 256241,
+  "head_sha": "70577b1d5daaed4ffc0e035fdb201f99d821fac4",
+  "patch_sha256": "4bf798b55448644752fce31964b4b7efcacc4a2f2c99ede69288c77742af8a88",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-25",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThis renames `index.rst` and `Integrations.rst` to `.md` and updates the fallback link in `clang-tidy.md`. The paths match the MyST conversion in #256242.",
+  "findings": []
+}
