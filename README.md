@@ -24,8 +24,8 @@ line. If the commit changed, **Review outdated** shows the reviewed SHA.
 Use **Show old review** to see the original findings and source links without
 attaching them to the new diff. **Cannot verify diff** means the script could
 not determine the commit. Use **Retry review** if loading failed.
-**Copy suggested comment** copies only the English draft shown in the card.
-Keep the AI disclosure when sharing a draft. The script never posts to GitHub.
+**Copy comment** copies the original Markdown with `AI-generated review` and a blank line prepended, including when you copy manually after a clipboard error. Keep that disclosure when sharing. The script never posts to GitHub.
+**Technical details** holds extra evidence when available. The floating arrows and **Expand all** open findings without opening their details.
 
 **CTIT** works even without a review. Open the panel to see possible false positives.
 The script checks the public GitHub Actions summary for each displayed run when
@@ -48,9 +48,32 @@ candidates. These labels do not change the review verdict.
 
 Agents save [Markdown](reviews/) for readers and [JSON](reviews/json/) for
 tools. CI checks the [schema](review.schema.json) and matches each JSON review
-to its Markdown header. A daily Amp task checks every Markdown review and
-fills in missing or outdated JSON copies and missing `suggested_comment`
-drafts without reviewing the PR again.
+to its Markdown header. New and updated reviews use `version: 2`. Each open finding has one ready-to-send `comment` and optional `details`, for example:
+
+```json
+{
+  "id": "ast-3",
+  "severity": "critical",
+  "category": "Correctness",
+  "rules": ["bug"],
+  "verified": "no",
+  "path": "clang-tools-extra/clang-tidy/bugprone/UseAfterMoveCheck.cpp",
+  "side": "RIGHT",
+  "line": 471,
+  "comment": "Binary `s * 2` also matches, so multiplication can trigger a dereference warning. Could you require one argument for `operator*` and test both overloads?",
+  "details": {
+    "reasoning": "`hasArgument(0, DeclRefMatcher)` binds the object in both overloads.",
+    "reproducer": "```cpp\nstruct SmartHandle { int operator*(int) const; };\nvoid f(SmartHandle s) {\n  std::move(s);\n  s * 2; // No dereference\n}\n```",
+    "suggested_fix": "Add `argumentCountIs(1)` to the overloaded `*` matcher in access-only mode. Keep `(*s).foo()` as the positive test.",
+    "verification": "Static inspection found no arity check. This example was not run with a build of the PR.",
+    "references": "- [Matcher at the reviewed revision](https://github.com/llvm/llvm-project/blob/b3dbdde73f35dad8f9ca383b712145117f203043/clang-tools-extra/clang-tidy/bugprone/UseAfterMoveCheck.cpp#L471)"
+  }
+}
+```
+
+Each section is an optional nonempty Markdown string. Omit sections that add nothing, and omit `details` if none remain. The card shows **Why this happens**, **Reproducer**, **Suggested fix**, **Verification** and **References** in that order inside one collapsed panel.
+
+Daily sync repairs missing or outdated JSON from Markdown without re-reviewing the PR. Matching v1 reviews stay unchanged. The userscript shows their `suggested_comment` without its disclosure and keeps `body` and `suggestion` in details. Without a draft it shows those fields directly.
 
 ## Reviews
 

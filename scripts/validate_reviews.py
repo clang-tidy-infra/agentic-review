@@ -38,7 +38,12 @@ def validate(path, validator):
         ids.add(key)
         if "bug" in finding["rules"] and "verified" not in finding:
             raise ValueError(f"{key}: missing verification status")
-        if finding["severity"] == "nit" and not finding["suggested_comment"].startswith(
+        for section, text in finding.get("details", {}).items():
+            if text.strip() == finding["comment"].strip():
+                raise ValueError(f"{key}: {section} repeats comment")
+            if section == "verification" and text.strip().lower().rstrip(".") == "verified: no":
+                raise ValueError(f"{key}: verification only repeats metadata")
+        if review["version"] == 1 and finding["severity"] == "nit" and not finding["suggested_comment"].startswith(
                 "AI-generated review\n\nNit: "):
             raise ValueError(f"{key}: missing Nit: prefix")
         if "start_line" in finding and finding["start_line"] > finding["line"]:

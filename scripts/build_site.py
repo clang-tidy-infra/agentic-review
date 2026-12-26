@@ -317,7 +317,7 @@ def main():
         f'<li>Open <a href="{USERSCRIPT.name}">{USERSCRIPT.name}</a> and click'
         " <b>Install</b>.</li></ol>"
         "<p>Open <b>Files changed</b> on a reviewed PR to see local comments."
-        " <b>Copy suggested comment</b> copies only the draft shown in the card."
+        " <b>Copy comment</b> copies the Markdown with the AI disclosure, without technical details."
         " The script never posts to GitHub.</p>")))
 
     # Read by the userscript to find which PRs have a review.

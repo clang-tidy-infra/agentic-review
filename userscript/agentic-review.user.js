@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.5.4
+// @version      2.6.0
 // @description  Show CTIT results and local clang-tidy review comments on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -47,7 +47,7 @@
     // main may be ahead of Pages. Keep the title link for Markdown-only reviews.
     for (const base of [RAW, SITE]) {
       const data = await request(base + file).catch(() => null);
-      if (data?.version === 1 && data.pr === number && Array.isArray(data.findings)) {
+      if ([1, 2].includes(data?.version) && data.pr === number && Array.isArray(data.findings)) {
         return { ...data, number, updated: data.reviewed_at };
       }
     }
@@ -124,8 +124,13 @@
     .ar-ctit article {margin:6px 0 12px 18px}
     .ar-ctit article a {font:12px/1.5 ui-monospace,monospace}
     .ar-ctit strong {color:var(--fgColor-attention,#9a6700)}
-    .ar-copy {margin-top:8px;font-size:12px;font-weight:600}
-    .ar-copy + span {margin-left:8px;font-size:12px;color:var(--fgColor-muted,#59636e)}
+    .ar-actions {display:flow-root;padding:0 14px 10px;font-size:12px}
+    .ar-copy {float:right;margin-left:6px;font-weight:600}
+    .ar-actions summary {cursor:pointer;display:list-item;list-style:disclosure-closed inside;width:fit-content;line-height:26px;color:var(--fgColor-muted,#59636e)}
+    .ar-actions h4 {clear:both;margin:12px 0 4px;font:600 13px/1.5 system-ui,sans-serif}
+    .ar-actions .ar-body {padding:0;font-size:13px}
+    .ar-actions ul {margin:0;padding-left:18px;list-style:disc}
+    .ar-actions textarea {display:block;width:100%;margin-top:8px;clear:both;font:13px/1.5 monospace}
     .ar-tray {overflow:auto;max-height:52vh;max-width:min(900px,88vw)}
     .ar-card {margin:8px 12px;max-width:min(900px,88vw);white-space:normal;overflow-wrap:anywhere;
       border-left:4px solid var(--ar-color)}
@@ -138,14 +143,18 @@
     .ar-nav button {border:0;border-radius:8px;background:transparent;color:inherit;font-size:20px;width:36px;height:36px;cursor:pointer}
     .ar-nav button:hover {background:var(--bgColor-accent-muted,#ddf4ff);color:var(--fgColor-accent,#0969da)}
     @media(max-width:767px){.ar-nav {right:8px;bottom:calc(8px + env(safe-area-inset-bottom))}}
-    .ar-card summary {display:list-item;list-style:disclosure-closed inside;cursor:pointer;padding:8px 12px;
+    .ar-card > summary {display:list-item;list-style:disclosure-closed inside;cursor:pointer;padding:8px 12px;
       font-size:12px;color:var(--fgColor-muted,#59636e);background:var(--bgColor-muted,#f6f8fa);border-radius:6px}
-    .ar-card[open] summary {list-style-type:disclosure-open}
-    .ar-card b {color:var(--ar-color);text-transform:capitalize}
+    .ar-card[open] > summary,.ar-actions details[open] > summary {list-style-type:disclosure-open}
+    .ar-card > summary b {color:var(--ar-color);text-transform:capitalize}
     .ar-body {white-space:pre-wrap;padding:10px 14px}
-    .ar-body + .ar-body {border-top:1px solid var(--borderColor-muted,#d1d9e0)}
     .ar-body code,.ar-body pre {font:13px/1.5 ui-monospace,monospace;background:var(--bgColor-muted,#f6f8fa);padding:2px 4px;border-radius:4px}
-    .ar-body pre {padding:10px;overflow:auto;white-space:pre-wrap}
+    .ar-body code {color:var(--fgColor-accent,#0969da);white-space:pre-wrap}
+    .ar-body pre code {padding:0;color:inherit}
+    .ar-body .pl-k {color:var(--color-prettylights-syntax-keyword,var(--fgColor-danger,#cf222e))}
+    .ar-body .pl-s {color:var(--color-prettylights-syntax-string,var(--fgColor-accent,#0969da))}
+    .ar-body .pl-c {color:var(--fgColor-muted,#59636e)}
+    .ar-body pre {padding:10px;overflow:auto;white-space:pre-wrap;margin:0}
   `);
 
   function el(tag, cls, text) {
@@ -155,13 +164,34 @@
     return node;
   }
 
-  // Render code without interpreting review text as HTML.
-  function prose(text, suggestion = false) {
+  // Render a small Markdown subset. Unrecognized markup stays literal text.
+  function prose(text) {
     const block = el('div', 'ar-body');
-    if (suggestion) block.append(el('strong', '', 'Suggestion: '));
     let offset = 0;
-    for (const m of text.matchAll(/```[^\n]*\n([\s\S]*?)```|`([^`\n]+)`/g)) {
-      block.append(text.slice(offset, m.index), el(m[1] == null ? 'code' : 'pre', '', m[1] ?? m[2]));
+    for (const m of text.matchAll(/```[^\n]*\n([\s\S]*?)```|`([^`\n]+)`|\*\*([^*\n]+)\*\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g)) {
+      block.append(text.slice(offset, m.index));
+      if (m[1] != null) {
+        const pre = el('pre');
+        const code = el('code');
+        const tokens = /\/\/[^\n]*|"(?:\\.|[^"\\\n])*"|\b(?:auto|bool|class|const|constexpr|false|if|int|nullptr|operator|return|struct|template|true|void)\b/g;
+        let start = 0;
+        for (const token of m[1].matchAll(tokens)) {
+          const word = token[0];
+          code.append(m[1].slice(start, token.index), el('span', word.startsWith('/') ? 'pl-c' : word.startsWith('"') ? 'pl-s' : 'pl-k', word));
+          start = token.index + word.length;
+        }
+        code.append(m[1].slice(start));
+        pre.append(code);
+        block.append(pre);
+      } else if (m[2]) block.append(el('code', '', m[2]));
+      else if (m[3]) block.append(el('strong', '', m[3]));
+      else {
+        const a = el('a', '', m[4]);
+        a.href = m[5]; // Only HTTP(S) URLs match the Markdown link above.
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        block.append(a);
+      }
       offset = m.index + m[0].length;
     }
     block.append(text.slice(offset));
@@ -169,25 +199,56 @@
   }
 
   const colors = {critical: 'var(--fgColor-danger,#cf222e)', suggestion: 'var(--fgColor-attention,#9a6700)', nit: 'var(--fgColor-accent,#0969da)'};
+  const sections = {
+    reasoning: 'Why this happens', reproducer: 'Reproducer', suggested_fix: 'Suggested fix',
+    verification: 'Verification', references: 'References',
+  };
 
-  function draft(text) {
-    const block = el('div', 'ar-body');
-    const copy = el('button', 'ar-copy', 'Copy suggested comment');
+  function actions(comment, evidence) {
+    const block = el('div', 'ar-actions');
+    const copy = el('button', 'ar-copy', 'Copy comment');
     copy.type = 'button';
-    const status = el('span');
-    status.setAttribute('role', 'status');
+    const text = `AI-generated review\n\n${comment}`;
+    const manual = el('textarea');
+    manual.readOnly = true;
+    manual.rows = 5;
+    manual.setAttribute('aria-label', 'Copy manually');
+    manual.value = text;
     let reset;
     copy.onclick = async () => {
       clearTimeout(reset);
+      manual.remove();
       try {
         await navigator.clipboard.writeText(text);
-        status.textContent = 'Copied';
+        copy.textContent = 'Copied';
       } catch {
-        status.textContent = 'Copy failed. Select the text above and copy it manually.';
+        copy.textContent = 'Copy manually';
+        block.append(manual);
+        manual.focus();
+        manual.select();
       }
-      reset = setTimeout(() => { status.textContent = ''; }, 3000);
+      reset = setTimeout(() => { copy.textContent = 'Copy comment'; }, 3000);
     };
-    block.append(el('strong', '', 'Suggested comment'), el('div', 'ar-draft', text), copy, status);
+    block.append(copy);
+    if (evidence) {
+      const extra = details('Technical details');
+      for (const [key, title] of Object.entries(sections)) {
+        const value = evidence[key];
+        if (typeof value !== 'string' || !value.trim()) continue;
+        extra.append(el('h4', '', title));
+        const lines = value.trim().split('\n');
+        if (key === 'references' && lines.every(line => /^[-*] /.test(line))) {
+          const list = el('ul');
+          for (const line of lines) {
+            const item = el('li');
+            item.append(prose(line.slice(2)));
+            list.append(item);
+          }
+          extra.append(list);
+        } else extra.append(prose(value));
+      }
+      if (extra.childElementCount > 1) block.append(extra);
+    }
     return block;
   }
 
@@ -199,7 +260,12 @@
     const location = f.path ? f.path.split('/').pop() + (range ? `:${range}` : '') : 'Pull request';
     heading.title = f.path || location;
     heading.append(el('b', '', f.severity), ` · ${f.category} · ${location} · AI review`);
-    node.append(heading, prose(f.body));
+    const legacy = [f.body, f.suggestion].filter(Boolean).join('\n\n');
+    const disclosure = /^(?:AI-generated review[ \t]*\r?\n\s*)+/;
+    const draft = f.suggested_comment?.trim().replace(disclosure, '');
+    const comment = f.comment ?? (draft || legacy.replace(disclosure, ''));
+    const evidence = f.details ?? (draft && {reasoning: f.body, suggested_fix: f.suggestion});
+    node.append(heading, prose(comment), actions(comment, evidence));
     if (revision && f.path) {
       const link = el('a', 'ar-body', f.path + (range ? `:${range}` : ''));
       const lines = f.line ? `#L${f.start_line ?? f.line}` + (f.start_line ? `-L${f.line}` : '') : '';
@@ -207,8 +273,6 @@
       link.target = '_blank';
       heading.after(link);
     }
-    if (f.suggestion) node.append(prose(f.suggestion, true));
-    if (f.suggested_comment?.trim()) node.append(draft(f.suggested_comment));
     node.open = open;
     if (save) node.ontoggle = () => save(f.id, node.open);
     return node;

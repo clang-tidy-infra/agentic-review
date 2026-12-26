@@ -8,7 +8,7 @@ updates reviews whose PR head changed, and skips the rest.
 
 The review method is the `clang-tidy-review` skill from
 https://github.com/vbvictor/llvm-ai-skills. Follow Steps 1–3 (fetch, review in
-three passes, consolidate). Use the draft wording guidance only from Step 4.
+three passes, consolidate). Stop before Step 4. Use the Structured review format below for all three passes and consolidation.
 Never post comments, pending reviews or verdicts to LLVM.
 
 ## Daily pass
@@ -59,10 +59,7 @@ Never post comments, pending reviews or verdicts to LLVM.
    `Daily review pass YYYY-MM-DD: #123 (new), #456 (updated)` and push to
    `main`.
 
-Write findings the way the skill's consolidated report does (severity, file,
-line, rule, description, suggestion), quoting exact code from the diff. Be
-honest: if the PR looks good, say so; do not manufacture issues; mark
-uncertain points as questions.
+Keep exact quotes from the diff. Merge duplicate findings without losing distinct evidence. If the PR looks good, say so. Mark uncertain points as questions.
 
 ## Reading the reviews
 
@@ -77,12 +74,20 @@ a userscript that adds a review button to reviewed PRs on GitHub. Bump its
 
 ## Structured review
 
+- Write `version: 2` for new reviews and ordinary PR updates, including findings carried forward from v1. Recheck their evidence against the new head. The six-hour prompt's “suggested_comment ... when supported” applies only to v1. Never add `body`, `suggestion` or `suggested_comment` to v2.
 - Copy `patch_sha256` from `pr.json` into both Markdown front matter and JSON when available. Omit it in both when unavailable. Never infer it from the head or carry it over from an earlier review.
 - Write `reviews/json/<number>.json` following [review.schema.json](review.schema.json). Use `Correctness`, `Impl` or `Docs`. For behavior bugs include `bug` in `rules` and `verified` as `yes`, `no` or `no (clang-query)`. Mirror this evidence in Markdown. Record `rules_sha` in both formats.
-- During daily Markdown sync, check every review, including unchanged heads. Transcribe missing or outdated JSON from Markdown. If only drafts are missing, add just those fields. Preserve the Markdown, SHA, review date, verdict and existing finding IDs. Do not repeat the review.
-- Start both summaries and every `suggested_comment` with `AI-generated review` on its own line followed by a blank line. For nits start the following paragraph with `Nit: `. Keep each draft separate from `body` and `suggestion`. Write 1–3 direct English sentences without internal metadata. Refresh drafts when findings change. Never post them.
-- Include only open findings. Keep each finding's `id` across updates even if the line moves. Preserve Markdown code blocks and questions in `body` or `suggestion`.
+- Start both summaries with `AI-generated review` on its own line followed by a blank line. Write one `comment` per open finding: 1–3 direct English Markdown sentences explaining the problem, consequence and specific fix or question. Start nits with `Nit: `. Omit disclosure and internal metadata from the comment. The userscript adds disclosure once when copying.
+- `details` is an optional object, never a string. Use only the sections that add evidence beyond `comment`, each a nonempty Markdown string. Omit the object if none apply. Preserve exact quotes, code blocks, questions and verification limits. Use these keys and Markdown labels in order:
+  - `reasoning` → **Why this happens**: technical cause, AST analysis or connection to the changed code.
+  - `reproducer` → **Reproducer**: minimal example and any required configuration.
+  - `suggested_fix` → **Suggested fix**: concrete implementation, code or diff beyond the request in the comment.
+  - `verification` → **Verification**: what was checked, the result and relevant limits. Never just repeat `verified: no`.
+  - `references` → **References**: source, documentation, issue or CTIT links, optionally a Markdown list.
+- For confirmed CTIT issues, preserve the pinned source and run in `references`, the configuration and example in `reproducer`, the causal link in `reasoning` and actual checks in `verification`. AI labels alone are not findings.
+- Keep each open finding's `id` across updates even if the line moves. Mirror the same comment and optional evidence in Markdown as below. Omit the entire Technical details block when absent.
 - Use only exact right-side diff lines. For a range, use `start_line` and the inclusive final `line`. Omit coordinates without a suitable anchor and omit `path` for PR-wide feedback.
+- During daily Markdown sync, check every review, including unchanged heads. Leave matching v1 and v2 files untouched. A matching v1 is valid, not a migration request. For missing or stale copies transcribe Markdown into v2, mapping only present evidence to the sections above. Preserve Markdown, SHA, review date, verdict, metadata and existing finding IDs. Never re-review, invent evidence, downgrade v2 or add legacy fields. Missing optional sections or absent v1 fields in v2 require no repair.
 
 ## Markdown review
 
@@ -113,8 +118,17 @@ Only on updates: one line per earlier finding that is now fixed, and a line on
 what the new commits changed. Omit this section on a first review.
 
 ## Critical issues
-- `[Correctness]` **path/to/file.cpp:42** (bug) [unverified] -- description
-  > suggestion
+- `[Correctness]` **path/to/file.cpp:42** (bug) [unverified] -- Binary `s * 2` also matches, so multiplication can trigger a dereference warning. Could you require one argument for `operator*` and test both overloads?
+
+  > **Technical details**
+  >
+  > **Why this happens**
+  >
+  > `hasArgument(0, DeclRefMatcher)` binds the object in both overloads.
+  >
+  > **Verification**
+  >
+  > Static inspection found no arity check. No PR build was available.
 
 ## Suggestions
 ## Nits
