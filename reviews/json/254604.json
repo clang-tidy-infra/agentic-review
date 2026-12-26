@@ -2,11 +2,11 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 254604,
-  "head_sha": "cbeaa71b3f98b629a1df719fd8f3049343d1b5ae",
+  "head_sha": "8171933be5e70afe8c9d952e5a9a4a8bc619b47b",
   "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
-  "reviewed_at": "2026-12-21",
+  "reviewed_at": "2026-12-26",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`bugprone-std-exception-baseclass` filters throws by walking up to a compile-time branch or an immediate function. It can suppress a runtime throw reached by a jump and still diagnose a throw shared by two immediate functions.",
+  "summary": "AI-generated review\n\n`bugprone-std-exception-baseclass` now skips throws it identifies as constant-evaluation-only. The expanded tests cover ordinary branches and lambdas, but the check still misses a runtime throw reached by `goto` and can warn inside an instantiated `consteval` template.",
   "findings": [
     {
       "id": "runtime-entry",
@@ -18,7 +18,7 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/StdExceptionBaseclassCheck.cpp",
       "side": "RIGHT",
-      "line": 73,
+      "line": 72,
       "body": "`if (Branch == Node.get<Stmt>())` assumes that the condition controls every entry into an ordinary `if` branch. In `void f() { goto runtime; if (std::is_constant_evaluated()) { runtime: throw 42; } }`, the parent walk reaches the then-block and suppresses the warning even though the jump bypasses the condition. A G++ C++20 caller caught 42 at runtime.",
       "suggestion": "Keep the warning when control can enter the branch through a label. Add this case alongside a throw reached only through the condition.",
       "suggested_comment": "AI-generated review\n\n`goto runtime; if (std::is_constant_evaluated()) { runtime: throw 42; }` throws at runtime because the jump bypasses the condition. Could you retain the warning for branches with such entry points and add a regression test?"
@@ -33,11 +33,11 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/bugprone/StdExceptionBaseclassCheck.cpp",
       "side": "RIGHT",
-      "line": 66,
+      "line": 65,
       "body": "`if (Parents.size() != 1)` returns false before reaching either function for a shared throw. In `template<class T> consteval int f(T x) { if (x < 0) throw 1; return x; } static_assert(f(1) == 1);`, instantiation rebuilds the dependent `if` but `TreeTransform.h:15413–15415` reuses the unchanged throw. The parent map includes instantiations, so both parents can lead to `consteval` functions and the warning still fires.",
       "suggestion": "Follow each parent path to its own function boundary. Suppress only when every path proves constant evaluation, and test this instantiation.",
       "suggested_comment": "AI-generated review\n\nA template and its instantiation can share `throw 1` in `template<class T> consteval int f(T x) { if (x < 0) throw 1; return x; } static_assert(f(1) == 1);`. Could you check all parent paths before giving up and test that this produces no warning?"
     }
   ],
-  "patch_sha256": "59f06f065734c7c4abd0d00683316760387c42df49498e7da4b92749450a032e"
+  "patch_sha256": "59929ed02b08a3589b6b19bdf7065780b9874fb7fc9f023b6e5368f32600a9ac"
 }

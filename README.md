@@ -57,6 +57,7 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#254604](https://github.com/llvm/llvm-project/pull/254604) | [[clang-tidy] Skip constant-evaluation-only throws in std-exception-baseclass (fixes #245912)](reviews/254604.md) | REQUEST CHANGES | 2026-12-26 |
 | [#256245](https://github.com/llvm/llvm-project/pull/256245) | [[clang-tidy][docs] Rewrite top-level docs to Markdown [2/2]](reviews/256245.md) | APPROVE | 2026-12-25 |
 | [#256244](https://github.com/llvm/llvm-project/pull/256244) | [[clang-tidy][docs] Rename top-level docs to Markdown [2/2]](reviews/256244.md) | APPROVE | 2026-12-25 |
 | [#256242](https://github.com/llvm/llvm-project/pull/256242) | [[clang-tidy][docs] Rewrite top-level docs to Markdown [1/2]](reviews/256242.md) | APPROVE | 2026-12-25 |
@@ -81,7 +82,6 @@ drafts without reviewing the PR again.
 | [#245347](https://github.com/llvm/llvm-project/pull/245347) | [[clang-tidy][false-positive] misc-const-correctness warns for expression dependent on pack expansion](reviews/245347.md) | REQUEST CHANGES | 2026-12-23 |
 | [#242598](https://github.com/llvm/llvm-project/pull/242598) | [[clang-tidy] fix  sideeffect in conjunction and add support for disjunction and conjuction chain in bugprone-redundant-branch-condition-check](reviews/242598.md) | REQUEST CHANGES | 2026-12-22 |
 | [#254699](https://github.com/llvm/llvm-project/pull/254699) | [[clang-tidy] Fix false positives in misc-static-assert with glibc 2.44](reviews/254699.md) | COMMENT | 2026-12-21 |
-| [#254604](https://github.com/llvm/llvm-project/pull/254604) | [[clang-tidy] Skip constant-evaluation-only throws in std-exception-baseclass (fixes #245912)](reviews/254604.md) | REQUEST CHANGES | 2026-12-21 |
 | [#254603](https://github.com/llvm/llvm-project/pull/254603) | [[clang-tidy] Skip constexpr suggestions for macros expanded in directives](reviews/254603.md) | COMMENT | 2026-12-21 |
 | [#254602](https://github.com/llvm/llvm-project/pull/254602) | [[clang-tidy] Avoid duplicating lambdas in isolate-declaration fixes (fixes #247067)](reviews/254602.md) | COMMENT | 2026-12-21 |
 | [#235711](https://github.com/llvm/llvm-project/pull/235711) | [[clang-tidy] Add Base URI support to SARIF output](reviews/235711.md) | REQUEST CHANGES | 2026-12-21 |
