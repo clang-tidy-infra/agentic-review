@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.5.3
+// @version      2.5.4
 // @description  Show CTIT results and local clang-tidy review comments on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -129,6 +129,15 @@
     .ar-tray {overflow:auto;max-height:52vh;max-width:min(900px,88vw)}
     .ar-card {margin:8px 12px;max-width:min(900px,88vw);white-space:normal;overflow-wrap:anywhere;
       border-left:4px solid var(--ar-color)}
+    .ar-card[aria-current=true] {outline:2px solid var(--fgColor-accent,#0969da);outline-offset:1px}
+    .ar-nav {position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:90;
+      display:flex;align-items:center;padding:3px;border:1px solid var(--borderColor-default,#d1d9e0);border-radius:12px;
+      background:var(--bgColor-default,#fff);color:var(--fgColor-default,#1f2328);box-shadow:0 3px 14px #0003;
+      font:600 13px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+    .ar-nav span {min-width:50px;text-align:center}
+    .ar-nav button {border:0;border-radius:8px;background:transparent;color:inherit;font-size:20px;width:36px;height:36px;cursor:pointer}
+    .ar-nav button:hover {background:var(--bgColor-accent-muted,#ddf4ff);color:var(--fgColor-accent,#0969da)}
+    @media(max-width:767px){.ar-nav {right:8px;bottom:calc(8px + env(safe-area-inset-bottom))}}
     .ar-card summary {display:list-item;list-style:disclosure-closed inside;cursor:pointer;padding:8px 12px;
       font-size:12px;color:var(--fgColor-muted,#59636e);background:var(--bgColor-muted,#f6f8fa);border-radius:6px}
     .ar-card[open] summary {list-style-type:disclosure-open}
@@ -301,7 +310,57 @@
       for (const x of visible()) x.node.open = open;
       save();
     }
-    const more = action('', () => { tray.hidden = !tray.hidden; });
+    const nav = el('nav', 'ar-nav');
+    nav.setAttribute('aria-label', 'AI review findings');
+    const count = el('span');
+    count.setAttribute('aria-live', 'polite');
+    function arrowButton(step, arrow, label) {
+      const btn = action(arrow, () => jump(step));
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      return btn;
+    }
+    nav.append(arrowButton(-1, '↑', 'Previous finding'), count, arrowButton(1, '↓', 'Next finding'));
+    let nodes = [], current;
+    function select(node, offset = nodes.indexOf(node) + 1) {
+      if (current !== node) {
+        current?.removeAttribute('aria-current');
+        current = node;
+        current?.setAttribute('aria-current', 'true');
+      }
+      const text = `${offset} / ${nodes.length}`;
+      if (count.textContent !== text) count.textContent = text;
+    }
+    // Leave room for GitHub's sticky toolbar and the wrapping file header.
+    function position() {
+      const guide = innerWidth < 768 ? 180 : Math.max(140, innerHeight * 0.28);
+      const passed = nodes.filter(node => !tray.contains(node) && node.getBoundingClientRect().top <= guide + 2);
+      return {guide, passed};
+    }
+    function onScroll() {
+      if (!nodes.length) return;
+      if (current) {
+        const rect = current.getBoundingClientRect();
+        if (tray.contains(current) && rect.bottom > 0 && rect.top < innerHeight) return;
+        // The last finding may not have enough content below it to reach the guide.
+        if (rect.top > 0 && rect.top < innerHeight && scrollY + innerHeight >= document.documentElement.scrollHeight - 1) return;
+      }
+      const {guide, passed} = position();
+      const last = passed.at(-1);
+      select(last && last.getBoundingClientRect().bottom >= guide ? last : undefined, passed.length);
+    }
+    function jump(step) {
+      const {guide, passed} = position();
+      const index = current ? nodes.indexOf(current) + step : passed.length + (step < 0 ? -1 : 0);
+      const node = nodes[(index + nodes.length) % nodes.length];
+      tray.hidden = !tray.contains(node);
+      node.open = true;
+      select(node);
+      if (!tray.hidden) tray.scrollTop += node.getBoundingClientRect().top - tray.getBoundingClientRect().top - 8;
+      window.scrollBy({top: node.getBoundingClientRect().top - guide, behavior: 'instant'});
+    }
+    window.addEventListener('scroll', onScroll, {passive: true});
+    const more = action('', () => { tray.hidden = !tray.hidden; onScroll(); });
     const hide = action('Hide review', () => { state.hidden = !state.hidden; save(); render(); });
     const controls = [filter, action('Expand all', () => expand(true)), action('Collapse all', () => expand(false)), more];
     const status = el('span');
@@ -376,8 +435,24 @@
       if (!other) tray.hidden = true;
       const text = `Other (${other})`;
       if (more.textContent !== text) more.textContent = text;
+      // Follow the diff, not the JSON order, then visit unanchored findings in Other.
+      const ordered = showInline ? [...document.querySelectorAll('.ar-row .ar-card'), ...tray.children] : [];
+      if (ordered.length !== nodes.length || ordered.some((node, i) => node !== nodes[i])) {
+        nodes = ordered;
+        select(undefined);
+        if (nodes.length) {
+          if (!nav.isConnected) document.body.append(nav);
+          onScroll();
+        } else {
+          nav.remove();
+        }
+      }
     }
-    return { render, remove() { for (const x of items) x.row?.remove(); } };
+    return { render, remove() {
+      window.removeEventListener('scroll', onScroll);
+      nav.remove();
+      for (const x of items) x.row?.remove();
+    }};
   }
 
   const CTIT = 'https://clang-tidy.com/CTIT-results/';
