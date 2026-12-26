@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 1,
+  "pr": 256411,
+  "head_sha": "16e00fdea45a7b0f8a5dab0156c0aacc2d56e0a4",
+  "patch_sha256": "89ac7dea5d87bb053420deadbf30d548c2418ba13d9bb4c6c4298a593fb516f1",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-26",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`misc-no-recursion` now uses the call graph declaration when a node has no function definition. The diagnostics name Objective-C methods and describe unnamed blocks without trying to print a name. The new tests cover both kinds of methods and a cycle through a block.",
+  "findings": []
+}
