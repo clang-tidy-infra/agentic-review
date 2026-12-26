@@ -2,41 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 254677,
-  "head_sha": "771d1a66b706aab8f2cd42d182666c23ea75cc04",
+  "head_sha": "61c9258677030435514d793bfe2eb0af1df99b66",
   "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
-  "reviewed_at": "2026-12-25",
-  "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`misc-const-correctness` now treats dependent calls to known non-const instance methods as pointee mutations while allowing calls to static methods. Delayed template parsing can still hide the function body from the analyzer test on MSVC targets.",
+  "reviewed_at": "2026-12-26",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\n`misc-const-correctness` now recognizes dependent calls through parenthesized member access as possible pointee mutations. The tests cover known methods and dependent object types, but leave overload resolution on a known class untested.",
   "findings": [
-    {
-      "id": "delayed-template-parsing",
-      "severity": "critical",
-      "category": "Correctness",
-      "rules": ["bug", "5.10"],
-      "verified": "no",
-      "path": "clang/unittests/Analysis/ExprMutationAnalyzerTest.cpp",
-      "side": "RIGHT",
-      "line": 2584,
-      "body": "`auto AST = buildASTFromCodeWithArgs(Code, {\"-Wno-everything\"});` uses the default target. On MSVC targets before C++20, the driver enables delayed template parsing. Nothing instantiates `f`, so `declRefTo(\"x\")` has no body to search and `isPointeeMutated` reaches `assert(S && E)` at line 1645 with empty bindings.",
-      "suggestion": "Pass `\"-fno-delayed-template-parsing\"` as in the template tests at lines 2065–2066 and 2078–2079.",
-      "suggested_comment": "AI-generated review\n\nCould you pass `-fno-delayed-template-parsing` here as the nearby template tests do? On MSVC targets the uninstantiated body can remain unparsed, leaving `declRefTo(\"x\")` without a match and tripping `assert(S && E)`."
-    },
-    {
-      "id": "parenthesized-callee",
-      "severity": "suggestion",
-      "category": "Correctness",
-      "rules": [
-        "bug"
-      ],
-      "verified": "no",
-      "path": "clang/lib/Analysis/ExprMutationAnalyzer.cpp",
-      "side": "RIGHT",
-      "start_line": 226,
-      "line": 234,
-      "body": "Would `(widget->update)(value)` still get an unsafe `const` suggestion? Both `callee(expr(` and `callee(memberExpr(hasDeclaration(NonConstInstanceMethod),` match the immediate callee. A `ParenExpr` around the member access can prevent either pattern from matching.",
-      "suggestion": "Wrap both callee matchers in `ignoringParenImpCasts` and test that the parenthesized call leaves the pointee mutable.",
-      "suggested_comment": "AI-generated review\n\nCould you test `(widget->update)(value)` too? The parentheses can hide the member access from both callee matchers, so consider using `ignoringParenImpCasts` inside `callee`."
-    },
     {
       "id": "overload-coverage",
       "severity": "suggestion",
@@ -52,5 +23,5 @@
       "suggested_comment": "AI-generated review\n\nThe static and non-static examples each name a single method. Could you add `bool change(int); bool change(double);` on the same class and check that `widget->change(value)` in a generic lambda produces no pointee warning or edit?"
     }
   ],
-  "patch_sha256": "68e4c0c97c9da706e0ec63c253d5bf469dad42d947476a8c6c34a3b1d7a99fc5"
+  "patch_sha256": "cf868d6bd5ee65d9f432c2bcabf14674d24b3969c5d392b53c05cad180a29b87"
 }
