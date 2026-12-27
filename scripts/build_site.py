@@ -312,18 +312,13 @@ def main():
 
     (out / "index.html").write_text(page("clang-tidy PR reviews", (
         "<h1>clang-tidy PR reviews</h1>"
-        f"<p>Open pull requests with reviews or CTIT runs: <strong>{len(rows)}</strong>. "
-        '<a href="archive.html">'
-        "All reviews, including closed and merged PRs</a></p>"
-        + REVIEW_TABLE.replace("{rows}", "".join(rows)) +
-        "<h2>Review button on GitHub</h2><ol>"
-        '<li>Install <a href="https://violentmonkey.github.io/get-it/">'
-        "Violentmonkey</a>.</li>"
-        f'<li>Open <a href="{USERSCRIPT.name}">{USERSCRIPT.name}</a> and click'
-        " <b>Install</b>.</li></ol>"
-        "<p>Open <b>Files changed</b> on a reviewed PR to see local comments."
-        " <b>Copy comment</b> copies the Markdown with the AI disclosure, without technical details."
-        " The script never posts to GitHub.</p>")))
+        "<h2>Add the review button to GitHub</h2>"
+        '<p>Install <a href="https://violentmonkey.github.io/get-it/">Violentmonkey</a>, '
+        f'then <a href="{USERSCRIPT.name}">install the userscript</a>.</p>'
+        "<p>On a reviewed PR, click <b>AI Review</b> under the title for the full review "
+        "or open <b>Files changed</b> to read comments next to the code.</p>"
+        '<p><a href="archive.html">All reviews</a></p>'
+        + REVIEW_TABLE.replace("{rows}", "".join(rows)))))
 
     # Read by the userscript to find which PRs have a review.
     (out / "reviews.json").write_text(json.dumps([

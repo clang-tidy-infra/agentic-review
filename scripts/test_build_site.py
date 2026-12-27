@@ -75,7 +75,6 @@ class ReviewIndexTest(unittest.TestCase):
     def test_only_index_tracks_state(self):
         self.build('OPEN', 'CLOSED', 'MERGED')
         index = self.index.read_text()
-        self.assertIn('<strong>1</strong>', index)
         self.assertIn('1.html', index)
         self.assertNotIn('2.html', index)
         self.assertNotIn('3.html', index)
