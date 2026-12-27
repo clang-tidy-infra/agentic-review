@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 253280,
   "head_sha": "e332db3445e0eb3b78ef6342f1fef41e5bec400e",
   "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
@@ -13,9 +13,7 @@
       "severity": "nit",
       "category": "Docs",
       "rules": ["10.4"],
-      "body": "The title and description still name `clangTidyMainNoInit`, and the description says “Added unit tests for both.” Neither test remains.",
-      "suggestion": "Use `clangTidyMainWithoutInitLLVM` in both places and remove the test paragraph.",
-      "suggested_comment": "AI-generated review\n\nNit: Could you update the title and description to use `clangTidyMainWithoutInitLLVM` and remove the paragraph about the deleted unit tests?"
+      "comment": "Nit: Could you replace `clangTidyMainNoInit` with `clangTidyMainWithoutInitLLVM` in the title and description? Neither test remains, so please remove the paragraph saying “Added unit tests for both.”"
     },
     {
       "id": "argument-guarantee",
@@ -26,9 +24,7 @@
       "side": "RIGHT",
       "start_line": 167,
       "line": 170,
-      "body": "“arguments that are not modified on any platform” overlooks response-file expansion and omits the caller's initialization requirement.",
-      "suggestion": "Say that callers with a live `llvm::InitLLVM` can supply arguments without Windows replacing them with the process command line.",
-      "suggested_comment": "AI-generated review\n\nNit: The driver still expands response files. Could you say that callers with a live `llvm::InitLLVM` can supply arguments without Windows replacing them with the process command line?"
+      "comment": "Nit: “arguments that are not modified on any platform” overlooks response-file expansion and omits the caller’s initialization requirement. Could you say that callers with a live `llvm::InitLLVM` can supply arguments without Windows replacing them with the process command line?"
     }
   ]
 }

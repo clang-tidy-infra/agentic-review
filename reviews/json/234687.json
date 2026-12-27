@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "pr": 234687,
   "head_sha": "c37862a30b3f3e0cb4e7cdd42b32e9dcd5fc18eb",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -16,9 +16,11 @@
       "path": "clang-tools-extra/clang-tidy/utils/UseRangesCheck.cpp",
       "side": "RIGHT",
       "line": 259,
-      "body": "With `#define EMPTY(a, b)`, consider `std::reverse(I.begin()EMPTY(1, 2), I.end());`. The branch `if (!AfterCommaTok && (NextArgRemoved || !HasTokensBeforeComma))` accepts the separator because the second argument is removed. Replacing `I.begin()` with `I` then leaves `std::ranges::reverse(IEMPTY(1, 2));`. The lost boundary is before the macro, not at the comma. This is a remaining limitation of the rewrite, not a new regression from the old offset calculation.",
-      "suggestion": "Check whether the first surviving token touches the end of the replaced iterator and insert a space or withhold the fix if the tokens would merge. Test this spelling alongside `I.begin(),EMPTY(1, 2) I.end()`, which should trigger the new `TightBefore && TightAfter` guard.",
-      "suggested_comment": "AI-generated review\n\nWith `#define EMPTY(a, b)`, rewriting `std::reverse(I.begin()EMPTY(1, 2), I.end());` appears to leave `std::ranges::reverse(IEMPTY(1, 2));`. Could you test adjacent macros on both sides of the comma and preserve a space or skip the fix when the replacement would join two tokens?"
+      "comment": "With `#define EMPTY(a, b)`, rewriting `std::reverse(I.begin()EMPTY(1, 2), I.end());` appears to leave `std::ranges::reverse(IEMPTY(1, 2));`. Could you test adjacent macros on both sides of the comma and preserve a space or skip the fix when the replacement would join two tokens?",
+      "details": {
+        "reasoning": "The branch `if (!AfterCommaTok && (NextArgRemoved || !HasTokensBeforeComma))` accepts the separator because the second argument is removed. Replacing `I.begin()` with `I` loses the boundary before the macro, not at the comma. This is a remaining limitation of the rewrite, not a new regression from the old offset calculation.",
+        "suggested_fix": "Check whether the first surviving token touches the end of the replaced iterator. Test the other spelling `I.begin(),EMPTY(1, 2) I.end()`, which should trigger the new `TightBefore && TightAfter` guard."
+      }
     }
   ]
 }

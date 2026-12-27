@@ -1,0 +1,39 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 256071,
+  "head_sha": "8bef1f31cabf960070b3cf7548620de49c66f9e5",
+  "patch_sha256": "7c640ef47bf9ae0425dfb035a745851213e6ca46a2d49b7a7953cfba5daa7177",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-24",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\n`misc-static-assert` now ignores constant guards generated inside `assert`, including the glibc-style variadic case. The new recursive search can dereference a null statement before it reaches the macro argument.",
+  "findings": [
+    {
+      "id": "null-statement-child",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/misc/StaticAssertCheck.cpp",
+      "side": "RIGHT",
+      "line": 33,
+      "comment": "`return containsMacroArgExpansion(Child, SM);` can pass a null child to `S->getBeginLoc()` and crash before the search reaches the macro argument. Could you use `return Child && containsMacroArgExpansion(Child, SM);` and add a C++17 regression test that checks for one warning without a crash?",
+      "details": {
+        "reasoning": "In C++17 the condition is constant. The search visits the macro-defined lambda before `(e)`. `LambdaExpr::children()` includes the body, and `ForStmt::children()` exposes the omitted initializer as a null first child.",
+        "reproducer": "```cpp\nvoid abort();\n#define assert(e) (([]() constexpr { for (;;) break; return true; }() && (e)) ? (void)0 : abort())\nvoid f() { assert(1 == 1); }\n```"
+      }
+    },
+    {
+      "id": "name-check-in-title",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "10.6"
+      ],
+      "comment": "Nit: The title “Only check assert() conditions from macro arguments” omits the check name. Could you use `[clang-tidy] Fix misc-static-assert false positives on macro-body conditions` so the change is easier to find by check name?"
+    }
+  ]
+}

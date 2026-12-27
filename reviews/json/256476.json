@@ -1,0 +1,105 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 256476,
+  "head_sha": "075b63269a367c3b7824a2e6e896c111df49e0d7",
+  "patch_sha256": "8789e8016b62bf67694a083bb8d2ce8b7f1cc156470b37ee08514becc8da6a94",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-27",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe new check warns when a `std::unique_ptr<Base>` takes ownership of a derived object through a base with a non-virtual destructor. It can also warn on unevaluated calls and visibly empty pointers, where no derived object changes hands.",
+  "findings": [
+    {
+      "category": "Correctness",
+      "path": "clang-tools-extra/clang-tidy/bugprone/UniquePtrNonVirtualDestructorCheck.cpp",
+      "start_line": 63,
+      "line": 65,
+      "rules": [
+        "bug",
+        "3.30"
+      ],
+      "verified": "no",
+      "side": "RIGHT",
+      "id": "unevaluated-transfer",
+      "severity": "critical",
+      "comment": "`noexcept(p.reset(d))` never calls `reset`, yet the check can warn about an ownership transfer. Could you exclude unevaluated operands across all three matchers and test that only the evaluated reset warns?",
+      "details": {
+        "reasoning": "All three registrations reach the diagnostic without checking evaluation context. `hasArgument(0, RawPtrArg)` still matches because the AST contains the same call and pointer conversion in both cases.",
+        "reproducer": "For `std::unique_ptr<Base>& p` and `Derived* d`, compare `constexpr bool safe = noexcept(p.reset(d));` with `p.reset(d);`.",
+        "verification": "A reduced libclang AST showed both reset calls. No clang-tidy build tied to this head was available to confirm the diagnostics."
+      }
+    },
+    {
+      "category": "Correctness",
+      "path": "clang-tools-extra/clang-tidy/bugprone/UniquePtrNonVirtualDestructorCheck.cpp",
+      "start_line": 47,
+      "line": 48,
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "side": "RIGHT",
+      "id": "empty-source",
+      "severity": "critical",
+      "comment": "`expr(HasClassType(UniquePtrToDerived)).bind(\"argument\")` accepts `p = std::unique_ptr<Derived>{};` for a `std::unique_ptr<Base> p`. The temporary is guaranteed empty, so the assignment cannot transfer a `Derived` for deletion through `Base*`. Could you exclude visibly empty default and null constructions and test both initialization and assignment against a nonempty `make_unique` control?"
+    },
+    {
+      "category": "Impl",
+      "path": "clang-tools-extra/clang-tidy/bugprone/UniquePtrNonVirtualDestructorCheck.cpp",
+      "start_line": 27,
+      "line": 28,
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "side": "RIGHT",
+      "id": "hidden-destroying-delete",
+      "severity": "suggestion",
+      "comment": "`unless(isSameOrDerivedFrom(cxxRecordDecl(` suppresses the warning if any ancestor declares a destroying delete, even when the destination class hides it. Could you check which deallocation function lookup selects through the destination pointer and add a C++20 positive test beside the inherited destroying-delete negative case?",
+      "details": {
+        "reproducer": "In `struct A { void operator delete(A*, std::destroying_delete_t); }; struct B : A { void operator delete(void*); }; struct D : B {};`, `std::unique_ptr<B> p(new D);` uses ordinary delete through `B*` because `B` hides the overload in `A`.",
+        "verification": "GCC C++20 assembly confirmed the choice of ordinary delete. No clang-tidy build tied to this head was available to confirm the warning behavior."
+      }
+    },
+    {
+      "category": "Correctness",
+      "path": "clang-tools-extra/clang-tidy/bugprone/UniquePtrNonVirtualDestructorCheck.cpp",
+      "line": 55,
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "side": "RIGHT",
+      "id": "explicit-default-deleter",
+      "severity": "suggestion",
+      "comment": "`argumentCountIs(1)` excludes `std::unique_ptr<Base> p(new Derived, std::default_delete<Base>{});`. Passing the default deleter explicitly leaves the unsafe deletion unchanged. Could you cover the two-argument raw-pointer constructor already in the test header when the destination uses the default deleter?"
+    },
+    {
+      "category": "Impl",
+      "path": "clang-tools-extra/clang-tidy/bugprone/UniquePtrNonVirtualDestructorCheck.cpp",
+      "line": 50,
+      "rules": [
+        "bug",
+        "3.27"
+      ],
+      "verified": "no",
+      "side": "RIGHT",
+      "id": "raw-pointee-alias",
+      "severity": "suggestion",
+      "comment": "With `using Alias = Derived;` and `Alias *d`, `hasType(pointsTo(Derived))` can miss `p.reset(d);` because the declaration matcher sees the alias instead of the record. The existing handle aliases exercise only the smart-pointer path. Could you match the canonical pointee type and test a raw pointer spelled through an alias?"
+    },
+    {
+      "category": "Docs",
+      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/unique-ptr-non-virtual-destructor.md",
+      "start_line": 10,
+      "line": 11,
+      "rules": [
+        "6.29"
+      ],
+      "side": "RIGHT",
+      "id": "destroying-delete-exception",
+      "severity": "suggestion",
+      "comment": "“If the object is a `Derived` and the destructor of `Base` is not virtual, the behavior is undefined.” The later suppression note does not explain the C++20 exception to this rule. Please qualify the statement with “unless the selected deallocation function is a destroying `operator delete` (C++20 or later).”"
+    }
+  ]
+}

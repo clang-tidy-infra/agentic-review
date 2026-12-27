@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 252958,
   "head_sha": "8b20777f73f6d69400c501a590b7a492ab8d74c9",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -17,9 +17,12 @@
       "path": "clang-tools-extra/clang-tidy/readability/RedundantSmartptrGetCheck.cpp",
       "side": "RIGHT",
       "line": 20,
-      "body": "`hasType(hasUnqualifiedDesugaredType(recordType(hasDeclaration(OnClass))))` admits `using Alias = Handle;` for `struct Handle { Item *get(int); Item *operator->(); Item &operator*(); };`. The three element types agree, but the resolved matcher never checks the argument count. With `Alias &p`, the patched plugin rewrote `p.get(i++)->f();` to `p->f();` and the original plugin left it alone. With `Handle &p`, both versions applied the unsafe fix.",
-      "suggestion": "Require `parameterCountIs(0)` on the resolved `get` method. Add a negative test for `p.get(i++)->f();` through an alias and keep the positive zero-argument test.",
-      "suggested_comment": "AI-generated review\n\nFor an alias of a handle with `Item *get(int)`, `Item *operator->()` and `Item &operator*()`, the patched check running as a clang-tidy 19 plugin rewrites `p.get(i++)->f()` to `p->f()`, dropping the increment. The original check did this for the underlying type but left the alias alone. Could you require `parameterCountIs(0)` on `get` and add a negative test for the alias?"
+      "comment": "The fix now rewrites `p.get(i++)->f();` to `p->f();` through an alias, dropping the increment. Could you require `parameterCountIs(0)` on the resolved `get` method and add a negative test for this aliased call while keeping the positive zero-argument test?",
+      "details": {
+        "reasoning": "The three element types agree, but the resolved matcher never checks the argument count.",
+        "reproducer": "`hasType(hasUnqualifiedDesugaredType(recordType(hasDeclaration(OnClass))))` admits `using Alias = Handle;` for `struct Handle { Item *get(int); Item *operator->(); Item &operator*(); };`. Use `Alias &p` and compare with `Handle &p`.",
+        "verification": "The original clang-tidy 19 plugin left the aliased call alone and the patched plugin rewrote it. Both versions applied the unsafe fix with `Handle &p`. With both accessors returning the same object, the aliased call left `i` at 1 before the patch and 0 afterward. These were separate plugins built from the check sources, not a full clang-tidy build of `8b20777`."
+      }
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 237775,
   "head_sha": "29bdcf28afa5828b335f7722315361263d53c2ce",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -12,40 +12,48 @@
       "id": "ast-1",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
       "side": "RIGHT",
       "line": 236,
-      "body": "`const size_t Newline = Snippet.find('\\n');` treats the first physical newline as the end of a `//` comment, even when a backslash splices the lines. For example:\n\n```cpp\nvoid f() {\n  int a, // note \\\n    continued\n    b;\n}\n```\n\nThe fix inserts `int` before `continued`, so the comment consumes the type and leaves `b;` as an expression. GCC accepts the input and rejects the reconstructed fix with “'b' was not declared in this scope”.\nThe same issue affects `Snippet.find(\"*/\")` at line 242. If the closing `*` and `/` are separated by a backslash-newline, the scan returns an empty snippet and trips `assert(!FullyStripped.empty() &&` at line 277.",
-      "suggestion": "Use Clang's lexer to find the end of each comment token or withhold the fix for line splices. Test both forms with a splice and verify that the second variable remains declared.",
-      "suggested_comment": "AI-generated review\n\nA continued `//` comment can swallow the inserted type, and a splice inside `*/` can leave `FullyStripped` empty. Could you use the lexer or skip the fix for splices and test both cases?"
+      "comment": "A continued `//` comment can swallow the inserted type, and a splice inside `*/` can leave `FullyStripped` empty. Could you use Clang's lexer to find each comment token’s end or withhold the fix for line splices? Please test both forms with a splice and verify that the second variable remains declared.",
+      "details": {
+        "reasoning": "`const size_t Newline = Snippet.find('\\n');` treats the first physical newline as the end of a `//` comment, even when a backslash splices the lines. The fix inserts `int` before `continued`, leaving `b;` as an expression.\nThe same issue affects `Snippet.find(\"*/\")` at line 242. If the closing `*` and `/` are separated by a backslash-newline, the scan returns an empty snippet and trips `assert(!FullyStripped.empty() &&` at line 277.",
+        "reproducer": "```cpp\nvoid f() {\n  int a, // note \\\n    continued\n    b;\n}\n```",
+        "verification": "GCC accepts the input and rejects the reconstructed fix with “'b' was not declared in this scope”."
+      }
     },
     {
       "id": "ast-2",
       "severity": "suggestion",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
       "side": "RIGHT",
       "start_line": 275,
       "line": 276,
-      "body": "`stripLeadingComments(FirstLine).empty()` also succeeds on a blank first line. For `int a,` followed by `/* for b */ b;` on the next line, `stripLeadingComments(DeclSnippet)` moves the block comment onto a separate line before `int b;` instead of retaining `int /* for b */ b;`. The same happens if `// for a` follows the comma.",
-      "suggestion": "Stop moving comments before the first block comment that shares a line with the next declarator. Add `CHECK-FIXES` for both a bare comma and a comma with a trailing line comment.",
-      "suggested_comment": "AI-generated review\n\nIf the line after the comma reads `/* for b */ b;`, this also moves `/* for b */` off the declarator's line. Could we keep `int /* for b */ b;` and test that with and without a trailing `// for a` after the comma?"
+      "comment": "Could you stop moving comments before the first block comment that shares a line with the next declarator? Please add `CHECK-FIXES` to keep `int /* for b */ b;` both after a bare comma and after a comma with a trailing `// for a`.",
+      "details": {
+        "reasoning": "`stripLeadingComments(FirstLine).empty()` also succeeds on a blank first line. For `int a,` followed by `/* for b */ b;` on the next line, `stripLeadingComments(DeclSnippet)` moves the block comment onto a separate line before `int b;`. The same happens if `// for a` follows the comma."
+      }
     },
     {
       "id": "style-1",
       "severity": "nit",
       "category": "Correctness",
-      "rules": ["1.1"],
+      "rules": [
+        "1.1"
+      ],
       "path": "clang-tools-extra/test/clang-tidy/checkers/readability/isolate-declaration.cpp",
       "side": "RIGHT",
       "line": 31,
-      "body": "The new blank lines at 31 and 37 each contain two spaces.",
-      "suggestion": "Remove the trailing spaces from both lines.",
-      "suggested_comment": "AI-generated review\n\nNit: Please remove the trailing spaces here and on line 37."
+      "comment": "Nit: Please remove the two trailing spaces from each of the new blank lines at 31 and 37."
     }
   ]
 }

@@ -1,0 +1,93 @@
+{
+  "version": 2,
+  "pr": 242955,
+  "head_sha": "a6693cf4bc103997cf316000a44ea70e7f1648b2",
+  "patch_sha256": "d71fbf5e10610315551b3343c1c2d4bef395a0c97423382e37698898cfe402af",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-24",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe new check removes public overrides that forward to a base method, pairing declarations with out-of-line definitions. Removing an override can still make a descendant's call ambiguous, erase debug logging or break access in another build configuration.",
+  "findings": [
+    {
+      "id": "using-shadow",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/RedundantOverrideCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 223,
+      "line": 225,
+      "comment": "Removing `D::f` makes `e.f()` ambiguous because `E` has two `B` subobjects and `using D::f;` currently selects the unique `D` subobject. Could we preserve overrides targeted by using-declarations and add a no-fix regression?",
+      "details": {
+        "reasoning": "`to(cxxMethodDecl(isOverride()).bind(\"referenced-method\"))` only collects targets of `declRefExpr`. The single-base guard checks `D`, not `E`, so it misses the ambiguous conversion to `B`.",
+        "reproducer": "```cpp\nstruct B { virtual void f() {} };\nstruct D : B { void f() override { B::f(); } };\nstruct C : B {};\nstruct E : D, C { using D::f; };\nvoid g(E &e) { e.f(); }\n```",
+        "suggested_fix": "Collect candidate targets of `UsingShadowDecl` in `ReferencedMethods`."
+      }
+    },
+    {
+      "id": "empty-macro",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "comment": "In `void f() override { TRACE B::f(); }`, removing the override when `TRACE` expands to nothing in release builds silently drops `log_call();` when built with `-DDEBUG`. Could we track even empty macro expansions and preserve this method?",
+      "details": {
+        "reasoning": "`utils::lexer::rangeContainsExpansionsOrDirectives(` scans raw tokens. An empty `TRACE` leaves just one AST statement and a file-spelled identifier in the raw token stream.",
+        "suggested_fix": "Record expansion sites with `PPCallbacks::MacroExpands`. Skip affected ranges and check that the fixed text preserves `TRACE` in both configurations."
+      },
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/RedundantOverrideCheck.cpp",
+      "side": "RIGHT",
+      "line": 171,
+      "start_line": 169
+    },
+    {
+      "id": "conditional-base-access",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/RedundantOverrideCheck.cpp",
+      "side": "RIGHT",
+      "line": 105,
+      "comment": "Removing the public `D::f` without `-DHIDE` breaks `call` with `-DHIDE` because the inherited method becomes protected. Could we withhold removal when conditional access labels can change base access and compile the same fixed file both ways?",
+      "details": {
+        "reasoning": "`Base->getAccess() != AS_public` sees only the current configuration. Both method definitions are unconditional because `#ifdef HIDE` guards only the `protected:` label.",
+        "reproducer": "```cpp\nstruct B {\n#ifdef HIDE\nprotected:\n#endif\n  virtual void f() {}\n};\nstruct D : B { void f() override { B::f(); } };\nvoid call(D &d) { d.f(); }\n```"
+      }
+    },
+    {
+      "id": "shared-header",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.7",
+        "6.29"
+      ],
+      "comment": "Could you add a caveat to the “becomes:” example about checking member-pointer uses across translation units before applying fixes in shared headers? Another translation unit may rely on `decltype(&Derived::f)` being `void (Derived::*)()`, but removal changes it to `void (Base::*)()` and the check cannot see those other uses.",
+      "path": "clang-tools-extra/docs/clang-tidy/checks/readability/redundant-override.md",
+      "side": "RIGHT",
+      "line": 21
+    },
+    {
+      "id": "ai-disclosure",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "10.3"
+      ],
+      "comment": "Could you disclose the Codex assistance you mentioned in [your reply](https://github.com/llvm/llvm-project/pull/242955#discussion_r4828289617) in the documentation thread? LLVM’s AI Tool Policy asks for that disclosure in the PR description itself."
+    },
+    {
+      "id": "linux-target",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "10.4"
+      ],
+      "comment": "Nit: “under native and Linux targets” is stale after the separate Linux run was removed. Could you describe the default-target syntax checks with and without `-DDEBUG` instead?"
+    }
+  ]
+}

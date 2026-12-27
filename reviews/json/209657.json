@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 209657,
   "head_sha": "5510ef5fd9ab3aada9889c6ebba4be785993e2d7",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -16,12 +16,10 @@
       "rules": [
         "bug"
       ],
-      "body": "`mapAnyOf(declRefExpr, memberExpr).with(hasDeclaration(NposDecl))` accepts `s = s.substr(1, (++i, s).npos);`. Accessing the static member still evaluates its base, but `s.erase(0, 1);` drops `++i`.",
-      "suggestion": "Check the count for side effects before omitting it. Test that this case warns but remains unchanged alongside the existing `s.npos` case.",
       "severity": "critical",
       "side": "RIGHT",
       "verified": "no",
-      "suggested_comment": "AI-generated review\n\nThe fix for `s = s.substr(1, (++i, s).npos);` drops `++i`, even though access to a static member evaluates its base. Could you check for side effects and add a warning-only test?"
+      "comment": "`mapAnyOf(declRefExpr, memberExpr).with(hasDeclaration(NposDecl))` accepts `s = s.substr(1, (++i, s).npos);`. Accessing the static member still evaluates its base, but `s.erase(0, 1);` drops `++i`. Could you check the count for side effects before omitting it and add a warning-only test alongside the existing `s.npos` case?"
     },
     {
       "id": "ast-2",
@@ -31,12 +29,13 @@
       "rules": [
         "bug"
       ],
-      "body": "`ofClass(StringClass)` checks where `substr` is declared, not the receiver's type. With `struct D : std::string { using std::string::operator=; void erase(); };`, `void trim(D &d) { d = d.substr(1); }` is valid, but `d.erase(0, 1)` cannot find the hidden base overload.",
-      "suggestion": "Compare the receiver's canonical record with the bound `string-class` before offering a fix. Add a derived-class regression test.",
       "severity": "critical",
       "side": "RIGHT",
       "verified": "no",
-      "suggested_comment": "AI-generated review\n\nA class derived from `std::string` can inherit `substr` but hide the base overloads of `erase` with `void erase()`. Please check that the receiver itself matches the configured class before offering the fix."
+      "comment": "`ofClass(StringClass)` checks where `substr` is declared, not the receiver's type. Compare the receiver's canonical record with the bound `string-class` before offering a fix. Add a derived-class regression test.",
+      "details": {
+        "reproducer": "With `struct D : std::string { using std::string::operator=; void erase(); };`, `void trim(D &d) { d = d.substr(1); }` is valid, but `d.erase(0, 1)` cannot find the hidden base overload."
+      }
     },
     {
       "id": "return-token-boundary",
@@ -46,12 +45,10 @@
       "rules": [
         "bug"
       ],
-      "body": "`VarName` comes from the inner `DeclRefExpr`, but the replacement covers the whole assignment. In `std::string &trim(std::string &s) { return(s) = s.substr(1); }`, removing the opening parenthesis leaves `returns.erase(0, 1);` instead of a return statement.",
-      "suggestion": "Preserve the parenthesized left operand or insert a separator where tokens would merge. Test `return(s)` with formatting disabled.",
       "severity": "critical",
       "side": "RIGHT",
       "verified": "no",
-      "suggested_comment": "AI-generated review\n\nReplacing the assignment in `return(s) = s.substr(1);` leaves `returns.erase(0, 1);`. Could you preserve the parentheses or add a separator and test that the return statement stays intact?"
+      "comment": "`VarName` comes from the inner `DeclRefExpr`, but the replacement covers the whole assignment. In `std::string &trim(std::string &s) { return(s) = s.substr(1); }`, removing the opening parenthesis leaves `returns.erase(0, 1);` instead of a return statement. Preserve the parenthesized left operand or insert a separator where tokens would merge, and test `return(s)` with formatting disabled."
     },
     {
       "id": "ast-5",
@@ -61,11 +58,9 @@
       "rules": [
         "4.2"
       ],
-      "body": "The warning says `use 'erase'` even for truncation. With a three-character string, `s = s.substr(0, 9)` succeeds but `s.erase(9)` throws. The warning gives no indication that the count needs clamping.",
-      "suggestion": "Use a truncation-specific message that recommends clamping the count to the string length before erasing.",
       "severity": "suggestion",
       "side": "RIGHT",
-      "suggested_comment": "AI-generated review\n\nFor a three-character string, `s.substr(0, 9)` succeeds but `s.erase(9)` throws. Could the truncation warning mention clamping the count before erasing?"
+      "comment": "The warning says `use 'erase'` even for truncation. With a three-character string, `s = s.substr(0, 9)` succeeds but `s.erase(9)` throws. Use a truncation-specific message that recommends clamping the count to the string length before erasing."
     },
     {
       "id": "docs-7",
@@ -75,11 +70,9 @@
       "rules": [
         "6.8"
       ],
-      "body": "`s.resize(std::min(count, s.size()))` fails template argument deduction for `int count`, although `s.substr(0, count)` accepts it.",
-      "suggestion": "For `std::string`, use `s.resize(std::min<std::string::size_type>(count, s.size()))` to apply the same conversion as `substr`.",
       "severity": "suggestion",
       "side": "RIGHT",
-      "suggested_comment": "AI-generated review\n\nFor `int count`, `std::min` cannot deduce a common template argument here. Could you use `std::min<std::string::size_type>(count, s.size())` in the example?"
+      "comment": "`s.resize(std::min(count, s.size()))` fails template argument deduction for `int count`, although `s.substr(0, count)` accepts it. For `std::string`, use `s.resize(std::min<std::string::size_type>(count, s.size()))` to apply the same conversion as `substr`."
     },
     {
       "id": "docs-8",
@@ -89,11 +82,9 @@
       "rules": [
         "6.8"
       ],
-      "body": "C++23 does not guarantee an `allocation-free rewrite for every form`. A `std::pmr::string` using a non-default resource can have an allocator unequal to the substring's default-constructed allocator, preventing buffer transfer.",
-      "suggestion": "Describe buffer reuse as a possibility with compatible allocators, both here and in the C++23 TODO in `SubstrSelfAssignmentCheck.cpp`.",
       "severity": "suggestion",
       "side": "RIGHT",
-      "suggested_comment": "AI-generated review\n\nA `std::pmr::string` with a non-default resource may not be able to transfer its buffer to the substring. Please describe C++23 buffer reuse as possible rather than guaranteed here and in the TODO."
+      "comment": "C++23 does not guarantee an `allocation-free rewrite for every form`. A `std::pmr::string` using a non-default resource can have an allocator unequal to the substring's default-constructed allocator, preventing buffer transfer. Describe buffer reuse as a possibility with compatible allocators, both here and in the C++23 TODO in `SubstrSelfAssignmentCheck.cpp`."
     },
     {
       "id": "test-9",
@@ -104,11 +95,9 @@
         "5.22",
         "5.4"
       ],
-      "body": "The only `%check_clang_tidy` run uses the default `StringLikeClasses` and starts at C++11. It cannot catch a check that ignores the option or fails in C++98, which the header enables.",
-      "suggestion": "Add a C++98-compatible test with `StringLikeClasses` set to `::Text`. Expect a warning for `t = t.substr(1)` on `Text`, but none for an unconfigured string class.",
       "severity": "suggestion",
       "side": "RIGHT",
-      "suggested_comment": "AI-generated review\n\nCould you add a C++98-compatible run with `StringLikeClasses` set to `::Text`? Check that `Text` now warns and an unconfigured class does not."
+      "comment": "The only `%check_clang_tidy` run starts at C++11 with the default `StringLikeClasses`, so it cannot catch an ignored option or a failure in C++98, which the header enables. Add a C++98-compatible test with `StringLikeClasses` set to `::Text`. Expect a warning for `t = t.substr(1)` on `Text`, but none for an unconfigured string class."
     },
     {
       "id": "docs-6",
@@ -118,11 +107,9 @@
       "rules": [
         "6.18"
       ],
-      "body": "The introduction lists `an allocation` and says the assignment `discards the original capacity`. Small strings can avoid allocation and assignment can retain existing storage.",
-      "suggestion": "Describe both costs as possible rather than inevitable.",
       "severity": "nit",
       "side": "RIGHT",
-      "suggested_comment": "AI-generated review\n\nNit: Small strings can avoid allocation and assignment can retain capacity. Could you describe those costs as possibilities?"
+      "comment": "Nit: The introduction lists `an allocation` and says the assignment `discards the original capacity`. Small strings can avoid allocation and assignment can retain existing storage. Describe both costs as possible rather than inevitable."
     },
     {
       "id": "style-10",
@@ -132,11 +119,9 @@
       "rules": [
         "8.11"
       ],
-      "body": "`std::optional<std::string> Replacement` distinguishes absence from an empty edit, but every replacement contains `.erase(0, `.",
-      "suggestion": "Use a plain string and test `!Replacement.empty()` before attaching the fix.",
       "severity": "nit",
       "side": "RIGHT",
-      "suggested_comment": "AI-generated review\n\nNit: Since a replacement can never be empty here, could you use a plain string and check `!Replacement.empty()`?"
+      "comment": "Nit: `std::optional<std::string> Replacement` distinguishes absence from an empty edit, but every replacement contains `.erase(0, `. Use a plain string and test `!Replacement.empty()` before attaching the fix."
     }
   ]
 }

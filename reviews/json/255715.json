@@ -1,0 +1,36 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 255715,
+  "head_sha": "3539aad9ebb5f5b5a7a51ce18e3f50000a0ffd07",
+  "patch_sha256": "5014e37f3e2917d2460af0226318e626e42784b8eb504ecad0f11a1c6543fee6",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-26",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\n`bugprone-signed-bitwise` now warns on shifts and compound shifts only when the shifted value is signed. The enum example still lacks a diagnostic assertion, and the release notes omit the change.",
+  "findings": [
+    {
+      "id": "enum-shift-diagnostic-coverage",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.12",
+        "5.22"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/signed-bitwise-standard-types.cpp",
+      "side": "RIGHT",
+      "line": 109,
+      "comment": "The only RUN line invokes `clang-tidy` without checking its output, so lit would still pass if `UResult = std::locale::category::ctype << 1;` emitted the removed warning. The main test exercises unsigned integers under `%check_clang_tidy` but lacks this enum shift. Add `e3 = ValueOne << 1;` to `classicEnums()` in `signed-bitwise.cpp` and expect no warning, or check diagnostic output in the standard-types test."
+    },
+    {
+      "id": "shift-count-release-note",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "7.1"
+      ],
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "comment": "The check page says `The signedness of the shift count does not trigger a warning.` Users upgrading clang-tidy will not find this diagnostic change in the release notes. Add an entry under “Changes in existing checks” explaining that signed counts alone no longer trigger `bugprone-signed-bitwise`."
+    }
+  ]
+}

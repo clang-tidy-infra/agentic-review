@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 236086,
   "head_sha": "bf8c644e40f366ef1c69e77aed2bb2c52ead13e3",
   "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
@@ -18,9 +18,10 @@
       "path": "clang-tools-extra/clang-tidy/bugprone/UseAfterMoveCheck.cpp",
       "side": "RIGHT",
       "line": 589,
-      "body": "The new `optionally(hasParentIgnoringParenImpCasts(memberExpr(...)))` walks back up the AST to find a node that the enclosing `stmt` matcher already visits. This introduces a redundant parent lookup and depends on the helper's `Parents.size() != 1` restriction.",
-      "suggestion": "Move `optionally(memberExpr(unless(isArrow()), member(fieldDecl().bind(\"moved-field\"))))` to the enclosing `stmt` matcher alongside `forEach(expr(ignoringParenImpCasts(CallMoveMatcher)))`. That matcher already identifies the immediate enclosing statement after ignoring parentheses and implicit casts.",
-      "suggested_comment": "AI-generated review\n\nCould we bind the field in the enclosing `stmt` matcher instead of walking back up to the same parent?"
+      "comment": "`optionally(hasParentIgnoringParenImpCasts(memberExpr(...)))` walks back up the AST to a node the enclosing `stmt` matcher already visits and depends on the helper's `Parents.size() != 1` restriction. Could we bind the field in the enclosing matcher instead?",
+      "details": {
+        "suggested_fix": "Move `optionally(memberExpr(unless(isArrow()), member(fieldDecl().bind(\"moved-field\"))))` to the enclosing `stmt` matcher alongside `forEach(expr(ignoringParenImpCasts(CallMoveMatcher)))`. That matcher already identifies the immediate enclosing statement after ignoring parentheses and implicit casts."
+      }
     },
     {
       "id": "docs-192-7-9",
@@ -29,9 +30,10 @@
       "rules": [
         "7.9"
       ],
-      "body": "`clang-tools-extra/docs/clang-tidy/checks/bugprone/use-after-move.md:192`: The new release note describes field-sensitive moves, but the `Use` section still states that any occurrence of the moved variable counts as a use unless it is a reinitialization or explicit destructor call. The new behavior introduces another exception.",
-      "suggestion": "Add a short example showing that `p.a` is allowed after `std::move(p).b`, while `p.b` and uses of the whole object still trigger warnings. Distinguish this from `std::move(p.b)`, which the check does not track.",
-      "suggested_comment": "AI-generated review\n\nPlease show why `p.a` remains usable after `std::move(p).b` while `p.b` and the whole object do not. It would help to contrast this with `std::move(p.b)`."
+      "comment": "The release note describes field-sensitive moves, but the `Use` section still counts every occurrence of the moved variable except reinitializations and explicit destructor calls. Please show that after `std::move(p).b`, `p.a` remains usable while `p.b` and uses of the whole object still trigger warnings. Could you contrast this with `std::move(p.b)`, which the check does not track?",
+      "details": {
+        "references": "`clang-tools-extra/docs/clang-tidy/checks/bugprone/use-after-move.md:192`"
+      }
     },
     {
       "id": "test-2002-5-22",
@@ -43,9 +45,11 @@
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/use-after-move.cpp",
       "side": "RIGHT",
       "line": 2002,
-      "body": "No regression test exercises the new `if (Type == MoveType::Invalidation) MovedField = nullptr;` branch with field access on the returned object. The existing configured invalidation functions return `void`, so removing this safeguard would leave those tests passing.",
-      "suggestion": "Reuse the configured function name with `Pair FreeCloseConnection(Pair &);` and test `std::string s = FreeCloseConnection(p).b; p.a.size();`. Expect the warning `'p' used after it was invalidated by 'FreeCloseConnection'` and the note `invalidation occurred here`.",
-      "suggested_comment": "AI-generated review\n\nPlease test that `FreeCloseConnection(p).b` invalidates all of `p`, including `p.a`."
+      "comment": "Please test that `FreeCloseConnection(p).b` invalidates all of `p`, including `p.a`.",
+      "details": {
+        "reasoning": "No regression test exercises the new `if (Type == MoveType::Invalidation) MovedField = nullptr;` branch with field access on the returned object. The existing configured invalidation functions return `void`, so removing this safeguard would leave those tests passing.",
+        "suggested_fix": "Reuse the configured function name with `Pair FreeCloseConnection(Pair &);` and test `std::string s = FreeCloseConnection(p).b; p.a.size();`. Expect the warning `'p' used after it was invalidated by 'FreeCloseConnection'` and the note `invalidation occurred here`."
+      }
     },
     {
       "id": "test-2053-5-22",
@@ -57,9 +61,10 @@
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/use-after-move.cpp",
       "side": "RIGHT",
       "line": 2053,
-      "body": "`moveFieldsOneByOne` covers `std::move` as the second field access, but no test exercises `std::forward` in that position. Removing `\"::std::forward\"` from the new `MovedFieldAccess` matcher would leave the supplied cases passing while reintroducing false positives.",
-      "suggestion": "Add a `Pair &&p` case with `std::string a = std::forward<Pair>(p).a; std::string b = std::forward<Pair>(p).b; p.a.size();`. Expect no warning on the second forward, followed by a warning on `p.a.size()` with the note pointing to the first forward.",
-      "suggested_comment": "AI-generated review\n\nCould we forward two distinct fields with `std::forward<Pair>(p)` and check that reusing the first field points back to the first forward?"
+      "comment": "`moveFieldsOneByOne` covers `std::move` as the second field access, but no test exercises `std::forward` in that position. Removing `\"::std::forward\"` from the new `MovedFieldAccess` matcher would leave the supplied cases passing while reintroducing false positives. Could we forward two distinct fields with `std::forward<Pair>(p)` and check that reusing the first field points back to the first forward?",
+      "details": {
+        "suggested_fix": "Add a `Pair &&p` case with `std::string a = std::forward<Pair>(p).a; std::string b = std::forward<Pair>(p).b; p.a.size();`. Expect no warning on the second forward, followed by a warning on `p.a.size()` with the note pointing to the first forward."
+      }
     }
   ]
 }

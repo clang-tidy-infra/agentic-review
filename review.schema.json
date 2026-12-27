@@ -1,11 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "clang-tidy review v1",
+  "title": "clang-tidy review (v2)",
   "type": "object",
   "required": ["version", "pr", "head_sha", "rules_sha", "reviewed_at", "verdict", "summary", "findings"],
   "properties": {
     "$schema": {"type": "string"},
-    "version": {"const": 1},
+    "version": {"const": 2},
     "pr": {"type": "integer", "minimum": 1},
     "head_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
     "patch_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
@@ -26,21 +26,34 @@
     "finding": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "severity", "category", "body", "suggested_comment", "rules"],
+      "required": ["id", "severity", "category", "rules", "comment"],
       "properties": {
         "id": {"$ref": "#/$defs/text", "description": "Unique within the PR. Keep when moving an open finding."},
         "severity": {"enum": ["critical", "suggestion", "nit"]},
         "category": {"enum": ["Correctness", "Impl", "Docs"]},
         "verified": {"enum": ["yes", "no", "no (clang-query)"]},
         "rules": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
-        "body": {"$ref": "#/$defs/text", "description": "Markdown. Include any secondary locations here."},
-        "suggestion": {"$ref": "#/$defs/text"},
-        "suggested_comment": {"$ref": "#/$defs/disclosed"},
         "path": {"$ref": "#/$defs/text", "description": "Repository-relative path. Omit for PR-wide findings."},
         "side": {"const": "RIGHT"},
         "start_line": {"$ref": "#/$defs/line"},
-        "line": {"$ref": "#/$defs/line", "description": "Last line (inclusive), 1-based. Omit for file-level findings."}
+        "line": {"$ref": "#/$defs/line", "description": "Last line (inclusive), 1-based. Omit for file-level findings."},
+        "comment": {"$ref": "#/$defs/text", "not": {"pattern": "^\\s*AI-generated review"}, "description": "Ready-to-send English Markdown without disclosure."},
+        "details": {
+          "type": "object",
+          "description": "Additional Markdown evidence only. Omit when empty.",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "reasoning": {"$ref": "#/$defs/text", "title": "Why this happens"},
+            "reproducer": {"$ref": "#/$defs/text", "title": "Reproducer"},
+            "suggested_fix": {"$ref": "#/$defs/text", "title": "Suggested fix"},
+            "verification": {"$ref": "#/$defs/text", "title": "Verification"},
+            "references": {"$ref": "#/$defs/text", "title": "References"}
+          }
+        }
       },
+      "if": {"properties": {"severity": {"const": "nit"}}},
+      "then": {"properties": {"comment": {"pattern": "^Nit: \\S"}}},
       "dependentRequired": {"line": ["path", "side"], "side": ["line"], "start_line": ["line"]}
     }
   }

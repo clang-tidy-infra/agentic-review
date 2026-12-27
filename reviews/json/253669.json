@@ -1,50 +1,57 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 253669,
-  "head_sha": "8206418a8a635ce0f2507b4f27c99eb647db009a",
-  "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
-  "reviewed_at": "2026-12-19",
+  "head_sha": "37471d8c31a934e5598dda0170c2a35439111e06",
+  "patch_sha256": "f93632ae4babd8124cb7a75052509892cfc525d7a609b35afbf24c1e98922df7",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-23",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`misc-const-correctness` now skips value diagnostics when `decltype` observes the variable's type. The default pointee fix still bypasses this guard and can break a type assertion.",
+  "summary": "AI-generated review\n\nThe new release note says `misc-const-correctness` skips locals referenced in `decltype`, but only the value check does so. The default pointee fix can still invalidate a type assertion.",
   "findings": [
     {
       "id": "decltype-pointee",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/misc/ConstCorrectnessCheck.cpp",
       "side": "RIGHT",
       "line": 305,
-      "body": "`isReferencedInDecltype(Variable, LocalScope, *Result.Context)` only guards `CheckValue`. Lines 374–381 independently call `CheckPointee` by default. For `int *p = nullptr; static_assert(__is_same(decltype(p), int *), \"\");`, the unevaluated use does not mutate the pointee, so the fix can change `p` to `int const *` and fail the assertion. The new test disables both pointer warnings. G++ in C++14 mode accepted the original and rejected the predicted edit. No matching clang-tidy build was available.",
-      "suggestion": "Guard both diagnostic paths. Add this case to `const-correctness-pointer-as-pointers.cpp` and expect no warning or edit.",
-      "suggested_comment": "AI-generated review\n\nCould you guard `CheckPointee` too and add a pointer regression test? With `int *p = nullptr; static_assert(__is_same(decltype(p), int *), \"\");`, the default pointee fix can still change `p` to `int const *` and break the assertion."
+      "comment": "`isReferencedInDecltype(Variable, LocalScope, *Result.Context)` only guards `CheckValue`, so the default `CheckPointee` fix can still change `p` to `int const *` and break a type assertion. Could you guard both paths and add a regression in `const-correctness-pointer-as-pointers.cpp` expecting no warning or edit?",
+      "details": {
+        "reasoning": "Lines 374–381 independently call `CheckPointee`. The unevaluated use does not mutate the pointee, and the new test disables both pointer warnings.",
+        "reproducer": "`int *p = nullptr; static_assert(__is_same(decltype(p), int *), \"\");`",
+        "verification": "G++ in strict C++11 mode accepted the original and rejected the predicted edit. No matching clang-tidy build was available."
+      }
     },
     {
       "id": "scope-rescan",
       "severity": "suggestion",
       "category": "Impl",
-      "rules": ["3.20", "8.8"],
+      "rules": [
+        "3.20",
+        "8.8"
+      ],
       "path": "clang-tools-extra/clang-tidy/misc/ConstCorrectnessCheck.cpp",
       "side": "RIGHT",
       "start_line": 256,
       "line": 259,
-      "body": "`match(findAll(declRefExpr(to(equalsNode(Var)),` scans the same scope for each unmutated candidate and collects every match just to call `.empty()`.",
-      "suggestion": "Collect declarations referenced inside `decltype` once per scope alongside `ScopesCache`, then test membership for each candidate.",
-      "suggested_comment": "AI-generated review\n\n`findAll` walks the whole scope again for each unmutated candidate. Could you collect the declarations referenced in `decltype` once per scope and reuse that set alongside `ScopesCache`?"
+      "comment": "`match(findAll(declRefExpr(to(equalsNode(Var)),` scans the same scope for each unmutated candidate and collects every match just to call `.empty()`. Could you collect declarations referenced inside `decltype` once per scope alongside `ScopesCache`, then test membership for each candidate?"
     },
     {
       "id": "cpp11-traits",
       "severity": "suggestion",
       "category": "Correctness",
-      "rules": ["5.6"],
+      "rules": [
+        "5.6"
+      ],
       "path": "clang-tools-extra/test/clang-tidy/checkers/misc/const-correctness-values.cpp",
       "side": "RIGHT",
       "line": 1051,
-      "body": "`template <typename> constexpr bool is_int = false;` and the companion trait use C++14 variable templates. The test also runs in C++11 mode, where these require an extension.",
-      "suggestion": "Use C++11 class traits or `__is_same` to keep the existing language coverage.",
-      "suggested_comment": "AI-generated review\n\nThis test also runs in C++11 mode, where variable templates require an extension. Could you use `__is_same(decltype(x), int)` and `__is_same(decltype((x)), int &)` instead?"
+      "comment": "`template <typename> constexpr bool is_int = false;` and the companion trait use C++14 variable templates. The test also runs in C++11 mode, where these require an extension. Could you keep the existing language coverage using C++11 class traits or `__is_same(decltype(x), int)` and `__is_same(decltype((x)), int &)`?"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 251028,
   "head_sha": "b581a9a29a6b4128d9a3b628e17dc9d7a59773a7",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -12,76 +12,87 @@
       "id": "unevaluated-new",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/utils/ExceptionAnalyzer.cpp",
       "side": "RIGHT",
       "line": 655,
-      "body": "The recursive walk visits all children, so `dyn_cast<CXXNewExpr>(St)` also matches the operand in `void f() noexcept { (void)sizeof(new int); }`. With `IgnoreBadAlloc: false` and `std::bad_alloc` visible, this warns even though the allocation never runs.",
-      "suggestion": "Skip unevaluated operands during traversal and add negative tests for `sizeof(new int)` and `noexcept(new int)`.",
-      "suggested_comment": "AI-generated review\n\nThe child traversal also reaches `new int` inside `sizeof(new int)`, where no allocation takes place. Could you skip unevaluated operands and cover `sizeof` and `noexcept` in the test?"
+      "comment": "With `IgnoreBadAlloc: false` and `std::bad_alloc` visible, the check warns on `void f() noexcept { (void)sizeof(new int); }` even though the allocation never runs. Could you skip unevaluated operands during traversal and add negative tests for `sizeof(new int)` and `noexcept(new int)`?",
+      "details": {
+        "reasoning": "The recursive walk visits all children, so `dyn_cast<CXXNewExpr>(St)` also matches the operand inside `sizeof`."
+      }
     },
     {
       "id": "default-typed-handler",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/utils/ExceptionAnalyzer.cpp",
       "side": "RIGHT",
       "line": 657,
-      "body": "`if (Op && canThrow(Op))` registers allocation failures even when `IgnoreBadAlloc` is true. With `std::bad_alloc` declared, `try { new int; } catch (const std::bad_alloc &) { throw 1; }` in a `noexcept` function now reaches the typed handler. The final filter removes `bad_alloc`, not the escaping `int`, so the default produces a new warning despite the release note.",
-      "suggestion": "Gate the new allocation model on `!IgnoreBadAlloc` before catch matching. Test this handler with the default and with the option disabled.",
-      "suggested_comment": "AI-generated review\n\nWith the default setting, `try { new int; } catch (const std::bad_alloc &) { throw 1; }` now warns because the handler runs in the analysis before filtering. Could you gate allocation tracking on `!IgnoreBadAlloc` and test both settings?"
+      "comment": "Despite the release note, the default `IgnoreBadAlloc` setting now warns when a `std::bad_alloc` handler throws an `int` in a `noexcept` function because the analysis reaches the handler before filtering allocation failures. Could you gate the new allocation model on `!IgnoreBadAlloc` before catch matching and test this handler with both settings?",
+      "details": {
+        "reasoning": "`if (Op && canThrow(Op))` registers allocation failures even when `IgnoreBadAlloc` is true. The final filter removes `bad_alloc`, not the escaping `int`.",
+        "reproducer": "With `std::bad_alloc` declared, put `try { new int; } catch (const std::bad_alloc &) { throw 1; }` in a `noexcept` function."
+      }
     },
     {
       "id": "missing-bad-alloc-declaration",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/utils/ExceptionAnalyzer.cpp",
       "side": "RIGHT",
       "line": 658,
-      "body": "`if (const Type *BadAlloc = getStdBadAlloc(Op->getASTContext()))` drops the failure entirely when lookup returns null. In C++11 and later, `void f() noexcept { new int; }` needs no headers and Clang does not implicitly declare `std::bad_alloc` for global `operator new`. The test declares the type on line 8, masking this case.",
-      "suggestion": "Model the allocation failure even without a visible declaration, retaining typed catch matching when the type is available. Add a separate header-free test with `IgnoreBadAlloc: false` for both an escaping allocation and one caught by `catch (...)`.",
-      "suggested_comment": "AI-generated review\n\nIn a C++11 file with no includes, `void f() noexcept { new int; }` has no `std::bad_alloc` declaration to find, so this drops the exception. Could you handle failed lookup and add a test without the mock declaration?"
+      "comment": "In C++11 and later, `void f() noexcept { new int; }` needs no headers, so the check can miss the allocation failure when `std::bad_alloc` is not declared. Could you model the failure even if lookup fails, retaining typed catch matching when the type is available?",
+      "details": {
+        "reasoning": "`if (const Type *BadAlloc = getStdBadAlloc(Op->getASTContext()))` drops the failure when lookup returns null. Clang does not implicitly declare `std::bad_alloc` for global `operator new`. The mock declaration on line 8 masks this case.",
+        "suggested_fix": "Add a separate header-free test with `IgnoreBadAlloc: false` for both an escaping allocation and one caught by `catch (...)`."
+      }
     },
     {
       "id": "explicit-throw-scope",
       "severity": "suggestion",
       "category": "Docs",
-      "rules": ["7.5"],
+      "rules": [
+        "7.5"
+      ],
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/exception-escape.md",
       "side": "RIGHT",
       "line": 79,
-      "body": "The description limits the option to exceptions “thrown by `new` expressions”, but `Tracer.ignoreBadAlloc(IgnoreBadAlloc);` also controls filtering of an explicit `throw std::bad_alloc();`.",
-      "suggestion": "Document explicit throws as well as allocation failures in the option and release notes, and test an explicit throw with the option disabled.",
-      "suggested_comment": "AI-generated review\n\nSetting this to `false` also stops filtering an explicit `throw std::bad_alloc();`. Could you mention that in the docs and release notes and cover it in the test?"
+      "comment": "The description limits the option to exceptions “thrown by `new` expressions”, but setting it to `false` via `Tracer.ignoreBadAlloc(IgnoreBadAlloc);` also stops filtering an explicit `throw std::bad_alloc();`. Could you document both cases in the option description and release notes and test an explicit throw with the option disabled?"
     },
     {
       "id": "allocation-note",
       "severity": "suggestion",
       "category": "Correctness",
-      "rules": ["5.14"],
+      "rules": [
+        "5.14"
+      ],
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/exception-escape-bad-alloc.cpp",
       "side": "RIGHT",
       "line": 16,
-      "body": "The `CHECK-MESSAGES` assertion for `plain_new` checks only the function warning. It would still pass if the new `New->getBeginLoc()` location were lost or the note named the wrong exception.",
-      "suggestion": "Use `CHECK-NOTES` to check the warning and the frame #0 note naming `std::bad_alloc` at the `new` token.",
-      "suggested_comment": "AI-generated review\n\nCould you use `CHECK-NOTES` to verify that the frame #0 note points to `new` and names `std::bad_alloc`? The function warning alone doesn't check either detail."
+      "comment": "The `CHECK-MESSAGES` assertion for `plain_new` checks only the function warning. It would still pass if the new `New->getBeginLoc()` location were lost or the note named the wrong exception. Use `CHECK-NOTES` to check the warning and the frame #0 note naming `std::bad_alloc` at the `new` token."
     },
     {
       "id": "test-final-newline",
       "severity": "nit",
       "category": "Correctness",
-      "rules": ["1.2"],
+      "rules": [
+        "1.2"
+      ],
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/exception-escape-bad-alloc.cpp",
       "side": "RIGHT",
       "line": 42,
-      "body": "The diff marks the final `};` with `No newline at end of file`.",
-      "suggestion": "Add a trailing newline.",
-      "suggested_comment": "AI-generated review\n\nNit: Please add a newline after the final `};`."
+      "comment": "Nit: The diff marks the final `};` with `No newline at end of file`. Please add a trailing newline."
     }
   ]
 }

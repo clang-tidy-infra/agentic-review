@@ -1,0 +1,72 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 255970,
+  "head_sha": "95abcf0d8dda956165d6d52d469a8f015ad2589c",
+  "patch_sha256": "58c4eb218872c6b07b3263049aa7cfde93965e5efc851726380bc134e4625aec",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-24",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\n`modernize-use-trailing-return-type` now uses `-> auto` for unspellable lambda results from C++14 onward. The visitor still misses a non-type template argument that names a member of a local class, so the fix can reference that class outside its scope.",
+  "findings": [
+    {
+      "id": "member-pointer-argument",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/modernize/UseTrailingReturnTypeCheck.cpp",
+      "side": "RIGHT",
+      "line": 155,
+      "comment": "In C++17, the proposed `-> Box<&S::x>` names the local class `S` before it is in scope. Could you check the declaration context of non-type arguments and test that this lambda gets `-> auto`?",
+      "details": {
+        "reasoning": "`return TraverseTemplateArguments(Spec->getTemplateArgs().asArray());` skips declaration arguments because `RecursiveASTVisitor::TraverseTemplateArgument` returns immediately for `TemplateArgument::Declaration`. In C++17, `&S::x` refers to a field, so the visitor never checks its enclosing class.",
+        "reproducer": "```cpp\ntemplate<auto P> struct Box {};\nauto f = []() { struct S { int x; }; return Box<&S::x>{}; };\n```"
+      }
+    },
+    {
+      "id": "lambda-fallback-modes",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.22"
+      ],
+      "path": "clang-tools-extra/test/clang-tidy/checkers/modernize/use-trailing-return-type-transform-lambdas-cxx14.cpp",
+      "side": "RIGHT",
+      "line": 24,
+      "comment": "`void test_lambda_unspellable_return_type() {` covers only the fallback fix for a deduced closure type. Could you also check that C++11 `all` warns without editing and `all_except_auto` leaves the outer lambda unchanged without warning?",
+      "details": {
+        "reproducer": "Use `auto f = []() { return []() -> int { return 1; }; };` to isolate the outer lambda."
+      }
+    },
+    {
+      "id": "shared-specializations",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "11.7"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseTrailingReturnTypeCheck.cpp",
+      "side": "RIGHT",
+      "line": 155,
+      "comment": "`TraverseTemplateArguments(Spec->getTemplateArgs().asArray())` revisits shared specializations, doubling the work at each additional level of repeated aliases. Could you track visited canonical specializations per visitor and compare visit counts on nested aliases before and after the change?",
+      "details": {
+        "reproducer": "For `using A = Pair<int, int>; using B = Pair<A, A>; using C = Pair<B, B>;`, returning `C{}` visits `A` four times. Each further doubling adds just one distinct specialization but doubles those visits."
+      }
+    },
+    {
+      "id": "transform-lambdas-docs",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.7"
+      ],
+      "path": "clang-tools-extra/clang-tidy/modernize/UseTrailingReturnTypeCheck.cpp",
+      "side": "RIGHT",
+      "line": 669,
+      "comment": "The `TransformLambdas` option page only describes failure to deduce the return type, but `if (TransformLambdas == TransformLambda::AllExceptAuto)` now also skips deduced types that cannot be named. Could you document this distinction for `all_except_auto` and explain that `all` warns without a fix in C++11 and offers `-> auto` from C++14 onward?"
+    }
+  ]
+}

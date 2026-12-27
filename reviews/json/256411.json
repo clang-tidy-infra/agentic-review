@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 256411,
+  "head_sha": "09bc51c0fd0140ee74bd2fbfe9edda3cc2b793bb",
+  "patch_sha256": "8f05f74882b1c11e8a282e1c613631e36d86275648730e243322437dbcce2094",
+  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "reviewed_at": "2026-12-26",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`misc-no-recursion` falls back to the call graph declaration for Objective-C methods and blocks. Warnings and notes identify methods by name and describe unnamed blocks without dereferencing a missing function definition.",
+  "findings": []
+}

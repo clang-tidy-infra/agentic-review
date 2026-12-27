@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 239430,
   "head_sha": "9355ab79623f3f45abb3504f41cbba29f7ae1b56",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -16,9 +16,10 @@
       "path": "clang-tools-extra/docs/clang-tidy/checks/portability/function-pointer-equality.md",
       "side": "RIGHT",
       "line": 81,
-      "body": "`fp == (void*) (-1)` compares a function pointer with an object pointer. The C++ example fails with `g++ -std=c++11 -pedantic-errors -fsyntax-only` and does not illustrate a comparison of two function pointers.",
-      "suggestion": "Use `fp == reinterpret_cast<void (*)()>(-1)` as in the C++ test. The revised example passes the same syntax check.",
-      "suggested_comment": "AI-generated review\n\nCould you cast `-1` to `void (*)()` just like `1`? Comparing the function pointer with `void *` fails in strict C++ mode."
+      "comment": "`fp == (void*) (-1)` fails in strict C++ mode because it compares a function pointer with an object pointer (`void *`) rather than another function pointer. Could you cast `-1` like `1` and use `fp == reinterpret_cast<void (*)()>(-1)` as in the C++ test?",
+      "details": {
+        "verification": "The original example fails with `g++ -std=c++11 -pedantic-errors -fsyntax-only`. The revised example passes the same syntax check."
+      }
     },
     {
       "id": "runtime-integer-address",
@@ -29,9 +30,10 @@
       "path": "clang-tools-extra/clang-tidy/portability/FunctionPointerEqualityCheck.cpp",
       "side": "RIGHT",
       "line": 45,
-      "body": "`ignoringParenCasts(hasType(hasCanonicalType(builtinType())))` excludes runtime integers as well as sentinel constants. In `using FP = void (*)(); bool same(FP f, unsigned long bits) { return f == reinterpret_cast<FP>(bits); }`, `bits` could hold another function's address on LP64. Both operands are function pointers, but `unless(IsBuiltin)` rejects the comparison.",
-      "suggestion": "Distinguish constant integer sentinels and null values from runtime addresses. Test that `same` warns while the existing casts of `1` and `-1` stay quiet.",
-      "suggested_comment": "AI-generated review\n\nIn `f == reinterpret_cast<FP>(bits)`, a runtime integer can hold another function's address. Could we restrict the integer exemption to constants and test this alongside the sentinel cases?"
+      "comment": "`ignoringParenCasts(hasType(hasCanonicalType(builtinType())))` excludes runtime integers as well as sentinel constants. Distinguish constant integer sentinels and null values from runtime addresses. Test that `same` warns while the existing casts of `1` and `-1` stay quiet.",
+      "details": {
+        "reproducer": "In `using FP = void (*)(); bool same(FP f, unsigned long bits) { return f == reinterpret_cast<FP>(bits); }`, `bits` could hold another function's address on LP64. Both operands are function pointers, but `unless(IsBuiltin)` rejects the comparison."
+      }
     },
     {
       "id": "container-option-replacement",
@@ -41,9 +43,7 @@
       "path": "clang-tools-extra/docs/clang-tidy/checks/portability/function-pointer-equality.md",
       "side": "RIGHT",
       "line": 92,
-      "body": "“Semicolon-separated list of container regex patterns” does not tell users that configuring `KeyedContainerTypes` replaces the defaults. The custom-container test deliberately leaves `std::set<void (*)()> s;` without a warning.",
-      "suggestion": "Say that users must retain the default pattern in the list to keep checking standard containers.",
-      "suggested_comment": "AI-generated review\n\nCould you mention that setting `KeyedContainerTypes` replaces the default pattern? Adding only a custom container silently stops checks on standard containers."
+      "comment": "“Semicolon-separated list of container regex patterns” does not tell users that configuring `KeyedContainerTypes` replaces the defaults. The custom-container test deliberately leaves `std::set<void (*)()> s;` without a warning. Say that users must retain the default pattern in the list to keep checking standard containers."
     }
   ]
 }

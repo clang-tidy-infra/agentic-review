@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 227600,
   "head_sha": "27f7a7b542d496d63f5ee8fbdb1bf353c56f3b8b",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -18,9 +18,11 @@
       "path": "clang-tools-extra/docs/clang-tidy/checks/readability/identifier-naming.md",
       "side": "RIGHT",
       "line": 601,
-      "body": "The updated declaration `static constexpr int pre_class_constexpr_post;` requires an initializer. Additionally, the documented `ClassConstexprHungarianPrefix: On` configuration produces an `i` prefix for `int`, which the example omits.",
-      "suggestion": "Add `= 42` to both declarations and show the actual fix-it output:\n```cpp\nstatic constexpr int pre_iclass_constexpr_post = 42;\n```",
-      "suggested_comment": "AI-generated review\n\nBoth `constexpr` declarations need an initializer. With `= 42` and Hungarian prefixes enabled, the fixed name is `pre_iclass_constexpr_post`."
+      "comment": "Both `constexpr` declarations need an initializer, and `static constexpr int pre_class_constexpr_post;` also omits the `i` prefix that `ClassConstexprHungarianPrefix: On` produces for `int`. Please add `= 42` to both declarations and show the actual fix-it output.",
+      "details": {
+        "suggested_fix": "```cpp\nstatic constexpr int pre_iclass_constexpr_post = 42;\n```",
+        "verification": "With the documented `ClassConstexpr` options and `-fix -std=c++17`, the supplied `clang-tidy` reported `constexpr variable 'CLASS_CONSTEXPR' must be initialized by a constant expression` and left the example unchanged. Adding the initializer produced the fix shown above."
+      }
     },
     {
       "id": "docs-753-6-22",
@@ -30,8 +32,11 @@
         "6.22"
       ],
       "path": "clang-tools-extra/docs/clang-tidy/checks/readability/identifier-naming.md",
-      "body": "`clang-tools-extra/docs/clang-tidy/checks/readability/identifier-naming.md:753`: `ClassMethodSuffix` still says “class method names,” whereas the other three `ClassMethod` option descriptions now say “class static method names.” Update the suffix description for consistency.",
-      "suggested_comment": "AI-generated review\n\nNit: Could `ClassMethodSuffix` say “class static method names” like the other three options?"
+      "comment": "Nit: `ClassMethodSuffix` still says “class method names,” whereas the other three `ClassMethod` option descriptions now say “class static method names.” Could you update the suffix description for consistency?",
+      "details": {
+        "verification": "With only `ClassMethodSuffix: _post`, the supplied `clang-tidy` renamed `static int f()` to `static int f_post()` and left `int g()` unchanged.",
+        "references": "`clang-tools-extra/docs/clang-tidy/checks/readability/identifier-naming.md:753`"
+      }
     },
     {
       "id": "style-1-10-6",
@@ -40,8 +45,7 @@
       "rules": [
         "10.6"
       ],
-      "body": "The title omits the check name, and `Class*` is broader than the four option families changed. Consider `[clang-tidy][doc] Clarify static member options in readability-identifier-naming`.",
-      "suggested_comment": "AI-generated review\n\nNit: Could the title name `readability-identifier-naming` and specify the static member options?"
+      "comment": "Nit: The title omits the check name, and `Class*` is broader than the four option families changed. Consider `[clang-tidy][doc] Clarify static member options in readability-identifier-naming`."
     }
   ]
 }

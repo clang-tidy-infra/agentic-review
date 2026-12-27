@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "pr": 242929,
   "head_sha": "63b525d528edee9a395f8ad078470e9f9dea50d7",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -11,14 +11,19 @@
       "id": "static-index-reentry",
       "severity": "critical",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no (clang-query)",
       "path": "clang-tools-extra/clang-tidy/modernize/LoopConvertCheck.cpp",
       "side": "RIGHT",
       "line": 127,
-      "body": "The new `allOf(hasOperatorName(\"<=\"),` branch reuses `initToZeroMatcher()`, which checks the initializer but not storage duration. In `int Arr[6]; void f() { for (static int i = 0; i <= 5; ++i) ++Arr[i]; }`, the bound matches six elements, the increment fits and the only use is a subscript. On the second call `i` is already 6, but `for (int &i : Arr) ++i;` increments every element again. Clang-query 19 matched the static index, and two calls with Clang 19 gave 1 versus 2 for `Arr[0]` in the original and manual rewrite. The actual fix remains unverified on this head.",
-      "suggestion": "Require automatic storage for the array index, for example with `hasLocalStorage()` on the matched `VarDecl`. Add this case to `loop-convert-inclusive.cpp` and expect no warning or edit.",
-      "suggested_comment": "AI-generated review\n\nCould you require automatic storage for the index and add a negative test for `int Arr[6]; void f() { for (static int i = 0; i <= 5; ++i) ++Arr[i]; }`? The index stays at 6 after the first call, but the range loop increments every element on each call."
+      "comment": "The inclusive bound matcher accepts a static index that stays at 6 after the first call, but `for (int &i : Arr) ++i;` increments every element again on the second call. Could you require automatic storage for the array index, for example with `hasLocalStorage()` on the matched `VarDecl`, and add this case to `loop-convert-inclusive.cpp` expecting no warning or edit?",
+      "details": {
+        "reasoning": "The new `allOf(hasOperatorName(\"<=\"),` branch reuses `initToZeroMatcher()`, which checks the initializer but not storage duration. The bound matches six elements, the increment fits and the only use is a subscript.",
+        "reproducer": "`int Arr[6]; void f() { for (static int i = 0; i <= 5; ++i) ++Arr[i]; }`",
+        "verification": "In C++11 with `TK_AsIs`, clang-query 19 matched the `<=` branch for both automatic and static zero-initialized indices but not for an index initialized to 1. With Clang 19, two calls left `Arr[0]` at 1 in the original and 2 in a manual range-loop rewrite from the same initial value. The callback was traced statically; neither the diagnostic nor the fix was reproduced with a clang-tidy build of this head."
+      }
     }
   ]
 }
