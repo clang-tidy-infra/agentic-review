@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 251325,
   "head_sha": "a4e417161d2b7c0e36f671988739b49c0fb6bdee",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",

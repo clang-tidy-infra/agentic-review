@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 243430,
   "head_sha": "703b8fe16c708943b14fd3d221ebaf34ce1cce90",
   "patch_sha256": "e7ff2bde54bc1a115e52e0941495c55d7688a1fbdf5355d685063d32fda7d95b",
@@ -18,9 +18,11 @@
       "side": "RIGHT",
       "start_line": 8,
       "line": 10,
-      "body": "The sequence ending in `// CHECK: [3/3]{{.*[/\\\\]}}a.cpp` has three distinct weights: 33 for `b.cpp`, 21 for `c.cpp` and 11 for `a.cpp`. Reversing the path tie-breaker would still pass all three checks.",
-      "suggestion": "Add `d.cpp` containing `int d = 0;` with one command before `a.cpp` in the database. Check for `b.cpp`, `c.cpp`, `a.cpp`, then `d.cpp` with `-j 1`.",
-      "suggested_comment": "AI-generated review\n\nAll three weights differ, so reversing the path tie-breaker would still pass. Could you list a one-command `d.cpp` the same size as `a.cpp` before it in the database and check that `a.cpp` runs first among the two?"
+      "comment": "All three weights differ, so reversing the path tie-breaker would still pass. Could you list a one-command `d.cpp` the same size as `a.cpp` before it in the database and check that `a.cpp` runs first among the two?",
+      "details": {
+        "reasoning": "The sequence ending in `// CHECK: [3/3]{{.*[/\\\\]}}a.cpp` has three distinct weights: 33 for `b.cpp`, 21 for `c.cpp` and 11 for `a.cpp`.",
+        "suggested_fix": "Use `int d = 0;` for `d.cpp` and check for `b.cpp`, `c.cpp`, `a.cpp`, then `d.cpp` with `-j 1`."
+      }
     }
   ]
 }

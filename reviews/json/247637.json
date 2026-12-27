@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 247637,
   "head_sha": "ebce04b36afe93f09632c260c88484d78ef8bcea",
   "patch_sha256": "572876802a9962cb4c69f3f796aa28a153fb77968b03cc1f4cd686f1078a7e8b",
@@ -19,9 +19,10 @@
       "side": "RIGHT",
       "start_line": 468,
       "line": 470,
-      "body": "For `typedef struct { int n; } /*alias*/ (S);`, the first non-whitespace character is `/`, so `Suffix[First] == '('` fails. The comment branch appends everything up to the name, producing `using S = struct { int n; } /*alias*/ (;`. For `typedef struct { int n; } (*P);`, `!SuffixTextInfo.Tokens.HasPointerOrRef` fails and the pointer branch copies only ` (*`, yielding `using P = struct { int n; } (*;`.",
-      "suggestion": "Use `FunctionPointerCase` to avoid appending a partial declarator. Preserve both sides of the name or withhold the fix if reconstruction is unsafe. Add regressions for both cases.",
-      "suggested_comment": "AI-generated review\n\nMoving the comment before the parentheses in `typedef struct { int n; } /*alias*/ (S);` bypasses this guard and leaves `using S = struct { int n; } /*alias*/ (;`. The pointer case `typedef struct { int n; } (*P);` also copies only the opening half of the declarator. Could you preserve both sides or skip the fix when that is unsafe, and test both cases?"
+      "comment": "A comment before the parentheses or a parenthesized pointer can leave an unmatched `(` in the replacement. Could you use `FunctionPointerCase` to avoid appending a partial declarator, preserving both sides of the name or withholding the fix if reconstruction is unsafe? Please add regressions for both cases.",
+      "details": {
+        "reasoning": "For `typedef struct { int n; } /*alias*/ (S);`, the first non-whitespace character is `/`, so `Suffix[First] == '('` fails. The comment branch appends everything up to the name, producing `using S = struct { int n; } /*alias*/ (;`. For `typedef struct { int n; } (*P);`, `!SuffixTextInfo.Tokens.HasPointerOrRef` fails and the pointer branch copies only ` (*`, yielding `using P = struct { int n; } (*;`."
+      }
     }
   ]
 }

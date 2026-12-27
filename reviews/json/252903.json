@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 252903,
   "head_sha": "2e3a1cbb4e48520f8db97468be0d74a300af4c16",
   "patch_sha256": "0c2da1a94d4c3bbd816994d9d9a57200f44da9db0a0946618cc094ef0d0a8f1f",
@@ -19,9 +19,11 @@
       "side": "RIGHT",
       "start_line": 35,
       "line": 36,
-      "body": "`optionally(hasDescendant(typeLoc(loc(qualType(` binds only one nested type as `ref_type_inner`. With `template<class, class> struct Pair {}; using A = int; using B = long;` and `void f() { Pair<A,B> B, other; }`, the matcher can bind `A` and miss `B`. In `Pair<A,B> B; Pair<A,B> other;` the second template argument now names a variable. G++ in C++14 mode accepted the original and rejected the predicted split. No clang-tidy build of this head was available.",
-      "suggestion": "Collect all references in the shared type before emitting one fix. Add a regression test expecting a warning and unchanged text.",
-      "suggested_comment": "AI-generated review\n\nIn `Pair<A,B> B, other;`, `ref_type_inner` can bind `A` and miss that the first variable hides alias `B` in the next declaration. Could you check all nested references before splitting and add a warning-only test with two aliases?"
+      "comment": "`optionally(hasDescendant(typeLoc(loc(qualType(` binds only one nested type as `ref_type_inner`, so the first variable can hide another alias in the next declaration. Could you collect all references in the shared type before emitting one fix and add a two-alias regression expecting a warning and unchanged text?",
+      "details": {
+        "reproducer": "With `template<class, class> struct Pair {}; using A = int; using B = long;` and `void f() { Pair<A,B> B, other; }`, the matcher can bind `A` and miss `B`. In `Pair<A,B> B; Pair<A,B> other;` the second template argument now names a variable.",
+        "verification": "G++ in C++14 mode accepted the original and rejected the predicted split with a type/value mismatch. CTIT covered an older patch. No clang-tidy build of this head was available."
+      }
     },
     {
       "id": "last-declarator",
@@ -31,9 +33,11 @@
       "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
       "side": "RIGHT",
       "line": 64,
-      "body": "`llvm::any_of(WholeDecl->decls(), [RefName](Decl *D) {` compares every declarator by bare name. With an outer `using A = int;`, `A first, A;` can become `A first; A A;` because the alias is no longer needed. In `ns::A A, other;` the local variable cannot hide the qualified type either.",
-      "suggestion": "Restrict the comparison to earlier declarators and names they can actually hide. Test that both safe splits still happen.",
-      "suggested_comment": "AI-generated review\n\nCould you limit the guard to names that an earlier declarator can hide? `A first, A;` uses the alias for the last time before declaring `A`, and `ns::A A, other;` still resolves `ns::A` after splitting."
+      "comment": "`llvm::any_of(WholeDecl->decls(), [RefName](Decl *D) {` compares every declarator by bare name, blocking safe splits. Could you limit the guard to names that earlier declarators can actually hide and test that both safe splits still happen?",
+      "details": {
+        "reproducer": "With an outer `using A = int;`, `A first, A;` can become `A first; A A;` because the alias is no longer needed. In `ns::A A, other;` the local variable cannot hide the qualified type either.",
+        "verification": "Both forms of the last-declarator example compiled."
+      }
     },
     {
       "id": "release-note-aliases",
@@ -44,9 +48,7 @@
       "side": "RIGHT",
       "start_line": 507,
       "line": 508,
-      "body": "`variable inside type specifier` omits the struct, typedef and `using` names covered by the tests.",
-      "suggestion": "Say that the check skips a split when a variable would hide a type or value name in the repeated type specifier.",
-      "suggested_comment": "AI-generated review\n\nCould you mention type names as well as variables in the release note? The new tests also cover hiding a struct name, a typedef and a `using` alias."
+      "comment": "`variable inside type specifier` omits the struct, typedef and `using` names covered by the tests. Could you say that the check skips a split when a variable would hide a type or value name in the repeated type specifier?"
     }
   ]
 }

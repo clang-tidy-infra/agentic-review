@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 255715,
   "head_sha": "3539aad9ebb5f5b5a7a51ce18e3f50000a0ffd07",
   "patch_sha256": "5014e37f3e2917d2460af0226318e626e42784b8eb504ecad0f11a1c6543fee6",
@@ -20,9 +20,7 @@
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/signed-bitwise-standard-types.cpp",
       "side": "RIGHT",
       "line": 109,
-      "body": "`UResult = std::locale::category::ctype << 1;` loses its expected warning, but the only RUN line invokes `clang-tidy` without checking its output. A warning here would still pass lit. The main test exercises unsigned integers under `%check_clang_tidy` but lacks this enum shift.",
-      "suggestion": "Add `e3 = ValueOne << 1;` to `classicEnums()` in `signed-bitwise.cpp` and expect no warning, or check diagnostic output in the standard-types test.",
-      "suggested_comment": "AI-generated review\n\nThis file runs clang-tidy without checking its output, so a warning on `std::locale::category::ctype << 1` would still pass lit. Could you cover an enum shift such as `e3 = ValueOne << 1;` in `classicEnums()` under `%check_clang_tidy`?"
+      "comment": "The only RUN line invokes `clang-tidy` without checking its output, so lit would still pass if `UResult = std::locale::category::ctype << 1;` emitted the removed warning. The main test exercises unsigned integers under `%check_clang_tidy` but lacks this enum shift. Add `e3 = ValueOne << 1;` to `classicEnums()` in `signed-bitwise.cpp` and expect no warning, or check diagnostic output in the standard-types test."
     },
     {
       "id": "shift-count-release-note",
@@ -32,9 +30,7 @@
         "7.1"
       ],
       "path": "clang-tools-extra/docs/ReleaseNotes.md",
-      "body": "The check page says `The signedness of the shift count does not trigger a warning.` Users upgrading clang-tidy will not find this diagnostic change in the release notes.",
-      "suggestion": "Add an entry under “Changes in existing checks” explaining that signed counts alone no longer trigger `bugprone-signed-bitwise`.",
-      "suggested_comment": "AI-generated review\n\nCould you add a release note under “Changes in existing checks” explaining that `bugprone-signed-bitwise` no longer warns solely because a shift count is signed?"
+      "comment": "The check page says `The signedness of the shift count does not trigger a warning.` Users upgrading clang-tidy will not find this diagnostic change in the release notes. Add an entry under “Changes in existing checks” explaining that signed counts alone no longer trigger `bugprone-signed-bitwise`."
     }
   ]
 }

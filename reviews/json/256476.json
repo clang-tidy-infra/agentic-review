@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 256476,
   "head_sha": "075b63269a367c3b7824a2e6e896c111df49e0d7",
   "patch_sha256": "8789e8016b62bf67694a083bb8d2ce8b7f1cc156470b37ee08514becc8da6a94",
@@ -18,13 +18,16 @@
         "bug",
         "3.30"
       ],
-      "body": "For `std::unique_ptr<Base>& p` and `Derived* d`, `constexpr bool safe = noexcept(p.reset(d));` contains the same call and pointer conversion as an evaluated reset. `hasArgument(0, RawPtrArg)` matches even though the call never runs. All three registrations reach the diagnostic without checking evaluation context.",
-      "suggestion": "Exclude unevaluated operands across all three paths. Test the `noexcept` example without a warning alongside `p.reset(d);` with one.",
       "verified": "no",
       "side": "RIGHT",
       "id": "unevaluated-transfer",
       "severity": "critical",
-      "suggested_comment": "AI-generated review\n\n`noexcept(p.reset(d))` never calls `reset`, yet the call and the conversion are both present in the AST. Could we skip unevaluated operands across all three matchers and test this alongside an evaluated reset?"
+      "comment": "`noexcept(p.reset(d))` never calls `reset`, yet the check can warn about an ownership transfer. Could you exclude unevaluated operands across all three matchers and test that only the evaluated reset warns?",
+      "details": {
+        "reasoning": "All three registrations reach the diagnostic without checking evaluation context. `hasArgument(0, RawPtrArg)` still matches because the AST contains the same call and pointer conversion in both cases.",
+        "reproducer": "For `std::unique_ptr<Base>& p` and `Derived* d`, compare `constexpr bool safe = noexcept(p.reset(d));` with `p.reset(d);`.",
+        "verification": "A reduced libclang AST showed both reset calls. No clang-tidy build tied to this head was available to confirm the diagnostics."
+      }
     },
     {
       "category": "Correctness",
@@ -34,13 +37,11 @@
       "rules": [
         "bug"
       ],
-      "body": "`expr(HasClassType(UniquePtrToDerived)).bind(\"argument\")` accepts `p = std::unique_ptr<Derived>{};` for a `std::unique_ptr<Base> p`. The temporary is guaranteed empty, so the assignment cannot transfer a `Derived` for deletion through `Base*`.",
-      "suggestion": "Exclude visibly empty default and null constructions. Test both initialization and assignment against a nonempty `make_unique` control.",
       "verified": "no",
       "side": "RIGHT",
       "id": "empty-source",
       "severity": "critical",
-      "suggested_comment": "AI-generated review\n\n`p = std::unique_ptr<Derived>{};` cannot transfer a derived object because the temporary is empty. Could we exclude visibly empty sources in both assignment and initialization?"
+      "comment": "`expr(HasClassType(UniquePtrToDerived)).bind(\"argument\")` accepts `p = std::unique_ptr<Derived>{};` for a `std::unique_ptr<Base> p`. The temporary is guaranteed empty, so the assignment cannot transfer a `Derived` for deletion through `Base*`. Could you exclude visibly empty default and null constructions and test both initialization and assignment against a nonempty `make_unique` control?"
     },
     {
       "category": "Impl",
@@ -50,13 +51,15 @@
       "rules": [
         "bug"
       ],
-      "body": "`unless(isSameOrDerivedFrom(cxxRecordDecl(` suppresses the warning if any ancestor declares a destroying delete. In `struct A { void operator delete(A*, std::destroying_delete_t); }; struct B : A { void operator delete(void*); }; struct D : B {};`, `std::unique_ptr<B> p(new D);` uses ordinary delete because `B` hides the overload in `A`.",
-      "suggestion": "Check which deallocation function lookup selects for the destination. Add this C++20 positive case beside the inherited destroying-delete negative case.",
       "verified": "no",
       "side": "RIGHT",
       "id": "hidden-destroying-delete",
       "severity": "suggestion",
-      "suggested_comment": "AI-generated review\n\nIf `B` declares `operator delete(void*)`, it hides a destroying delete inherited from `A`. Could we check which function `delete` selects through `B*` and test `std::unique_ptr<B> p(new D);` with `D : B`?"
+      "comment": "`unless(isSameOrDerivedFrom(cxxRecordDecl(` suppresses the warning if any ancestor declares a destroying delete, even when the destination class hides it. Could you check which deallocation function lookup selects through the destination pointer and add a C++20 positive test beside the inherited destroying-delete negative case?",
+      "details": {
+        "reproducer": "In `struct A { void operator delete(A*, std::destroying_delete_t); }; struct B : A { void operator delete(void*); }; struct D : B {};`, `std::unique_ptr<B> p(new D);` uses ordinary delete through `B*` because `B` hides the overload in `A`.",
+        "verification": "GCC C++20 assembly confirmed the choice of ordinary delete. No clang-tidy build tied to this head was available to confirm the warning behavior."
+      }
     },
     {
       "category": "Correctness",
@@ -65,13 +68,11 @@
       "rules": [
         "bug"
       ],
-      "body": "`argumentCountIs(1)` excludes `std::unique_ptr<Base> p(new Derived, std::default_delete<Base>{});`. Passing the default deleter explicitly leaves the unsafe deletion unchanged.",
-      "suggestion": "Accept the two-argument raw-pointer constructor when the destination uses the default deleter. The test header already provides this overload.",
       "verified": "no",
       "side": "RIGHT",
       "id": "explicit-default-deleter",
       "severity": "suggestion",
-      "suggested_comment": "AI-generated review\n\n`std::unique_ptr<Base> p(new Derived, std::default_delete<Base>{});` has the same deletion risk as the one-argument form. Could we cover the two-argument overload too?"
+      "comment": "`argumentCountIs(1)` excludes `std::unique_ptr<Base> p(new Derived, std::default_delete<Base>{});`. Passing the default deleter explicitly leaves the unsafe deletion unchanged. Could you cover the two-argument raw-pointer constructor already in the test header when the destination uses the default deleter?"
     },
     {
       "category": "Impl",
@@ -81,13 +82,11 @@
         "bug",
         "3.27"
       ],
-      "body": "With `using Alias = Derived;` and `Alias *d`, `hasType(pointsTo(Derived))` can miss `p.reset(d);`. The declaration matcher sees the alias declaration rather than the record. The existing handle aliases exercise the smart-pointer path only.",
-      "suggestion": "Match the canonical pointee type and test a raw pointer spelled through an alias.",
       "verified": "no",
       "side": "RIGHT",
       "id": "raw-pointee-alias",
       "severity": "suggestion",
-      "suggested_comment": "AI-generated review\n\nWith `using Alias = Derived;` and `Alias *d`, the pointee declaration can be the alias instead of the record. Could we match its canonical type and test `p.reset(d)`?"
+      "comment": "With `using Alias = Derived;` and `Alias *d`, `hasType(pointsTo(Derived))` can miss `p.reset(d);` because the declaration matcher sees the alias instead of the record. The existing handle aliases exercise only the smart-pointer path. Could you match the canonical pointee type and test a raw pointer spelled through an alias?"
     },
     {
       "category": "Docs",
@@ -97,12 +96,10 @@
       "rules": [
         "6.29"
       ],
-      "body": "“If the object is a `Derived` and the destructor of `Base` is not virtual, the behavior is undefined.” The later suppression note does not explain the C++20 exception to this rule.",
-      "suggestion": "Qualify the statement with “unless the selected deallocation function is a destroying `operator delete` (C++20 or later).”",
       "side": "RIGHT",
       "id": "destroying-delete-exception",
       "severity": "suggestion",
-      "suggested_comment": "AI-generated review\n\nCould we qualify the undefined behavior rule here? Since C++20 it has an exception when the selected deallocation function is a destroying `operator delete`."
+      "comment": "“If the object is a `Derived` and the destructor of `Base` is not virtual, the behavior is undefined.” The later suppression note does not explain the C++20 exception to this rule. Please qualify the statement with “unless the selected deallocation function is a destroying `operator delete` (C++20 or later).”"
     }
   ]
 }

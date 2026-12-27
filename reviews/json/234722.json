@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 234722,
   "head_sha": "cbeb77d06ce113b1300a88e82395dddd6e1225c4",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -16,9 +16,11 @@
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/string-literal-with-embedded-nul.cpp",
       "side": "RIGHT",
       "line": 30,
-      "body": "The mock `basic_string_view(It first, End last);` accepts `7` as an exact `int` match, whereas the count overload requires conversion to `size_t`. In C++20 and later both `str_ok` and `wstr_ok` therefore test the iterator constructor instead of the pointer-and-count constructor.",
-      "suggestion": "Use `std::size_t{7}` in both view tests so the non-template count overload wins. Both calls should remain warning-free.",
-      "suggested_comment": "AI-generated review\n\nCould you use `std::size_t{7}` in both explicit-length view tests? With `7`, the unconstrained iterator constructor wins in C++20 and later because it accepts `int` without a conversion."
+      "comment": "In C++20 and later, `str_ok` and `wstr_ok` exercise the unconstrained iterator constructor instead of the pointer-and-count constructor. Could you use `std::size_t{7}` in both explicit-length view tests so the non-template count overload wins and check that both calls remain warning-free?",
+      "details": {
+        "reasoning": "The mock `basic_string_view(It first, End last);` accepts `7` as an exact `int` match, whereas the count overload requires conversion to `size_t`.",
+        "verification": "GCC's C++20 assembly for the test shows both iterator specializations with `int` as the second argument. No clang-tidy build tied to this head was run."
+      }
     }
   ]
 }

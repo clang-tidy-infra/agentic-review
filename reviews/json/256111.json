@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 256111,
   "head_sha": "3eb9ac2e2fdc326d764046520c414b410866abef",
   "patch_sha256": "0bf7bed80c09fe0fd2ccad6ef209acb8f8c0ef7621cc521363e7bd0f2481cdb3",
@@ -18,9 +18,11 @@
       "path": "clang/lib/Analysis/FlowSensitive/Models/UncheckedExpectedAccessModel.cpp",
       "side": "RIGHT",
       "line": 187,
-      "body": "`hasType(recordDecl(hasName(\"testing::AssertionResult\")))` also matches `other::testing::AssertionResult`. The call to `e.has_value()` below selects the function for analysis. The constructor transfer then looks up `getSyntheticField(\"success\")` on `result`, but `gtest::isAssertionResultType` requires `NS->getParent()->isTranslationUnit()`. The model never creates that field, so `getSyntheticField` hits `assert(Loc != nullptr)`.",
-      "suggestion": "Use the same type predicate for the constructor and conversion matchers and for synthetic-field registration. Add a no-crash regression with this unrelated class:\n\n```cpp\n#include <expected>\nusing E = std::expected<int, int>;\nnamespace other::testing { struct AssertionResult { explicit AssertionResult(const E &); }; }\nvoid target(E e) { (void)e.has_value(); other::testing::AssertionResult result(e); }\n```",
-      "suggested_comment": "AI-generated review\n\n`hasName(\"testing::AssertionResult\")` also matches `other::testing::AssertionResult`, but the model never creates its `success` field. Constructing that type from an expected can trip the assertion in `getSyntheticField`. Could you use the same type predicate for matching and field registration and add a regression for this nested namespace?"
+      "comment": "`hasType(recordDecl(hasName(\"testing::AssertionResult\")))` also matches `other::testing::AssertionResult`, so constructing this unrelated class from an expected can trigger an assertion. Could you use the same type predicate for the constructor and conversion matchers and synthetic-field registration, and add a no-crash regression for this nested namespace?",
+      "details": {
+        "reasoning": "The call to `e.has_value()` selects the function for analysis. The constructor transfer then looks up `getSyntheticField(\"success\")` on `result`, but `gtest::isAssertionResultType` requires `NS->getParent()->isTranslationUnit()`. The model never creates that field, so `getSyntheticField` hits `assert(Loc != nullptr)`.",
+        "reproducer": "```cpp\n#include <expected>\nusing E = std::expected<int, int>;\nnamespace other::testing { struct AssertionResult { explicit AssertionResult(const E &); }; }\nvoid target(E e) { (void)e.has_value(); other::testing::AssertionResult result(e); }\n```"
+      }
     }
   ]
 }

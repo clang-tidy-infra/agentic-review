@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 256042,
   "head_sha": "50a79e9de06c64b47e504f6904265d83ab8fe21e",
   "patch_sha256": "3588384036ee8ed8c89e00cf108360ad8257574b9d3a87b887674ef5803cb2e7",
@@ -16,9 +16,7 @@
       "rules": [
         "3.12"
       ],
-      "body": "`hasCastKind(CK_IntegralCast)` runs after the new `hasSourceExpression(ignoringParens(isTypeDependent()))`, so even non-integral casts that pass the earlier filters incur the source check.",
-      "suggestion": "Put the cast-kind predicate first. Neither predicate needs a binding from the other. Keep the callback guard on the actual types.",
-      "suggested_comment": "AI-generated review\n\nCould you put `hasCastKind(CK_IntegralCast)` first so non-integral casts skip the new source-expression check? The callback still needs to check both actual types before computing their widths.",
+      "comment": "Could you move `hasCastKind(CK_IntegralCast)` before `hasSourceExpression(ignoringParens(isTypeDependent()))` so non-integral casts that pass the earlier filters skip the source check? Neither predicate needs a binding from the other. Please keep the callback guard on both actual types before computing their widths.",
       "path": "clang-tools-extra/clang-tidy/bugprone/ImplicitWideningOfMultiplicationResultCheck.cpp",
       "side": "RIGHT",
       "line": 286
@@ -30,9 +28,7 @@
       "rules": [
         "7.1"
       ],
-      "body": "The existing entry covers signedness improvements only. `if (ETy->isDependentType() || Ty->isDependentType())` also prevents a crash during error recovery.",
-      "suggestion": "Add a bullet to the existing check entry describing the crash fix for dependent cast types.",
-      "suggested_comment": "AI-generated review\n\nCould you add this error-recovery crash fix to the existing release-note entry for `bugprone-implicit-widening-of-multiplication-result`? It currently mentions only signedness changes.",
+      "comment": "The existing release-note entry for `bugprone-implicit-widening-of-multiplication-result` covers only signedness improvements. Could you add a bullet explaining that `if (ETy->isDependentType() || Ty->isDependentType())` prevents a crash on dependent cast types during error recovery?",
       "path": "clang-tools-extra/docs/ReleaseNotes.md"
     },
     {
@@ -42,9 +38,7 @@
       "rules": [
         "10.4"
       ],
-      "body": "The title ends at `multiplicatio…` and Testing still says ``<Replace with the `llvm-lit` / `clang-tidy` commands you ran and verified locally before opening the PR.>``.",
-      "suggestion": "Complete the check name and state what tests actually ran or that testing is pending.",
-      "suggested_comment": "AI-generated review\n\nNit: Could you finish the check name in the title and replace the Testing placeholder with the commands you ran or a note that testing is pending?"
+      "comment": "Nit: The title ends at `multiplicatio…` and Testing still says ``<Replace with the `llvm-lit` / `clang-tidy` commands you ran and verified locally before opening the PR.>``. Could you finish the check name in the title and replace the Testing placeholder with the commands you ran or a note that testing is pending?"
     }
   ]
 }

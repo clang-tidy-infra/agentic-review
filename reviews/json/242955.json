@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "pr": 242955,
   "head_sha": "a6693cf4bc103997cf316000a44ea70e7f1648b2",
   "patch_sha256": "d71fbf5e10610315551b3343c1c2d4bef395a0c97423382e37698898cfe402af",
@@ -18,9 +18,12 @@
       "side": "RIGHT",
       "start_line": 223,
       "line": 225,
-      "body": "`to(cxxMethodDecl(isOverride()).bind(\"referenced-method\"))` only collects targets of `declRefExpr`. The using-declaration below selects the unique `D` subobject. After removal, `e.f()` needs an ambiguous conversion to `B`. The single-base guard checks `D`, not `E`.\n\n```cpp\nstruct B { virtual void f() {} };\nstruct D : B { void f() override { B::f(); } };\nstruct C : B {};\nstruct E : D, C { using D::f; };\nvoid g(E &e) { e.f(); }\n```",
-      "suggestion": "Collect candidate targets of `UsingShadowDecl` in `ReferencedMethods` and add this no-fix regression.",
-      "suggested_comment": "AI-generated review\n\nWith `struct C : B {}; struct E : D, C { using D::f; };`, removing `D::f` makes `e.f()` ambiguous because `E` has two `B` subobjects. Could we preserve overrides targeted by using-declarations and add this regression?"
+      "comment": "Removing `D::f` makes `e.f()` ambiguous because `E` has two `B` subobjects and `using D::f;` currently selects the unique `D` subobject. Could we preserve overrides targeted by using-declarations and add a no-fix regression?",
+      "details": {
+        "reasoning": "`to(cxxMethodDecl(isOverride()).bind(\"referenced-method\"))` only collects targets of `declRefExpr`. The single-base guard checks `D`, not `E`, so it misses the ambiguous conversion to `B`.",
+        "reproducer": "```cpp\nstruct B { virtual void f() {} };\nstruct D : B { void f() override { B::f(); } };\nstruct C : B {};\nstruct E : D, C { using D::f; };\nvoid g(E &e) { e.f(); }\n```",
+        "suggested_fix": "Collect candidate targets of `UsingShadowDecl` in `ReferencedMethods`."
+      }
     },
     {
       "id": "empty-macro",
@@ -29,9 +32,11 @@
       "rules": [
         "bug"
       ],
-      "body": "`utils::lexer::rangeContainsExpansionsOrDirectives(` scans raw tokens. In `void f() override { TRACE B::f(); }`, an empty `TRACE` macro leaves just one AST statement and a file-spelled identifier in the raw token stream. If `TRACE` expands to `log_call();` under `-DDEBUG`, removing the override in a release build silently drops that call from debug builds.",
-      "suggestion": "Record expansion sites with `PPCallbacks::MacroExpands`, including empty expansions. Skip affected ranges and check that the fixed text preserves `TRACE` in both configurations.",
-      "suggested_comment": "AI-generated review\n\nWhen `TRACE` expands to nothing in release builds and `log_call();` in debug builds, `void f() override { TRACE B::f(); }` looks like a single forwarding call. The raw lexer sees `TRACE` as a file token, so removing the override also removes debug logging. Could we track expansion sites, including empty expansions, and preserve this method?",
+      "comment": "In `void f() override { TRACE B::f(); }`, removing the override when `TRACE` expands to nothing in release builds silently drops `log_call();` when built with `-DDEBUG`. Could we track even empty macro expansions and preserve this method?",
+      "details": {
+        "reasoning": "`utils::lexer::rangeContainsExpansionsOrDirectives(` scans raw tokens. An empty `TRACE` leaves just one AST statement and a file-spelled identifier in the raw token stream.",
+        "suggested_fix": "Record expansion sites with `PPCallbacks::MacroExpands`. Skip affected ranges and check that the fixed text preserves `TRACE` in both configurations."
+      },
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/readability/RedundantOverrideCheck.cpp",
       "side": "RIGHT",
@@ -47,9 +52,11 @@
       "path": "clang-tools-extra/clang-tidy/readability/RedundantOverrideCheck.cpp",
       "side": "RIGHT",
       "line": 105,
-      "body": "`Base->getAccess() != AS_public` sees only the current configuration. Both methods below are unconditional. Removing `D::f` without `-DHIDE` breaks `call` with `-DHIDE` because the inherited method is protected.\n\n```cpp\nstruct B {\n#ifdef HIDE\nprotected:\n#endif\n  virtual void f() {}\n};\nstruct D : B { void f() override { B::f(); } };\nvoid call(D &d) { d.f(); }\n```",
-      "suggestion": "Withhold removal when conditional access labels can change base access. Compile the same fixed file with and without `-DHIDE`.",
-      "suggested_comment": "AI-generated review\n\nIf `#ifdef HIDE` guards only a `protected:` label before `B::f`, both method definitions are unconditional. Removing the public override without `-DHIDE` breaks calls through `D` with `-DHIDE`. Could we guard against conditional access changes and compile the fixed file both ways?"
+      "comment": "Removing the public `D::f` without `-DHIDE` breaks `call` with `-DHIDE` because the inherited method becomes protected. Could we withhold removal when conditional access labels can change base access and compile the same fixed file both ways?",
+      "details": {
+        "reasoning": "`Base->getAccess() != AS_public` sees only the current configuration. Both method definitions are unconditional because `#ifdef HIDE` guards only the `protected:` label.",
+        "reproducer": "```cpp\nstruct B {\n#ifdef HIDE\nprotected:\n#endif\n  virtual void f() {}\n};\nstruct D : B { void f() override { B::f(); } };\nvoid call(D &d) { d.f(); }\n```"
+      }
     },
     {
       "id": "shared-header",
@@ -59,9 +66,7 @@
         "6.7",
         "6.29"
       ],
-      "body": "The “becomes:” example omits a shared-header risk. Another translation unit can depend on `decltype(&Derived::f)` being `void (Derived::*)()`. After removal it becomes `void (Base::*)()`, and the check cannot see those other uses.",
-      "suggestion": "Add a short caveat about checking member-pointer uses across translation units before applying header fixes.",
-      "suggested_comment": "AI-generated review\n\nCould you add a short caveat about applying this fix in a shared header? Another translation unit can depend on the type of `&Derived::f`, and the check only sees references in the translation unit it analyzes.",
+      "comment": "Could you add a caveat to the “becomes:” example about checking member-pointer uses across translation units before applying fixes in shared headers? Another translation unit may rely on `decltype(&Derived::f)` being `void (Derived::*)()`, but removal changes it to `void (Base::*)()` and the check cannot see those other uses.",
       "path": "clang-tools-extra/docs/clang-tidy/checks/readability/redundant-override.md",
       "side": "RIGHT",
       "line": 21
@@ -73,9 +78,7 @@
       "rules": [
         "10.3"
       ],
-      "body": "The [author's reply](https://github.com/llvm/llvm-project/pull/242955#discussion_r4828289617) acknowledges Codex assistance. The description lacks the disclosure requested by LLVM's AI Tool Policy.",
-      "suggestion": "Mention the assistance in the PR description.",
-      "suggested_comment": "AI-generated review\n\nCould you add a brief disclosure of the Codex assistance you mentioned in the documentation thread to the PR description? LLVM’s AI Tool Policy asks for that disclosure in the description itself."
+      "comment": "Could you disclose the Codex assistance you mentioned in [your reply](https://github.com/llvm/llvm-project/pull/242955#discussion_r4828289617) in the documentation thread? LLVM’s AI Tool Policy asks for that disclosure in the PR description itself."
     },
     {
       "id": "linux-target",
@@ -84,9 +87,7 @@
       "rules": [
         "10.4"
       ],
-      "body": "“under native and Linux targets” is stale after the separate Linux run was removed.",
-      "suggestion": "Describe the default-target syntax checks with and without `-DDEBUG`.",
-      "suggested_comment": "AI-generated review\n\nNit: The description still mentions separate native and Linux targets after the Linux-specific run was removed. Could you describe the default-target syntax checks with and without `-DDEBUG` instead?"
+      "comment": "Nit: “under native and Linux targets” is stale after the separate Linux run was removed. Could you describe the default-target syntax checks with and without `-DDEBUG` instead?"
     }
   ]
 }

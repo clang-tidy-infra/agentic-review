@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 254603,
   "head_sha": "dab7b1b15337791db9a011877b78badd8c19f3ff",
   "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
@@ -19,9 +19,11 @@
       "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/MacroUsageCheck.cpp",
       "side": "RIGHT",
       "line": 63,
-      "body": "`void MacroExpands(const Token &, const MacroDefinition &MD, SourceRange,` covers expansions only. For `#define FEATURE 1` followed by `#if defined(FEATURE)` or `#ifdef FEATURE`, the preprocessor checks existence without expanding `FEATURE`. Replacing it with a variable would still change which branch compiles. This is an adjacent case, not a regression.",
-      "suggestion": "Consider recording definitions in `Defined`, `Ifdef` and `Ifndef` too. Test that the queried definition stays silent and an unused replacement still warns.",
-      "suggested_comment": "AI-generated review\n\nCould you also track definedness checks such as `#ifdef FEATURE` and `#if defined(FEATURE)`? They bypass `MacroExpands`, but replacing `#define FEATURE 1` with a `constexpr` variable would still change the selected branch."
+      "comment": "Could you also track definedness checks such as `#ifdef FEATURE` and `#if defined(FEATURE)`? They bypass `MacroExpands`, but replacing `#define FEATURE 1` with a `constexpr` variable would still change the selected branch. This is an adjacent case, not a regression.",
+      "details": {
+        "reasoning": "`void MacroExpands(const Token &, const MacroDefinition &MD, SourceRange,` covers expansions only, but the preprocessor checks existence here without expanding `FEATURE`.",
+        "suggested_fix": "Consider recording definitions in `Defined`, `Ifdef` and `Ifndef` too. Test that the queried definition stays silent and an unused replacement still warns."
+      }
     }
   ],
   "patch_sha256": "ac846a2b833f3d6c71f9aa14af2ad7e19598a025b282629f703315d023d60c41"

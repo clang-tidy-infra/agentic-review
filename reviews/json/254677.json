@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 254677,
   "head_sha": "61c9258677030435514d793bfe2eb0af1df99b66",
   "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
@@ -18,9 +18,10 @@
       "path": "clang-tools-extra/test/clang-tidy/checkers/misc/const-correctness-cxx17.cpp",
       "side": "RIGHT",
       "line": 71,
-      "body": "`return widget->update(value);` and `return widget->helper(value);` each name a single method. The analyzer case `T* x = nullptr; x->update();` exercises dependent member access. Neither test exercises `unresolvedMemberExpr` with an overload set on a known class.",
-      "suggestion": "Add `bool change(int); bool change(double);` and call `widget->change(value)` in a separate generic lambda. Expect no pointee warning or edit.",
-      "suggested_comment": "AI-generated review\n\nThe static and non-static examples each name a single method. Could you add `bool change(int); bool change(double);` on the same class and check that `widget->change(value)` in a generic lambda produces no pointee warning or edit?"
+      "comment": "Neither test exercises `unresolvedMemberExpr` with an overload set on a known class. Could you add `bool change(int); bool change(double);` on the same class and check that `widget->change(value)` in a separate generic lambda produces no pointee warning or edit?",
+      "details": {
+        "reasoning": "The static and non-static examples `return widget->update(value);` and `return widget->helper(value);` each name a single method. The analyzer case `T* x = nullptr; x->update();` exercises dependent member access."
+      }
     }
   ],
   "patch_sha256": "cf868d6bd5ee65d9f432c2bcabf14674d24b3969c5d392b53c05cad180a29b87"

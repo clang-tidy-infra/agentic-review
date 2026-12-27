@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 254699,
   "verdict": "COMMENT",
   "findings": [
@@ -17,9 +17,10 @@
       "side": "RIGHT",
       "start_line": 66,
       "line": 67,
-      "body": "Would `assert([&] { assert(sizeof(int) > 0); return N > 0; }());` lose the inner warning with `STATIC_CAST_ASSERT`? `isExpandedFromMacro(\"assert\")` checks the ancestor's endpoints, but `hasAncestor` does not require the candidate to belong to that same invocation. The outer assertion depends on runtime `N`, while the inner statement can use `static_assert`.",
-      "suggestion": "Distinguish separate invocations when filtering nested conditionals. Add this lambda case and expect a warning only for the inner assertion.",
-      "suggested_comment": "AI-generated review\n\nCould you test `assert([&] { assert(sizeof(int) > 0); return N > 0; }());` with `STATIC_CAST_ASSERT`? The ancestor can come from a separate `assert` invocation, so please check that the inner constant assertion still warns."
+      "comment": "Would `assert([&] { assert(sizeof(int) > 0); return N > 0; }());` lose the inner warning with `STATIC_CAST_ASSERT`? The outer assertion depends on runtime `N`, while the inner statement can use `static_assert`. Could you distinguish separate invocations when filtering nested conditionals and test that only the inner assertion warns?",
+      "details": {
+        "reasoning": "`isExpandedFromMacro(\"assert\")` checks the ancestor's endpoints, but `hasAncestor` does not require the candidate to belong to that same invocation."
+      }
     }
   ],
   "head_sha": "65725faad09b28e089528590204c3c357f79a825",

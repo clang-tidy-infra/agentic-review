@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "pr": 246962,
   "head_sha": "a2e3676c0ea61b2f3d8036b12e103dc597fe7933",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -16,18 +16,14 @@
       "path": "clang-tools-extra/test/clang-tidy/checkers/readability/uppercase-literal-suffix-cxx23.cpp",
       "side": "RIGHT",
       "line": 274,
-      "body": "`:[[@LINE-1]]:20:` points at the `z` in `int OrdinaryZ = 0z;`. The check calls `diag(Details->LiteralLocation.getBegin(), ...)` at the start of the literal, so FileCheck will see column 19, not 20.",
-      "suggestion": "Change the expectation to `:[[@LINE-1]]:19:` and rerun the C++23 test.",
-      "suggested_comment": "AI-generated review\n\nThe warning points at the `0` in `0z` (column 19), not the `z` (column 20). Could you change this to `:[[@LINE-1]]:19:` and rerun the test?"
+      "comment": "`:[[@LINE-1]]:20:` points at the `z` in `int OrdinaryZ = 0z;`, but `diag(Details->LiteralLocation.getBegin(), ...)` puts the warning at the `0`, so FileCheck will see column 19. Could you change the expectation to `:[[@LINE-1]]:19:` and rerun the C++23 test?"
     },
     {
       "id": "pr-title",
       "severity": "nit",
       "category": "Docs",
       "rules": ["10.5", "10.6"],
-      "body": "`Fix UDL suffix false positive in default member initializer` omits the `[clang-tidy]` prefix and the check name.",
-      "suggestion": "Use `[clang-tidy] Fix readability-uppercase-literal-suffix false positive on UDLs in default member initializers`.",
-      "suggested_comment": "AI-generated review\n\nNit: Could you prefix the title with `[clang-tidy]` and include `readability-uppercase-literal-suffix` so the fix is easy to find by check name?"
+      "comment": "Nit: `Fix UDL suffix false positive in default member initializer` omits the `[clang-tidy]` prefix and the check name. Could you use `[clang-tidy] Fix readability-uppercase-literal-suffix false positive on UDLs in default member initializers` so the fix is easy to find by check name?"
     }
   ]
 }

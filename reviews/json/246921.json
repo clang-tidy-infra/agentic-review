@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 246921,
   "head_sha": "5ae493ec95eff043f4d6fad6f08c89f1f7dfd9a3",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -12,10 +12,13 @@
       "id": "style-1",
       "severity": "nit",
       "category": "Docs",
-      "rules": ["10.6"],
-      "body": "The title identifies the transformation but omits the check name.",
-      "suggestion": "For example: `[clang-tidy] Preserve NaN semantics in readability-simplify-boolean-expr De Morgan fixes`.",
-      "suggested_comment": "AI-generated review\n\nNit: Could you include `readability-simplify-boolean-expr` in the title so this fix is easier to find in the check's history?"
+      "rules": [
+        "10.6"
+      ],
+      "comment": "Nit: The title identifies the transformation but omits the check name. Could you include `readability-simplify-boolean-expr` in the title so this fix is easier to find in the check's history?",
+      "details": {
+        "suggested_fix": "For example: `[clang-tidy] Preserve NaN semantics in readability-simplify-boolean-expr De Morgan fixes`."
+      }
     }
   ]
 }

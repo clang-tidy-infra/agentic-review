@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "pr": 242945,
   "head_sha": "17cf2c5679f13aec682594222b5545197f9c48e1",
   "patch_sha256": "6046dd07516905753c4a76dd20e6f8697e889bccac598941e14b2fcc570498e6",
@@ -15,11 +15,15 @@
       "path": "clang-tools-extra/clang-tidy/readability/RedundantControlFlowCheck.cpp",
       "side": "RIGHT",
       "line": 52,
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
-      "body": "`checkTrailingStmt(Result, If->getThen(), IsReturn,` now reaches the first return in `auto f(bool b) { if (b) return; else f(true); }`. `returns(voidType())` sees the deduced `void`, but the recursive call needs that deduction before the function ends. G++ 14.2 accepted the original in C++14 mode and rejected the manually rewritten `auto f(bool b) { if (b) ; else f(true); }` as a use before deduction.",
-      "suggestion": "Skip nested return diagnostics for placeholder return types as written. Add a C++14 regression that preserves this return and compiles the result.",
-      "suggested_comment": "AI-generated review\n\nIn `auto f(bool b) { if (b) return; else f(true); }`, the first return deduces `void` before the recursive call. Removing it makes the call ill-formed. Could you exclude placeholder return types from the nested return check and add this C++14 regression?"
+      "comment": "In `auto f(bool b) { if (b) return; else f(true); }`, removing the first return makes the recursive call ill-formed because it needs `void` to be deduced before the function ends. Could you skip nested return diagnostics for placeholder return types as written and add a C++14 regression that preserves this return and compiles the result?",
+      "details": {
+        "reasoning": "`checkTrailingStmt(Result, If->getThen(), IsReturn,` now reaches the first return, and `returns(voidType())` sees the already deduced `void`.",
+        "verification": "G++ 14.2 accepted the original in C++14 mode and rejected the manually rewritten `auto f(bool b) { if (b) ; else f(true); }` as a use before deduction."
+      }
     },
     {
       "id": "same-line-empty-body",
@@ -28,11 +32,14 @@
       "path": "clang-tools-extra/clang-tidy/readability/RedundantControlFlowCheck.cpp",
       "side": "RIGHT",
       "line": 77,
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
-      "body": "`Diag << FixItHint::CreateRemoval(CharSourceRange::getTokenRange(StmtRange));` turns `void g(bool b) { if (b) return; }` into `void g(bool b) { if (b) ; }`. Clang's `DiagnoseEmptyStmtBody` warns about a same-line null body for an `if` without an `else`. The unbraced tests put the keyword on a separate line.",
-      "suggestion": "Use an empty block when the full statement can be replaced safely, or omit the fix. Compile a same-line regression with `-Werror=empty-body` and update the null-statement documentation if the replacement changes.",
-      "suggested_comment": "AI-generated review\n\nThe fix turns `if (b) return;` into `if (b) ;`, which triggers `-Wempty-body` on one line without an `else`. Could you use an empty block or withhold the fix in this case and test it with `-Werror=empty-body`?"
+      "comment": "Replacing `if (b) return;` with `if (b) ;` triggers `-Wempty-body` on one line without an `else`. Could you use an empty block when the full statement can be replaced safely, or omit the fix? Compile a same-line regression with `-Werror=empty-body` and update the null-statement documentation if the replacement changes.",
+      "details": {
+        "reasoning": "`Diag << FixItHint::CreateRemoval(CharSourceRange::getTokenRange(StmtRange));` turns `void g(bool b) { if (b) return; }` into `void g(bool b) { if (b) ; }`. Clang's `DiagnoseEmptyStmtBody` warns about the resulting null body. The unbraced tests put the keyword on a separate line."
+      }
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 251551,
   "head_sha": "5e0d9bf5684b5e4403edde758a073903291a9b3c",
   "rules_sha": "8030c2a360896ce9fec8703e6f402b2b1c01c384",
@@ -17,9 +17,7 @@
       "side": "RIGHT",
       "start_line": 25,
       "line": 33,
-      "body": "`template <> struct OptionEnumMapping<dataflow::BoolModelKind>` duplicates the specialization in `UncheckedOptionalAccessCheck.cpp:25-33`. Updating just one copy would give the same specialization two different definitions.",
-      "suggestion": "Put the mapping in a shared header included by both checks.",
-      "suggested_comment": "AI-generated review\n\nCould both checks include a shared header for `OptionEnumMapping<dataflow::BoolModelKind>`? `UncheckedOptionalAccessCheck.cpp` defines the same specialization, and the two definitions must stay identical."
+      "comment": "`template <> struct OptionEnumMapping<dataflow::BoolModelKind>` duplicates the specialization in `UncheckedOptionalAccessCheck.cpp:25-33`. Updating just one copy would give the same specialization two different definitions. Could both checks include a shared header for this mapping?"
     },
     {
       "id": "docs-5",
@@ -30,9 +28,7 @@
       "side": "RIGHT",
       "start_line": 64,
       "line": 65,
-      "body": "The phrase “accessing their result” includes `swap`, which returns `void`. The limitation concerns the state of the two objects after the swap.",
-      "suggestion": "Describe `swap` separately and keep the result guidance for `and_then` and `or_else`.",
-      "suggested_comment": "AI-generated review\n\nNit: `swap` returns `void`, so there is no result to check. Could you describe the effect on the two objects separately from `and_then` and `or_else`?"
+      "comment": "Nit: The phrase “accessing their result” includes `swap`, which returns `void`. Could you describe the state of the two objects after `swap` separately and keep the result guidance for `and_then` and `or_else`?"
     }
   ]
 }

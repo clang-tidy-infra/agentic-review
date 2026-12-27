@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 181570,
   "head_sha": "ae4ad8a2ca5916109f543c41b6c617ba22401fb1",
   "patch_sha256": "c19167292b8cb7979df7ccb52198a8252af057cf61d31a3cc428add332e811ba",
@@ -20,9 +20,10 @@
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 404,
-      "body": "`virtual std::optional<TraversalKind> getCheckTraversalKind() const;` is the key function of `SmartPtrInitializationCheckImpl` under the Itanium ABI but has no definition. No translation unit emits the base vtable, leaving unresolved references when an unoptimized build retains the base constructor's vtable store.",
-      "suggestion": "Make the method pure virtual with `const = 0;` since both modes override it. Check a Debug link.",
-      "suggested_comment": "AI-generated review\n\nCould you make `getCheckTraversalKind()` pure virtual? The missing key function definition leaves the base vtable undefined on Itanium ABI builds that retain the constructor's vtable store."
+      "comment": "The missing definition of `getCheckTraversalKind()` can cause unresolved references in an unoptimized build that retains the base constructor's vtable store. Since both modes override it, could you make it pure virtual with `const = 0;` and check a Debug link?",
+      "details": {
+        "reasoning": "`virtual std::optional<TraversalKind> getCheckTraversalKind() const;` is the key function of `SmartPtrInitializationCheckImpl` under the Itanium ABI but has no definition. No translation unit emits the base vtable."
+      }
     },
     {
       "id": "ast-2",
@@ -35,9 +36,10 @@
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 46,
-      "body": "`static const auto IsSharedPtr = hasAnyName(SharedPointers);` captures the first instance's list. Both transfer helpers cache the entire matcher chain, so enabling the check and its CERT alias with disjoint pointer lists makes the second instance track the wrong types.",
-      "suggestion": "Build the constructor and reset matchers per instance, including the predicates derived from both lists. Test both names together with different options.",
-      "suggested_comment": "AI-generated review\n\nThese static matchers keep the first instance's pointer lists even if the CERT alias has different settings. Please build both transfer matchers per instance and test the two configurations together."
+      "comment": "When the check and its CERT alias use disjoint pointer lists, the second instance tracks the wrong types. Could you build the constructor and reset matchers per instance, including the predicates derived from both lists, and test both names together with different options?",
+      "details": {
+        "reasoning": "`static const auto IsSharedPtr = hasAnyName(SharedPointers);` captures the first instance's list. Both transfer helpers cache the entire matcher chain."
+      }
     },
     {
       "id": "ast-3",
@@ -50,9 +52,11 @@
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 628,
-      "body": "Strict mode builds `HasCustomDeleterInReset` but never uses it. `SmartPtrWithDefaultDeleter` accepts the one-parameter `std::shared_ptr<A>` regardless of the call's deleter, so `p2.reset(&getA(), noop_deleter)` reaches the warning despite the documented exemption.",
-      "suggestion": "Check the second argument against `DefaultDeleters`, not just its presence. Enable the commented scalar reset cases now that the mock supports them, and keep the explicit default-deleter warning.",
-      "suggested_comment": "AI-generated review\n\nThe reset matcher ignores the deleter in `p2.reset(&getA(), noop_deleter)`. Could you check it against `DefaultDeleters` and enable the commented scalar tests now that the mock supports this overload?"
+      "comment": "Strict mode warns on `p2.reset(&getA(), noop_deleter)` despite the documented exemption. Could you check the second argument against `DefaultDeleters` rather than just testing its presence?",
+      "details": {
+        "reasoning": "Strict mode builds `HasCustomDeleterInReset` but never uses it. `SmartPtrWithDefaultDeleter` accepts the one-parameter `std::shared_ptr<A>` regardless of the call's deleter.",
+        "suggested_fix": "Enable the commented scalar reset cases now that the mock supports them, and keep the explicit default-deleter warning."
+      }
     },
     {
       "id": "ast-4",
@@ -65,9 +69,11 @@
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 90,
-      "body": "`unless(parmVarDecl(hasType(` excludes references to const but accepts by-value parameters. The pinned `forEachArgumentWithParam` strips casts before matching, so with `void observe(int *);`, `std::shared_ptr<int> a(p); observe(p); std::shared_ptr<int> b(p);` records a saving reinitialization even though the call cannot reassign the caller's pointer through its parameter.",
-      "suggestion": "Require a mutable lvalue reference in this branch. Expect a warning at `b(p)` and keep the existing `int *&` negative case.",
-      "suggested_comment": "AI-generated review\n\nA by-value `void observe(int *)` between transfers matches this condition and hides the second owner. Could you require a non-const lvalue reference here and add a by-value regression case?"
+      "comment": "A by-value call between transfers hides the second owner even though the callee cannot reassign the caller's pointer through its parameter. Could you require a mutable lvalue reference here and add a by-value regression test?",
+      "details": {
+        "reasoning": "`unless(parmVarDecl(hasType(` excludes references to const but accepts by-value parameters. The pinned `forEachArgumentWithParam` strips casts before matching, so the check records the call as a reinitialization.",
+        "reproducer": "With `void observe(int *);`, test `std::shared_ptr<int> a(p); observe(p); std::shared_ptr<int> b(p);`. Expect a warning at `b(p)` and keep the existing `int *&` negative case."
+      }
     },
     {
       "id": "unevaluated-reset",
@@ -80,9 +86,11 @@
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 503,
-      "body": "`else if (ResetWithThisExpr)` emits directly without checking evaluation. For two `std::shared_ptr<int>` objects, `bool b = noexcept(dst.reset(src.get()));` matches `dangerous-reset` even though no reset runs. The strict matcher also accepts this call.",
-      "suggestion": "Exclude unevaluated operands from direct diagnostics in both modes. Test that the `noexcept` expression stays silent while the standalone call warns.",
-      "suggested_comment": "AI-generated review\n\n`noexcept(dst.reset(src.get()))` cannot transfer ownership but matches this branch. Could you skip unevaluated calls and test this in both modes?"
+      "comment": "`noexcept(dst.reset(src.get()))` cannot transfer ownership. Could you exclude unevaluated operands from direct diagnostics in both modes and test that only the standalone call warns?",
+      "details": {
+        "reasoning": "`else if (ResetWithThisExpr)` emits directly without checking evaluation. The strict matcher also accepts this call.",
+        "reproducer": "For two `std::shared_ptr<int>` objects, `bool b = noexcept(dst.reset(src.get()));` matches `dangerous-reset` even though no reset runs."
+      }
     },
     {
       "id": "ast-5",
@@ -95,9 +103,11 @@
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 479,
-      "body": "`ignoringParenCasts(SmartPtrGetCallMatcher)` checks only argument zero. In default mode `std::shared_ptr<int> view(owner.get(), [](int *) {});` triggers the double-deletion warning even though the second deleter does nothing.",
-      "suggestion": "Exclude known non-deleting transfers from the direct and CFG paths. Test the empty lambda alongside the one-argument constructor that should warn.",
-      "suggested_comment": "AI-generated review\n\n`std::shared_ptr<int> view(owner.get(), [](int *) {});` cannot delete the pointee a second time. Could you account for no-op deleters in default mode and test this case?"
+      "comment": "In default mode `std::shared_ptr<int> view(owner.get(), [](int *) {});` triggers the double-deletion warning even though the second deleter does nothing. Could you exclude known non-deleting transfers from both the direct and CFG paths?",
+      "details": {
+        "reasoning": "`ignoringParenCasts(SmartPtrGetCallMatcher)` checks only argument zero.",
+        "suggested_fix": "Test the empty lambda alongside the one-argument constructor that should warn."
+      }
     },
     {
       "id": "unrelated-release",
@@ -110,9 +120,11 @@
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 558,
-      "body": "`cxxMemberCallExpr(callee(cxxMethodDecl(hasName(\"release\"))))` trusts any method named `release`. With `struct Pool { int *release(); };`, strict mode silently accepts `std::shared_ptr<int> p(pool.release());` even though the documented exception is for unique owners.",
-      "suggestion": "Restrict the receiver to `UniquePointers` for direct and conditional arguments. Test an unrelated `Pool` alongside `std::unique_ptr`.",
-      "suggested_comment": "AI-generated review\n\nAn unrelated `Pool::release()` returning `int *` also passes this test. Could you match the receiver against the configured unique pointer types in both direct and conditional expressions?"
+      "comment": "Strict mode accepts an unrelated `Pool::release()` even though the documented exception is for unique owners. Could you restrict the receiver to the configured `UniquePointers` for both direct and conditional arguments and test `Pool` alongside `std::unique_ptr`?",
+      "details": {
+        "reasoning": "`cxxMemberCallExpr(callee(cxxMethodDecl(hasName(\"release\"))))` trusts any method named `release`.",
+        "reproducer": "With `struct Pool { int *release(); };`, the check silently accepts `std::shared_ptr<int> p(pool.release());`."
+      }
     },
     {
       "id": "ast-6",
@@ -124,9 +136,7 @@
       "path": "clang-tools-extra/clang-tidy/bugprone/SmartPtrInitializationCheck.cpp",
       "side": "RIGHT",
       "line": 548,
-      "body": "`emitDiagnostic(*Transfer, &Check);` identifies only the second transfer. For transfers in different branches the user must reconstruct which earlier owner the CFG found.",
-      "suggestion": "Pass the first transfer location to the diagnostic, emit a note there and check both locations with `CHECK-NOTES`.",
-      "suggested_comment": "AI-generated review\n\nCould you add a note pointing to the first transfer and check its location with `CHECK-NOTES`? That would help identify the competing owner across branches."
+      "comment": "`emitDiagnostic(*Transfer, &Check);` identifies only the second transfer. For transfers in different branches the user must reconstruct which earlier owner the CFG found. Could you pass the first transfer location to the diagnostic, emit a note there and check both locations with `CHECK-NOTES`?"
     },
     {
       "id": "test-11",
@@ -138,9 +148,10 @@
       "path": "clang-tools-extra/test/clang-tidy/checkers/bugprone/smart-ptr-initialization.cpp",
       "side": "RIGHT",
       "line": 1,
-      "body": "The runs vary `StrictMode` but never supply a custom `DefaultDeleters` list. The explicit `std::default_delete` cases would still pass if the check ignored that option.",
-      "suggestion": "Pass `MyDelete<int>{}` to a shared pointer constructor with a local raw pointer in strict mode. Expect silence by default and a warning with `DefaultDeleters` set to `::MyDelete`.",
-      "suggested_comment": "AI-generated review\n\nCould you test a custom deleter in strict mode both with and without its name in `DefaultDeleters`? Only the listed case should warn for a local raw pointer."
+      "comment": "The runs vary `StrictMode` but never supply a custom `DefaultDeleters` list. The explicit `std::default_delete` cases would still pass if the check ignored that option. Could you test a custom deleter both with and without its name in the list?",
+      "details": {
+        "suggested_fix": "Pass `MyDelete<int>{}` to a shared pointer constructor with a local raw pointer in strict mode. Expect silence by default and a warning with `DefaultDeleters` set to `::MyDelete`."
+      }
     },
     {
       "id": "docs-10",
@@ -152,9 +163,7 @@
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
       "side": "RIGHT",
       "line": 23,
-      "body": "The example ends at `std::shared_ptr<int> p2(i);` without showing how to share ownership. It also omits the default warnings for `this` and `other.get()` that need no previous local transfer.",
-      "suggestion": "Show `std::shared_ptr<int> p2(p1);` and explain when to copy the existing owner or use `shared_from_this()`.",
-      "suggested_comment": "AI-generated review\n\nPlease show `std::shared_ptr<int> p2(p1);` as the safe alternative. Could you also explain the default warnings for `this` and `other.get()`?"
+      "comment": "The example ends at `std::shared_ptr<int> p2(i);` without showing how to share ownership. Could you show `std::shared_ptr<int> p2(p1);` and explain when to copy the existing owner or use `shared_from_this()`? Please also explain that the default warnings for `this` and `other.get()` need no previous local transfer."
     },
     {
       "id": "docs-9",
@@ -166,9 +175,7 @@
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
       "side": "RIGHT",
       "line": 29,
-      "body": "Bold bullets such as `- **SharedPointers**` do not define MyST option targets, and the references to `StrictMode` and `DefaultDeleters` are plain code spans.",
-      "suggestion": "Define each option with an `{option}` directive and link the references with the corresponding role.",
-      "suggested_comment": "AI-generated review\n\nCould you define these options with MyST `{option}` directives so the references to `StrictMode` and `DefaultDeleters` can link to them?"
+      "comment": "Bold bullets such as `- **SharedPointers**` do not define MyST option targets, and the references to `StrictMode` and `DefaultDeleters` are plain code spans. Define each option with an `{option}` directive and link the references with the corresponding role."
     },
     {
       "id": "test-15",
@@ -180,9 +187,7 @@
       "path": "clang-tools-extra/test/clang-tidy/checkers/Inputs/Headers/std/memory",
       "side": "RIGHT",
       "line": 89,
-      "body": "`shared_ptr& operator= (const shared_ptr&&)` adds a nonstandard overload to the shared mock. It already has move assignment, and `keep = a;` needs only copy assignment.",
-      "suggestion": "Drop the const-rvalue overload and keep the copy assignment.",
-      "suggested_comment": "AI-generated review\n\nNit: Could you drop the `const shared_ptr&&` overload? The mock already has move assignment and `keep = a;` only needs the copy overload."
+      "comment": "Nit: `shared_ptr& operator= (const shared_ptr&&)` adds a nonstandard overload to the shared mock. It already has move assignment, and `keep = a;` needs only copy assignment. Drop the const-rvalue overload and keep the copy assignment."
     },
     {
       "id": "docs-17",
@@ -194,9 +199,7 @@
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/smart-ptr-initialization.md",
       "side": "RIGHT",
       "line": 49,
-      "body": "“only allows raw pointers from `new` expressions or” leaves out accepted conditional expressions such as `flag ? new A() : nullptr`.",
-      "suggestion": "Mention null constants and nested conditionals whose branches are all allowed.",
-      "suggested_comment": "AI-generated review\n\nNit: Could you mention that strict mode also accepts null constants and conditionals such as `flag ? new A() : nullptr`?"
+      "comment": "Nit: “only allows raw pointers from `new` expressions or” leaves out accepted conditional expressions such as `flag ? new A() : nullptr`. Could you mention that strict mode accepts null constants and nested conditionals whose branches are all allowed?"
     }
   ]
 }

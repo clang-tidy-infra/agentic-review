@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 235711,
   "head_sha": "ebe60d9d5bf5e22e515749620a1453e011a98db9",
   "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
@@ -18,9 +18,10 @@
       "path": "clang/lib/Basic/Sarif.cpp",
       "side": "RIGHT",
       "line": 263,
-      "body": "`return FileURI.substr(BestMatchLength);` changes the meaning of `file:///repo/gen:a.cpp` under `file:///repo/`. The writer leaves `:` unescaped, so a reader interprets `gen:a.cpp` as an absolute URI with scheme `gen` and ignores the base. Nested base entries use the same helper.",
-      "suggestion": "Prefix the suffix with `./` when its first segment contains `:`, using owned storage for the new string. Test that both an artifact and a nested base resolve back to their original URIs.",
-      "suggested_comment": "AI-generated review\n\nStripping `file:///repo/` from `file:///repo/gen:a.cpp` leaves `gen:a.cpp`, which a URI reader treats as having scheme `gen`. Could you prepend `./` when the first segment contains a colon and test this for both files and nested bases?"
+      "comment": "Stripping `file:///repo/` from `file:///repo/gen:a.cpp` leaves `gen:a.cpp`, which a reader treats as an absolute URI with scheme `gen`, ignoring the base. Could you prepend `./` in owned storage when the first segment of the suffix contains `:` and test that both an artifact and a nested base resolve back to their original URIs?",
+      "details": {
+        "reasoning": "`return FileURI.substr(BestMatchLength);` leaves `:` unescaped. Nested base entries use the same helper."
+      }
     },
     {
       "id": "test-2",
@@ -30,9 +31,7 @@
       "path": "clang-tools-extra/test/clang-tidy/infrastructure/export-SARIF-baseURI.cpp",
       "side": "RIGHT",
       "line": 3,
-      "body": "The only invocation uses distinct IDs and puts the input under `TESTDIR`. `not clang-tidy` already expects failure from source diagnostics, so it does not test option rejection or the absolute URI fallback.",
-      "suggestion": "Add separate runs with clean input for duplicate IDs and missing values, checking `Invalid or duplicate SARIF base URI:`. With only an unrelated base configured, check for an absolute artifact URI and no `uriBaseId`.",
-      "suggested_comment": "AI-generated review\n\nCould you check the option diagnostic for duplicate IDs and missing values with an otherwise clean input? Please also cover an artifact outside all bases and verify it keeps its absolute URI without a `uriBaseId`."
+      "comment": "The only invocation uses distinct IDs and puts the input under `TESTDIR`, and `not clang-tidy` already expects failure from source diagnostics. Could you add separate runs with clean input for duplicate IDs and missing values, checking `Invalid or duplicate SARIF base URI:`? With only an unrelated base configured, please check that the artifact retains its absolute URI without a `uriBaseId`."
     },
     {
       "id": "style-2",
@@ -43,9 +42,7 @@
       "path": "clang/lib/Basic/Sarif.cpp",
       "side": "RIGHT",
       "line": 220,
-      "body": "`return IsScheme && Rest.ends_with(\"/\") &&` and the remaining delimiter and dot checks still allow `file:///my repo` and `file:///my%ZZrepo`. The writer copies the raw space or malformed escape into `originalUriBaseIds`.",
-      "suggestion": "Reject raw spaces and malformed percent escapes in URI inputs. Test both cases alongside the valid `file:///my%20repo`.",
-      "suggested_comment": "AI-generated review\n\nBoth `file:///my repo` and `file:///my%ZZrepo` still reach the SARIF output. Could you reject raw spaces and malformed percent escapes in URI inputs while accepting `file:///my%20repo`?"
+      "comment": "`return IsScheme && Rest.ends_with(\"/\") &&` and the remaining delimiter and dot checks still allow `file:///my repo` and `file:///my%ZZrepo`. The writer copies the raw space or malformed escape into `originalUriBaseIds`. Could you reject raw spaces and malformed percent escapes in URI inputs and test both cases alongside the valid `file:///my%20repo`?"
     },
     {
       "id": "docs-1",
@@ -55,9 +52,7 @@
       "path": "clang-tools-extra/docs/clang-tidy/index.rst",
       "side": "RIGHT",
       "line": 190,
-      "body": "The claim that values with `'://' are used verbatim` conflicts with `create()` adding a trailing slash and rejecting queries and fragments.",
-      "suggestion": "Describe the trailing slash and rejected components in the option help, index and `SarifUriBase::create` comment.",
-      "suggested_comment": "AI-generated review\n\nNit: Could you update the help, index and `SarifUriBase::create` comment to say that the writer adds a missing trailing slash and rejects queries, fragments, repeated slashes and dot segments?"
+      "comment": "Nit: The claim that values with `'://' are used verbatim` conflicts with what `create()` does. Could you update the option help, index and `SarifUriBase::create` comment to say that the writer adds a missing trailing slash and rejects queries, fragments, repeated slashes and dot segments?"
     }
   ]
 }

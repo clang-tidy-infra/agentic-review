@@ -1,6 +1,6 @@
 {
   "$schema": "../../review.schema.json",
-  "version": 1,
+  "version": 2,
   "pr": 228399,
   "head_sha": "521d750c5d1e5acdac0e9ec0dd68044be984e7d2",
   "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
@@ -15,11 +15,15 @@
       "path": "clang-tools-extra/clang-tidy/readability/EnumInitialValueCheck.cpp",
       "side": "RIGHT",
       "line": 100,
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
-      "body": "In `enum class Wide : unsigned long long { A = 1ULL << 63, B = (1ULL << 63) + 1, Size };`, `Value->tryExtValue()` rejects `A` because `APSInt` requires unsigned inputs to fit in 63 bits. `splitInitExpr` returns `std::nullopt`, so the inconsistency matcher still warns with the option enabled.",
-      "suggestion": "Compare computed values as `APSInt` with enough width for the increment. Reserve symbolic offsets for dependent expressions and add this no-warning case.",
-      "suggested_comment": "AI-generated review\n\n`tryExtValue()` rejects `1ULL << 63` in `enum class Wide : unsigned long long { A = 1ULL << 63, B = (1ULL << 63) + 1, Size };` even though the values are consecutive. Could you keep computed values in `APSInt` and test that this enum does not warn?"
+      "comment": "With the option enabled, the inconsistency matcher still warns for consecutive unsigned values starting at `1ULL << 63`. Could you compare computed values as `APSInt` with enough width for the increment, reserve symbolic offsets for dependent expressions and add a no-warning test?",
+      "details": {
+        "reasoning": "`Value->tryExtValue()` rejects `A` because `APSInt` requires unsigned inputs to fit in 63 bits. `splitInitExpr` returns `std::nullopt`.",
+        "reproducer": "`enum class Wide : unsigned long long { A = 1ULL << 63, B = (1ULL << 63) + 1, Size };`"
+      }
     },
     {
       "id": "last-enumerator-note",
@@ -28,10 +32,11 @@
       "path": "clang-tools-extra/test/clang-tidy/checkers/readability/enum-initial-value-allow-consecutive-refs.cpp",
       "side": "RIGHT",
       "line": 68,
-      "rules": ["5.13", "5.14"],
-      "body": "`TemplateConsecutiveWithImplicitNonTrailing` checks the note for `Size` but not for `Last,`. Neither line checks that the new `!Enum->isDependentContext()` guard leaves the initializer absent. The test could pass even if a fix inserted a placeholder value.",
-      "suggestion": "Check the note for `Last` at column 5 and add `CHECK-FIXES: Size,` and `CHECK-FIXES: Last,` to verify both lines stay unchanged.",
-      "suggested_comment": "AI-generated review\n\nCould you check the note for `Last` too and use `CHECK-FIXES` to show that both `Size,` and `Last,` stay unchanged? This would catch a regression in the guard against inserting values in dependent enums."
+      "rules": [
+        "5.13",
+        "5.14"
+      ],
+      "comment": "`TemplateConsecutiveWithImplicitNonTrailing` checks the note for `Size` but not for `Last,`. A regression in the `!Enum->isDependentContext()` guard could insert a placeholder initializer on either line without failing the test. Check the note for `Last` at column 5 and add `CHECK-FIXES: Size,` and `CHECK-FIXES: Last,` to verify both lines stay unchanged."
     }
   ]
 }
