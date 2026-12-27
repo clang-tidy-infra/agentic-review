@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 253669,
-  "head_sha": "37471d8c31a934e5598dda0170c2a35439111e06",
-  "patch_sha256": "f93632ae4babd8124cb7a75052509892cfc525d7a609b35afbf24c1e98922df7",
-  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
-  "reviewed_at": "2026-12-23",
+  "head_sha": "549b131de1442ef780afd24de395263fc2286a09",
+  "patch_sha256": "7ed30781b0727f471774018a173b5c17ef9de8183dba381a005ab8f1e8df05e7",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-27",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe new release note says `misc-const-correctness` skips locals referenced in `decltype`, but only the value check does so. The default pointee fix can still invalidate a type assertion.",
+  "summary": "AI-generated review\n\n`misc-const-correctness` now protects value types used in `decltype`. The release note also implies that pointers are safe, yet the default pointee fix can still break a type assertion.",
   "findings": [
     {
       "id": "decltype-pointee",

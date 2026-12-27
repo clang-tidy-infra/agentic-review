@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 256603,
+  "head_sha": "eff035fb0436287614b8147500c07ca7f78d494a",
+  "patch_sha256": "f1477736ba8baea271935b9fca0de36f44d5fd236a6b61b7474e2ee1cf2d7591",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-27",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`clangTidy` now precompiles `ClangTidyCheck.h` and LLVM support headers for reuse by check modules. Qualifying `llvm::StringLiteral` in the driver avoids ambiguity with Clang’s AST class. I found no additional issues beyond the existing discussion.",
+  "findings": []
+}
