@@ -1,6 +1,8 @@
 """Check structured reviews against the schema and their Markdown headers."""
 
 import json
+import os
+import sys
 
 from jsonschema import Draft202012Validator, FormatChecker
 
@@ -8,58 +10,115 @@ from build_site import ROOT, load
 
 
 def validate(path, validator):
-    review = json.loads(path.read_text())
-    for error in validator.iter_errors(review):
-        raise ValueError(f"{error.json_path}: {error.message}")
+    errors = []
+    markdown = path.parent.parent / f"{path.stem}.md"
+    try:
+        meta, body = load(markdown)
+    except (ValueError, OSError, RecursionError) as error:
+        errors.append(f"{markdown.name}: {error}")
+        meta, body = None, None
+    try:
+        review = json.loads(path.read_text())
+    except (ValueError, OSError, RecursionError) as error:
+        errors.append(f"{path.name}: {error}")
+    else:
+        for error in validator.iter_errors(review):
+            field = error.json_path
+            # jsonschema points to the parent for missing properties.
+            if error.validator in ("required", "dependentRequired") and error.message.startswith("'"):
+                field += "." + error.message.split("'")[1]
+            errors.append(f"{path.name}: {field}: {error.message}")
+        if isinstance(review, dict):
+            for error in review_errors(review, path.stem, meta, body):
+                errors.append(f"{path.name}: {error}")
+    if errors:
+        raise ValueError("\n".join(errors))
+    return review["version"]
 
-    meta, body = load(path.parent.parent / f"{path.stem}.md")
-    if str(review["pr"]) != path.stem:
-        raise ValueError("PR number does not match filename")
-    for field in ("pr", "head_sha", "rules_sha", "reviewed_at", "verdict"):
-        if str(review[field]) != meta.get(field):
-            raise ValueError(f"{field} differs from Markdown")
 
-    if review.get("patch_sha256") != meta.get("patch_sha256"):
-        raise ValueError("patch_sha256 differs from Markdown")
-    if review["summary"] not in body:
-        raise ValueError("summary differs from Markdown")
-    levels = [f["severity"] for f in review["findings"]]
+def review_errors(review, stem, meta, body):
+    if "pr" in review and str(review["pr"]) != stem:
+        yield "$.pr: PR number does not match filename"
+    if meta is not None:
+        for field in ("pr", "head_sha", "rules_sha", "reviewed_at", "verdict"):
+            if field in review and str(review[field]) != meta.get(field):
+                yield f"$.{field}: differs from Markdown"
+        if review.get("patch_sha256") != meta.get("patch_sha256"):
+            yield "$.patch_sha256: differs from Markdown"
+        if isinstance(review.get("summary"), str) and review["summary"] not in body:
+            yield "$.summary: differs from Markdown"
+
+    findings = review.get("findings")
+    if not isinstance(findings, list):
+        return
+    levels = [f.get("severity") for f in findings if isinstance(f, dict)]
     if levels.count("nit") > 5:
-        raise ValueError("more than five nits")
+        yield "$.findings: more than five nits"
     verdict = ("REQUEST CHANGES" if "critical" in levels else
                "COMMENT" if "suggestion" in levels else "APPROVE")
-    if review["verdict"] != verdict:
-        raise ValueError(f"expected {verdict} for these findings")
+    if ("verdict" in review and review["verdict"] != verdict and len(levels) == len(findings)
+            and all(level in ("critical", "suggestion", "nit") for level in levels)):
+        yield f"$.verdict: expected {verdict} for these findings"
     ids = set()
-    for finding in review["findings"]:
-        key = finding["id"]
-        if key in ids:
-            raise ValueError(f"duplicate finding id: {key}")
-        ids.add(key)
-        if "bug" in finding["rules"] and "verified" not in finding:
-            raise ValueError(f"{key}: missing verification status")
-        for section, text in finding.get("details", {}).items():
-            if text.strip() == finding["comment"].strip():
-                raise ValueError(f"{key}: {section} repeats comment")
-            if section == "verification" and text.strip().lower().rstrip(".") == "verified: no":
-                raise ValueError(f"{key}: verification only repeats metadata")
-        if review["version"] == 1 and finding["severity"] == "nit" and not finding["suggested_comment"].startswith(
-                "AI-generated review\n\nNit: "):
-            raise ValueError(f"{key}: missing Nit: prefix")
-        if "start_line" in finding and finding["start_line"] > finding["line"]:
-            raise ValueError(f"{key}: start_line exceeds line")
+    for index, finding in enumerate(findings):
+        if not isinstance(finding, dict):
+            continue
+        field = f"$.findings[{index}]"
+        key = finding.get("id")
+        if isinstance(key, str):
+            if key in ids:
+                yield f"{field}.id: duplicate finding id: {key}"
+            ids.add(key)
+        rules = finding.get("rules")
+        if isinstance(rules, list) and "bug" in rules and "verified" not in finding:
+            yield f"{field}.verified: missing verification status"
+        details = finding.get("details")
+        comment = finding.get("comment")
+        if isinstance(details, dict):
+            for section, text in details.items():
+                if not isinstance(text, str):
+                    continue
+                if isinstance(comment, str) and text.strip() == comment.strip():
+                    yield f"{field}.details.{section}: repeats comment"
+                if section == "verification" and text.strip().lower().rstrip(".") == "verified: no":
+                    yield f"{field}.details.verification: only repeats metadata"
+        draft = finding.get("suggested_comment")
+        if (review.get("version") == 1 and finding.get("severity") == "nit"
+                and isinstance(draft, str) and not draft.startswith("AI-generated review\n\nNit: ")):
+            yield f"{field}.suggested_comment: missing Nit: prefix"
+        start, end = finding.get("start_line"), finding.get("line")
+        if isinstance(start, (int, float)) and isinstance(end, (int, float)) and start > end:
+            yield f"{field}.start_line: start_line exceeds line"
 
 
-if __name__ == "__main__":
+def main(directory):
     schema = json.loads((ROOT / "review.schema.json").read_text())
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
-    if {p.stem for p in (ROOT / "reviews").glob("*.md")} != {
-            p.stem for p in (ROOT / "reviews/json").glob("*.json")}:
-        raise SystemExit("Markdown and JSON review sets differ")
-    for path in sorted((ROOT / "reviews/json").glob("*.json")):
+    stems = {p.stem for p in directory.glob("*.md")} | {p.stem for p in directory.glob("json/*.json")}
+    versions = {1: 0, 2: 0}
+    invalid = 0
+    for stem in sorted(stems):
+        path = directory / "json" / f"{stem}.json"
         try:
-            validate(path, validator)
-        except (ValueError, OSError) as error:
-            raise SystemExit(f"{path}: {error}")
-        print(f"Validated {path.name}")
+            version = validate(path, validator)
+        except ValueError as error:
+            invalid += 1
+            print(error, file=sys.stderr)
+        else:
+            versions[version] += 1
+            print(f"Validated {path.name}")
+
+    total = len(stems)
+    progress = versions[2] / total if total else 0
+    if summary := os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as output:
+            print("## Review validation\n", file=output)
+            print("| Total reviews | Schema v1 | Schema v2 | Invalid | Migration progress |", file=output)
+            print("| ---: | ---: | ---: | ---: | ---: |", file=output)
+            print(f"| {total} | {versions[1]} | {versions[2]} | {invalid} | {progress:.2%} |", file=output)
+    return int(invalid > 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main(ROOT / "reviews"))

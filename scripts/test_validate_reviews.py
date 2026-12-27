@@ -1,11 +1,15 @@
+import io
 import json
+import os
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from pathlib import Path
+from unittest.mock import patch
 
 from jsonschema import Draft202012Validator
 
-from validate_reviews import ROOT, validate
+from validate_reviews import ROOT, main, validate
 
 
 class ReviewFormatTest(unittest.TestCase):
@@ -26,6 +30,34 @@ class ReviewFormatTest(unittest.TestCase):
         finding = dict(id='style-1', severity='nit', category='Impl', rules=['2.1'], **fields)
         path.write_text(json.dumps(dict(meta, version=version, summary=summary, findings=[finding])))
         validate(path, self.validator)
+
+    def test_archive_reports_all_errors_and_counts_each_review_once(self):
+        self.check_review(1, body='Use empty().', suggested_comment=self.disclosure + self.comment)
+        self.check_review(2, comment=self.comment)
+        markdown = (self.root / '2.md').read_text()
+        for pr in (3, 4, 5):
+            (self.root / f'{pr}.md').write_text(markdown.replace('pr: 2', f'pr: {pr}'))
+        (self.root / 'json/3.json').write_text('{')
+        review = json.loads((self.root / 'json/2.json').read_text())
+        (self.root / 'json/6.json').write_text(json.dumps(dict(review, pr=6)))
+        finding = review['findings'][0]
+        review.update(pr=5, summary=[], findings=[None, dict(finding, id=[], rules=None, details=3),
+                                                 finding, dict(finding, rules=['bug'], start_line=4)])
+        (self.root / 'json/5.json').write_text(json.dumps(review))
+        summary = self.root / 'summary'
+        with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)), redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(main(self.root), 1)
+        for location in ('3.json:', '4.json:', '5.json: $.summary:', '5.json: $.findings[0]:',
+                         '5.json: $.findings[1].rules:', '5.json: $.findings[3].line:',
+                         '5.json: $.findings[3].id: duplicate', '5.json: $.findings[3].verified:', '6.md:'):
+            self.assertIn(location, errors.getvalue())
+        self.assertIn('| 6 | 1 | 1 | 4 | 16.67% |', summary.read_text())
+
+    def test_empty_archive(self):
+        summary = self.root / 'summary'
+        with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)):
+            self.assertEqual(main(self.root), 0)
+        self.assertIn('| 0 | 0 | 0 | 0 | 0.00% |', summary.read_text())
 
     def test_versions_have_distinct_finding_formats(self):
         legacy = dict(body='Use empty().', suggestion='Prefer the predicate.',
