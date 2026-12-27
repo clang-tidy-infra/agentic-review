@@ -57,6 +57,7 @@ drafts without reviewing the PR again.
 <!-- reviews:start -->
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
+| [#256476](https://github.com/llvm/llvm-project/pull/256476) | [[clang-tidy] Add bugprone-unique-ptr-non-virtual-destructor check](reviews/256476.md) | REQUEST CHANGES | 2026-12-27 |
 | [#256422](https://github.com/llvm/llvm-project/pull/256422) | [[clang-tidy] Fix false positive in bugprone-tagged-union-member-count for templates](reviews/256422.md) | REQUEST CHANGES | 2026-12-26 |
 | [#256411](https://github.com/llvm/llvm-project/pull/256411) | [[clang-tidy] Fix misc-no-recursion crash on Objective-C methods and blocks](reviews/256411.md) | APPROVE | 2026-12-26 |
 | [#255715](https://github.com/llvm/llvm-project/pull/255715) | [[clang-tidy] Ignore signedness of bitwise shift counts](reviews/255715.md) | COMMENT | 2026-12-26 |
