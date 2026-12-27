@@ -10,6 +10,7 @@ import ctit
 import find_prs
 import prepare_review
 import record_ctit
+import validate_reviews
 
 HEAD = 'a' * 40
 BASE = 'b' * 40
@@ -21,12 +22,15 @@ RETRY = 'pr-42-123-2-ARM64'
 def run(key=FIRST, **changes):
     example = {'change': 'new' if changes.get('new', 1) else 'unknown',
                'file': 'x.cpp', 'line': 3, 'column': 4, 'message': 'example'}
+    projects = [{'name': 'lib', 'status': 'COMPLETED', 'examples': [example]}]
+    if changes.get('project_count') == 2:
+        projects.append({'name': 'app', 'status': 'COMPLETED', 'examples': []})
     return {
         'id': key, 'report': f'run/{key}.html', 'check': 'misc-example', 'patch': DIGEST,
         'llvm_revision': f'{BASE}+patch:{DIGEST}', 'status': 'COMPLETED', 'complete': True,
         'fp': 1, 'new': 1, 'existing': 0, 'warnings': 1, 'unclassified': 0, 'groups': {'lib': 1},
         'baseline': BASE, 'comparable': 1, 'project_count': 1,
-        'projects': [{'name': 'lib', 'status': 'COMPLETED', 'examples': [example]}],
+        'projects': projects,
         **changes,
     }
 
@@ -44,42 +48,51 @@ class FollowupTest(unittest.TestCase):
         (reviews / 'json').mkdir(parents=True)
         self.enterContext(patch.object(ctit, 'REVIEWS', reviews))
         self.md = reviews / '42.md'
-        self.md.write_text(f'---\nhead_sha: {HEAD}\n---\nEarlier finding')
+        meta = {'pr': 42, 'head_sha': HEAD, 'rules_sha': BASE, 'reviewed_at': '2026-12-01', 'verdict': 'COMMENT'}
+        header = '\n'.join(f'{k}: {v}' for k, v in meta.items())
+        summary = 'AI-generated review\n\nOne suggestion.'
+        finding = {'id': 'keep', 'severity': 'suggestion', 'category': 'Impl', 'rules': ['2.1'],
+                   'comment': 'Could you avoid the copy?', 'details': {'reasoning': 'The value is large.'}}
+        self.md.write_text(f'---\n{header}\n---\n{summary}\n\n{finding["comment"]}\n\n'
+                           '> **Technical details**\n>\n> **Why this happens**\n>\n> The value is large.')
         self.structured = reviews / 'json/42.json'
-        self.structured.write_text(json.dumps({'head_sha': HEAD, 'findings': [{'id': 'keep'}]}))
+        self.structured.write_text(json.dumps(dict(meta, version=2, summary=summary, findings=[finding])))
         self.digest = self.enterContext(patch('ctit.patch_hash', return_value=DIGEST))
         self.llvm = self.enterContext(patch('find_prs.api'))
-        self.quiet = {'state': 'open', 'head': {'sha': HEAD}, 'title': 'Change a check',
-                      'html_url': 'https://github.com/llvm/llvm-project/pull/42',
-                      'draft': False, 'user': None, 'updated_at': '2020-01-01T00:00:00Z'}
-        self.llvm.return_value = json.dumps(self.quiet)
+        self.quiet = {'number': 42, 'state': 'OPEN', 'head_sha': HEAD, 'title': 'Change a check',
+                      'url': 'https://github.com/llvm/llvm-project/pull/42',
+                      'draft': False, 'author': None, 'updated_at': '2020-01-01T00:00:00Z'}
+        self.llvm.return_value = json.dumps({'data': {'repository': {'p42': self.quiet}}})
         self.get = self.enterContext(patch('ctit.urlopen'))
 
     def discover(self, runs, *recent):
-        self.get.return_value = io.BytesIO(json.dumps({'42': runs}).encode())
+        index = runs if isinstance(runs, dict) else {'42': runs}
+        self.get.return_value = io.BytesIO(json.dumps(index).encode())
         with (patch('find_prs.recent', return_value=recent),
               patch('sys.argv', ['find_prs.py']), patch('sys.stdout', new_callable=io.StringIO) as out):
             find_prs.main()
         return json.loads(out.getvalue())
 
-    def prepare(self, runs, *args, head=HEAD, state='OPEN'):
+    def prepare(self, runs, *args, head=HEAD, state='OPEN', moved_base=False):
         skill = self.root / 'skills/clang-tidy-review'
         (skill / 'references').mkdir(parents=True, exist_ok=True)
         for name in ('SKILL.md', 'references/review-guidelines.md', 'references/robust-check-guidelines.md'):
             (skill / name).touch()
         self.get.return_value = io.BytesIO(json.dumps({'pr': 42, 'runs': runs}).encode())
         refs = json.dumps({'number': 42, 'headRefOid': head, 'baseRefOid': BASE, 'state': state, 'files': []})
+        responses = [refs, 'diff', '[]', '[]', '[]', refs]
+        if moved_base:
+            responses = [refs.replace(BASE, 'e' * 40), *responses[1:], *responses]
         argv = ['prepare_review.py', '42', '--skills', str(self.root), '--out', str(self.out), *args]
         with (patch('sys.argv', argv), patch('sys.stdout', new_callable=io.StringIO),
               patch('subprocess.check_output', return_value='d' * 40),
-              patch('prepare_review.gh', side_effect=[refs, 'diff', '[]', '[]', '[]', refs])):
+              patch('prepare_review.gh', side_effect=responses)):
             prepare_review.main()
         return json.loads((self.out / 'ctit.json').read_text())
 
-    def test_quiet_legacy_review_followed_once_per_attempt(self):
+    def test_quiet_v2_review_followed_once_per_attempt(self):
         before = self.md.read_bytes(), self.structured.read_bytes()
         action, = self.discover([run(), run()])['to_review']
-        self.llvm.assert_called_once_with('repos/llvm/llvm-project/pulls/42')
         self.assertEqual(action['action'], 'ctit')
         self.assertEqual(action['run_ids'], [FIRST])
         self.assertEqual(action['patch_sha256'], DIGEST)
@@ -93,29 +106,63 @@ class FollowupTest(unittest.TestCase):
             record_ctit.record(self.out, [RETRY])
         self.assertEqual(self.discover([run()])['to_review'], [action])
         record_ctit.record(self.out, [FIRST])
+        self.llvm.reset_mock()
+        self.digest.reset_mock()
         self.assertEqual(self.discover([run()])['to_review'], [])
+        self.llvm.assert_not_called()
+        self.digest.assert_not_called()
         retry, = self.discover([run(RETRY), run()])['to_review']
         self.assertEqual(retry['run_ids'], [RETRY])
         self.prepare([run(RETRY), run()], '--ctit-only')
         record_ctit.record(self.out, [RETRY])
         self.assertEqual(self.discover([run(), run(RETRY)])['to_review'], [])
         self.assertEqual((self.md.read_bytes(), self.structured.read_bytes()), before)
+        with patch('sys.stdout', new_callable=io.StringIO):
+            self.assertEqual(validate_reviews.main(ctit.REVIEWS), 0)
+
+    def test_batch_quiet_candidates_and_keep_partial_graphql_results(self):
+        (ctit.REVIEWS / '43.md').write_text(self.md.read_text().replace('pr: 42', 'pr: 43'))
+        partial = {'data': {'repository': {'p42': None, 'p43': dict(self.quiet, number=43)}},
+                   'errors': [{'type': 'NOT_FOUND', 'path': ['repository', 'p42']}]}
+        self.llvm.return_value = json.dumps(partial)
+        index = {'42': [run()], '43': [run('pr-43-1-1-X64')], '44': [run('pr-44-2-1-X64')]}
+        action, = self.discover(index)['to_review']
+        self.assertEqual((action['number'], action['action']), (43, 'ctit'))
+        self.get.assert_called_once()
+        self.llvm.assert_called_once()
+        self.assertEqual(self.llvm.call_args.args[-1].count('pullRequest('), 2)
+        self.digest.assert_called_once_with(43)
+
+    def test_base_retry_fetches_details_only_once(self):
+        self.digest.side_effect = ['f' * 64, DIGEST]
+        self.prepare([run()], '--ctit-only', moved_base=True)
+        self.get.assert_called_once()
+        self.assertEqual(json.loads((self.out / 'pr.json').read_text())['ctit_run_ids'], [FIRST])
 
     def test_recent_pr_has_only_one_action_and_full_reviews_can_consume_attempts(self):
-        result = self.discover([run()], active(), active(43))
+        index = {'42': [run()], '43': [run('pr-43-456-1-ARM64')]}
+        result = self.discover(index, active(), active(43))
         self.assertEqual([p['action'] for p in result['to_review']], ['ctit', 'full'])
         self.assertEqual(result['skipped'], [])
         self.llvm.assert_not_called()
+        self.digest.assert_called_once_with(42)
         self.prepare([run()])
         record_ctit.record(self.out, [FIRST])
         skipped, = self.discover([run()], active())['skipped']
         self.assertEqual(skipped['reason'], 'head unchanged since review')
-        update, = self.discover([run(RETRY)], active(head='e' * 40))['to_review']
+        changed = 'e' * 40
+        update, = self.discover([run(RETRY)], active(head=changed))['to_review']
         self.assertEqual((update['action'], update['previous_sha']), ('update', HEAD))
+        self.prepare([run(), run(RETRY)], '--previous-sha', HEAD, head=changed)
+        self.assertEqual(json.loads((self.out / 'pr.json').read_text())['ctit_run_ids'], [RETRY])
+        for path in (self.md, self.structured):
+            path.write_text(path.read_text().replace(HEAD, changed))
+        record_ctit.record(self.out, [RETRY])
+        self.assertEqual(self.discover([run(), run(RETRY)], active(head=changed))['to_review'], [])
 
     def test_quiet_pr_must_be_reviewed_open_and_unchanged(self):
-        for changes in ({'state': 'closed'}, {'head': {'sha': 'f' * 40}}):
-            self.llvm.return_value = json.dumps({**self.quiet, **changes})
+        for changes in ({'state': 'CLOSED'}, {'head_sha': 'f' * 40}):
+            self.llvm.return_value = json.dumps({'data': {'repository': {'p42': {**self.quiet, **changes}}}})
             self.assertEqual(self.discover([run()])['to_review'], [])
         self.md.unlink()
         self.llvm.reset_mock()
@@ -146,8 +193,11 @@ class FollowupTest(unittest.TestCase):
                 self.assertEqual(rows[0]['baseline_status'], expected)
 
     def test_preparation_rechecks_head_state_and_current_patch(self):
-        with self.assertRaises(SystemExit):
-            self.prepare([run(projects=[])], '--ctit-only')
+        incomplete = run()
+        incomplete['projects'][0]['examples'] = [{'change': 'new'}]
+        for row in (run(projects=[]), incomplete, run(fp=2, warnings=2)):
+            with self.assertRaises(SystemExit):
+                self.prepare([row], '--ctit-only')
         for changes in ({'state': 'MERGED'}, {'head': 'e' * 40}):
             with self.assertRaises(SystemExit):
                 self.prepare([run()], '--ctit-only', **changes)
@@ -169,16 +219,22 @@ class FollowupTest(unittest.TestCase):
 
     def test_dropped_findings_and_stale_reviews_block_recording(self):
         self.prepare([run()], '--ctit-only')
-        self.structured.write_text(json.dumps({'head_sha': HEAD, 'findings': []}))
+        review = json.loads(self.structured.read_text())
+        self.structured.write_text(json.dumps(dict(review, findings=[])))
         with self.assertRaisesRegex(SystemExit, 'keep'):
             record_ctit.record(self.out, [FIRST])
+        for stale in (dict(review, head_sha='d' * 40), dict(review, version=1)):
+            self.structured.write_text(json.dumps(stale))
+            with self.assertRaisesRegex(SystemExit, 'prepared head'):
+                self.prepare([run()], '--ctit-only')
+        self.structured.write_text(json.dumps(review))
         self.md.write_text('head_sha: changed\n')
         with self.assertRaisesRegex(SystemExit, 'prepared head'):
             record_ctit.record(self.out, [FIRST])
         self.assertFalse((ctit.REVIEWS / 'ctit').exists())
 
     def test_optional_lookups_do_not_block_normal_work(self):
-        self.llvm.side_effect = subprocess.CalledProcessError(1, 'gh')
+        self.llvm.side_effect = subprocess.TimeoutExpired('gh', 30)
         with patch('sys.stderr', new_callable=io.StringIO):
             self.assertEqual(self.discover([run()], active(43))['to_review'][0]['action'], 'full')
         self.get.side_effect = TimeoutError

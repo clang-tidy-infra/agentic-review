@@ -33,8 +33,9 @@ QUERY = """query($cursor:String) {
 }"""
 
 
-def api(*args):
-    return subprocess.check_output(["gh", "api", *args], text=True)
+def api(*args, check=True, timeout=None):
+    return subprocess.run(["gh", "api", *args], stdout=subprocess.PIPE, text=True,
+                          check=check, timeout=timeout).stdout
 
 
 def recent(since):
@@ -111,27 +112,33 @@ def recorded_sha(path):
     return m.group(1) if m else None
 
 
-def ctit_followup(reviews, number, previous, entry, runs):
-    candidates = ctit.pending(reviews, number, previous, runs)
-    if not candidates:
-        return None
-    if not entry:
-        # CTIT publishes independently of LLVM's updatedAt. Only look up quiet
-        # PRs with a review and a potentially actionable new attempt.
+def reviewed_findings(number, head):
+    """Only prepare or acknowledge evidence against the same reviewed head in both files."""
+    review = json.loads((ctit.REVIEWS / "json" / f"{number}.json").read_text())
+    if (review["version"] != 2 or review["pr"] != int(number) or review["head_sha"] != head
+            or recorded_sha(ctit.REVIEWS / f"{number}.md") != head):
+        raise SystemExit(f"Sync both v2 reviews for #{number} with the prepared head first")
+    return [f["id"] for f in review["findings"]]
+
+
+def quiet_prs(heads):
+    """Batch optional lookups without fetching file lists outside the activity window."""
+    numbers = sorted(heads)
+    for start in range(0, len(numbers), 50):
+        batch = numbers[start:start + 50]
+        fields = " ".join(f"p{n}: pullRequest(number: {n}) {{ state number title url author {{ login }} "
+                          "draft:isDraft head_sha:headRefOid updated_at:updatedAt }" for n in batch)
+        query = '{ repository(owner:"llvm", name:"llvm-project") { ' + fields + ' } }'
         try:
-            pr = json.loads(api(f"repos/{REPO}/pulls/{number}"))
-            if pr["state"] != "open" or pr["head"]["sha"] != previous:
-                return None
-            entry = {"number": number, "head_sha": previous, "title": pr["title"],
-                     "url": pr["html_url"], "draft": pr["draft"],
-                     "author": (pr["user"] or {}).get("login"), "updated_at": pr["updated_at"]}
-        except (subprocess.CalledProcessError, ValueError, KeyError, TypeError) as error:
-            print(f"CTIT follow-up deferred for #{number}: {error}", file=sys.stderr)
-            return None
-    digest = ctit.patch_hash(number)
-    ids = [key for key, run in candidates.items() if ctit.match(run, digest) == "match"]
-    if ids:
-        return {**entry, "action": "ctit", "patch_sha256": digest, "run_ids": ids}
+            # gh exits nonzero even when only one alias was unavailable.
+            response = api("graphql", "-f", f"query={query}", check=False, timeout=30)
+            repo = json.loads(response)["data"]["repository"]
+            for n in batch:
+                pr = repo[f"p{n}"]
+                if pr and pr["number"] == n and pr["state"] == "OPEN" and pr["head_sha"] == heads[n]:
+                    yield n, pr
+        except (subprocess.TimeoutExpired, OSError, ValueError, KeyError, TypeError) as error:
+            print(f"Quiet CTIT lookups deferred: {error}", file=sys.stderr)
 
 
 def main():
@@ -142,25 +149,31 @@ def main():
     since = (datetime.datetime.now(datetime.timezone.utc)
              - datetime.timedelta(days=args.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     found = {p["number"]: p for p in recent(since) if touches_tidy(p)}
-    index = ctit.fetch()
+    pending, quiet = {}, {}
+    for pr, runs in ctit.fetch().items():
+        number = int(pr)
+        if attempts := ctit.pending(args.reviews_dir, number, runs):
+            pending[number] = attempts
+            if number not in found and (head := recorded_sha(args.reviews_dir / f"{number}.md")):
+                quiet[number] = head
+    found.update(quiet_prs(quiet))
+
     to_review, skipped = [], []
-    for number in sorted(found.keys() | set(map(int, index))):
-        entry = found.get(number)
-        previous = recorded_sha(args.reviews_dir / f"{number}.md")
-        if entry:
-            del entry["files"]
-            entry["author"] = (entry["author"] or {}).get("login")
-            if not previous:
-                to_review.append({**entry, "action": "full"})
-                continue
-            if previous != entry["head_sha"]:
-                to_review.append({**entry, "action": "update", "previous_sha": previous})
-                continue
-        if previous:
-            followup = ctit_followup(args.reviews_dir, number, previous, entry, index.get(str(number), []))
-            if followup:
-                to_review.append(followup)
-            elif entry:
+    for number, entry in sorted(found.items()):
+        entry.pop("files", None)
+        entry["author"] = (entry["author"] or {}).get("login")
+        previous = quiet.get(number) or recorded_sha(args.reviews_dir / f"{number}.md")
+        if not previous:
+            to_review.append({**entry, "action": "full"})
+        elif previous != entry["head_sha"]:
+            to_review.append({**entry, "action": "update", "previous_sha": previous})
+        else:
+            candidates = pending.get(number, {})
+            digest = ctit.patch_hash(number) if candidates else None
+            ids = [key for key, run in candidates.items() if ctit.match(run, digest) == "match"]
+            if ids:
+                to_review.append({**entry, "action": "ctit", "patch_sha256": digest, "run_ids": ids})
+            elif number not in quiet:
                 skipped.append({**entry, "reason": "head unchanged since review"})
     print(json.dumps({"since": since, "to_review": to_review, "skipped": skipped}, indent=2))
 

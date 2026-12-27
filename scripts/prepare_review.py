@@ -15,7 +15,7 @@ import subprocess
 from pathlib import Path
 
 import ctit
-from find_prs import recorded_sha
+from find_prs import reviewed_findings
 
 REPO = "llvm/llvm-project"
 
@@ -68,31 +68,29 @@ def main():
         diff = gh("pr", "diff", pr, "-R", REPO)
         digest = ctit.patch_hash(pr)
         comments = list(discussion(pr))
-        results = ctit.fetch(pr)
         refs = json.loads(gh("pr", "view", pr, "-R", REPO, "--json", "headRefOid,baseRefOid,state"))
         if all(refs[k] == info[k] for k in ("headRefOid", "baseRefOid", "state")):
             break
     else:
         raise SystemExit(f"PR #{pr} kept changing during fetch; retry preparation")
 
-    head = info["headRefOid"]
+    if args.ctit_only:
+        if info["state"] != "OPEN":
+            raise SystemExit(f"PR #{pr} is no longer open")
+        info["previous_finding_ids"] = reviewed_findings(pr, info["headRefOid"])
+
+    results = ctit.fetch(pr)
     runs = results.get("runs", [])
     for run in runs:
         run["reviewed_patch"] = ctit.match(run, digest)
         run["baseline_status"] = ctit.baseline_status(run)
-    candidates = ctit.pending(ctit.REVIEWS, pr, head, runs)
-    pending = [key for key, run in candidates.items()
+    pending = [run for run in ctit.pending(ctit.REVIEWS, pr, runs).values()
                if run["reviewed_patch"] == "match" and ctit.has_examples(run)]
     if args.ctit_only:
-        if (not pending or info["state"] != "OPEN" or
-                recorded_sha(ctit.REVIEWS / f"{pr}.md") != head):
+        if not pending:
             raise SystemExit(f"No current CTIT follow-up for #{pr}; refresh discovery")
-        review = json.loads((ctit.REVIEWS / "json" / f"{pr}.json").read_text())
-        if review["head_sha"] != head:
-            raise SystemExit(f"Sync the JSON review for #{pr} before the CTIT follow-up")
-        info["previous_finding_ids"] = [f["id"] for f in review["findings"]]
-        results["runs"] = [candidates[key] for key in pending]
-    info["ctit_run_ids"] = pending
+        results["runs"] = pending
+    info["ctit_run_ids"] = [run["id"] for run in pending]
 
     (out / "references").mkdir(parents=True, exist_ok=True)
     shutil.copy(skill / "SKILL.md", out)

@@ -78,7 +78,7 @@ def history(reviews, number):
     return json.loads(path.read_text()) if path.exists() else {}
 
 
-def pending(reviews, number, head, runs):
+def pending(reviews, number, runs):
     """Select unseen attempts before spending a GitHub request on the current diff."""
     if not runs:
         return {}
@@ -87,31 +87,42 @@ def pending(reviews, number, head, runs):
     for run in runs:
         # CTIT's full ID includes the workflow run, attempt and architecture.
         key = run.get('id')
-        if (not isinstance(key, str) or not re.fullmatch(fr'pr-{number}-\d+-\d+-[\w.-]+', key)
+        if (not isinstance(key, str) or key in seen or not re.fullmatch(fr'pr-{number}-\d+-\d+-[\w.-]+', key)
                 or run['report'] != f'run/{key}.html'):
             continue
         if run.get('repeat') or run.get('status') != 'COMPLETED' or not run['complete']:
             continue
-        if not run['patch'] or not str(run.get('llvm_revision')).endswith('+patch:' + run['patch']):
+        revision = run.get('llvm_revision')
+        if not run['patch'] or not isinstance(revision, str) or not re.fullmatch(
+                r'[0-9a-f]{40}\+patch:' + run['patch'], revision):
             continue
         # New checks often have no baseline: unknown examples are leads too.
-        if run['fp'] <= run['existing'] or run['new'] + run['existing'] > run['fp']:
+        leads = run['fp'] - run['existing']
+        if leads <= 0 or run['new'] > leads or run['fp'] > run['warnings']:
             continue
-        if seen.get(key) != {'head_sha': head, 'patch_sha256': run['patch']}:
-            candidates[key] = run
+        candidates[key] = run
     return candidates
 
 
 def has_examples(run):
-    """Never acknowledge an index count without the corresponding PR details."""
+    """Require the PR feed to account for every new or unknown FP before recording a run."""
     projects = run.get('projects')
-    if not isinstance(projects, list):
+    if not isinstance(projects, list) or len(projects) != run['project_count']:
         return False
+    counts = {'new': 0, 'unknown': 0}
     for project in projects:
-        if not isinstance(project, dict) or project.get('status') != 'COMPLETED':
-            continue
-        examples = project.get('examples')
-        if isinstance(examples, list) and any(
-                isinstance(e, dict) and e.get('change') in ('new', 'unknown') for e in examples):
-            return True
-    return False
+        if (not isinstance(project, dict) or project.get('status') != 'COMPLETED'
+                or not project.get('name') or not isinstance(project.get('examples'), list)):
+            return False
+        for example in project['examples']:
+            if not isinstance(example, dict):
+                return False
+            change = example.get('change')
+            if change == 'existing':
+                continue
+            if (change not in ('new', 'unknown')
+                    or not all(isinstance(example.get(k), str) and example[k].strip() for k in ('file', 'message'))
+                    or not all(type(example.get(k)) is int and example[k] > 0 for k in ('line', 'column'))):
+                return False
+            counts[change] += 1
+    return counts['new'] == run['new'] and sum(counts.values()) == run['fp'] - run['existing']

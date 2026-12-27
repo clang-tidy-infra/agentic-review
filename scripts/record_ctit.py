@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 import ctit
-from find_prs import recorded_sha
+from find_prs import reviewed_findings
 
 
 def record(directory, ids):
@@ -13,10 +13,7 @@ def record(directory, ids):
     number, head = info['number'], info['headRefOid']
     if not set(ids) <= set(info['ctit_run_ids']):
         raise SystemExit('Only record matching CTIT attempts from this preparation')
-    review = json.loads((ctit.REVIEWS / 'json' / f'{number}.json').read_text())
-    if (review['head_sha'] != head or recorded_sha(ctit.REVIEWS / f'{number}.md') != head):
-        raise SystemExit('Both reviews must cover the prepared head')
-    missing = set(info.get('previous_finding_ids', [])) - {f['id'] for f in review['findings']}
+    missing = set(info.get('previous_finding_ids', [])).difference(reviewed_findings(number, head))
     if missing:
         raise SystemExit(f'CTIT follow-up dropped findings: {sorted(missing)}')
 
