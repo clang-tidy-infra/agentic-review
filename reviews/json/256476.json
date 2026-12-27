@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 256476,
-  "head_sha": "075b63269a367c3b7824a2e6e896c111df49e0d7",
+  "head_sha": "20cd2c64dfcc61565c72136dd9b3ba357512b9d2",
   "patch_sha256": "8789e8016b62bf67694a083bb8d2ce8b7f1cc156470b37ee08514becc8da6a94",
-  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2026-12-27",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe new check warns when a `std::unique_ptr<Base>` takes ownership of a derived object through a base with a non-virtual destructor. It can also warn on unevaluated calls and visibly empty pointers, where no derived object changes hands.",
+  "summary": "AI-generated review\n\nThe new check looks for unsafe deletion of derived objects through `std::unique_ptr<Base>` when `Base` lacks a virtual destructor. It still treats unevaluated calls and assignments from visibly empty pointers as ownership transfers.",
   "findings": [
     {
       "category": "Correctness",

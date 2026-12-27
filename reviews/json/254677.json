@@ -2,27 +2,11 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 254677,
-  "head_sha": "61c9258677030435514d793bfe2eb0af1df99b66",
-  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
-  "reviewed_at": "2026-12-26",
-  "verdict": "COMMENT",
-  "summary": "AI-generated review\n\n`misc-const-correctness` now recognizes dependent calls through parenthesized member access as possible pointee mutations. The tests cover known methods and dependent object types, but leave overload resolution on a known class untested.",
-  "findings": [
-    {
-      "id": "overload-coverage",
-      "severity": "suggestion",
-      "category": "Correctness",
-      "rules": [
-        "5.22"
-      ],
-      "path": "clang-tools-extra/test/clang-tidy/checkers/misc/const-correctness-cxx17.cpp",
-      "side": "RIGHT",
-      "line": 71,
-      "comment": "Neither test exercises `unresolvedMemberExpr` with an overload set on a known class. Could you add `bool change(int); bool change(double);` on the same class and check that `widget->change(value)` in a separate generic lambda produces no pointee warning or edit?",
-      "details": {
-        "reasoning": "The static and non-static examples `return widget->update(value);` and `return widget->helper(value);` each name a single method. The analyzer case `T* x = nullptr; x->update();` exercises dependent member access."
-      }
-    }
-  ],
-  "patch_sha256": "cf868d6bd5ee65d9f432c2bcabf14674d24b3969c5d392b53c05cad180a29b87"
+  "head_sha": "b900800aae7ff99dc402936b92147863f51d7b07",
+  "patch_sha256": "9d9a324c95f049db40331b35b6d8ce87127c114648bb3b695650b8d429594712",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-27",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`misc-const-correctness` now treats unresolved and dependent non-const member calls as possible pointee mutations. The generic-lambda tests cover overloads and retain the expected `const` suggestions for known const and static methods.",
+  "findings": []
 }
