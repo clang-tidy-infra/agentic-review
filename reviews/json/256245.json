@@ -2,11 +2,11 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 256245,
-  "head_sha": "88326379b13990a9e06215584983b5843813cf80",
-  "patch_sha256": "2fc5443d3dcdead6588474280e4b3b36d76c285b3bc3f6f72b5ef520ed98283b",
+  "head_sha": "236105732404d7cd090b65b2def1b674ebdb8df9",
+  "patch_sha256": "2600ad8662600add4d545ebafb1e4348367ec7d97b7d9b767588666491f7cfb8",
   "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
-  "reviewed_at": "2026-12-25",
+  "reviewed_at": "2026-12-27",
   "verdict": "APPROVE",
-  "summary": "AI-generated review\n\nThis converts the contributor guide, external examples and query-based custom checks to MyST. It restores the LLVM Programmer’s Manual link and preserves the custom check configuration examples.",
+  "summary": "AI-generated review\n\nThe MyST conversion preserves the contributor guidance, external examples and query-based check configuration. The latest wording changes leave the examples and links intact.",
   "findings": []
 }

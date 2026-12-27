@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 1,
   "pr": 256422,
-  "head_sha": "3fc33c7dfa9a9b9805ab892016e358f0efe2b976",
-  "patch_sha256": "666c8478048bd371055ac8a97b568b74a94f620e2dd1d89ae98da57de105e896",
+  "head_sha": "7482b81a4e1d95d2b9d5f8bfad89737434e229af",
+  "patch_sha256": "d49f4fedd0077851642d7152f9eade38d5753895ea986e5c859d4d63605d107e",
   "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
-  "reviewed_at": "2026-12-26",
+  "reviewed_at": "2026-12-27",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nCounting enumerator names avoids the false positive for distinct tags before instantiation. When names share a value, the template and its instantiation can now report conflicting tag counts at the same location.",
+  "summary": "AI-generated review\n\nCounting names before instantiation avoids a false positive for distinct tags. For aliases, the check can report two different tag counts for the same union, and it can miss a mismatch when the last enumerator is a counter.",
   "findings": [
     {
       "id": "conflicting-alias-counts",

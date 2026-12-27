@@ -58,12 +58,12 @@ drafts without reviewing the PR again.
 | PR | Title | Verdict | Last update |
 |---|---|---|---|
 | [#256476](https://github.com/llvm/llvm-project/pull/256476) | [[clang-tidy] Add bugprone-unique-ptr-non-virtual-destructor check](reviews/256476.md) | REQUEST CHANGES | 2026-12-27 |
-| [#256422](https://github.com/llvm/llvm-project/pull/256422) | [[clang-tidy] Fix false positive in bugprone-tagged-union-member-count for templates](reviews/256422.md) | REQUEST CHANGES | 2026-12-26 |
+| [#256422](https://github.com/llvm/llvm-project/pull/256422) | [[clang-tidy] Fix false positive in bugprone-tagged-union-member-count for templates](reviews/256422.md) | REQUEST CHANGES | 2026-12-27 |
+| [#256245](https://github.com/llvm/llvm-project/pull/256245) | [[clang-tidy][docs] Rewrite top-level docs to Markdown [2/2]](reviews/256245.md) | APPROVE | 2026-12-27 |
 | [#256411](https://github.com/llvm/llvm-project/pull/256411) | [[clang-tidy] Fix misc-no-recursion crash on Objective-C methods and blocks](reviews/256411.md) | APPROVE | 2026-12-26 |
 | [#255715](https://github.com/llvm/llvm-project/pull/255715) | [[clang-tidy] Ignore signedness of bitwise shift counts](reviews/255715.md) | COMMENT | 2026-12-26 |
 | [#254677](https://github.com/llvm/llvm-project/pull/254677) | [[clang][Analysis] Handle dependent member calls in findPointeeMemberMutation](reviews/254677.md) | COMMENT | 2026-12-26 |
 | [#254604](https://github.com/llvm/llvm-project/pull/254604) | [[clang-tidy] Skip constant-evaluation-only throws in std-exception-baseclass (fixes #245912)](reviews/254604.md) | REQUEST CHANGES | 2026-12-26 |
-| [#256245](https://github.com/llvm/llvm-project/pull/256245) | [[clang-tidy][docs] Rewrite top-level docs to Markdown [2/2]](reviews/256245.md) | APPROVE | 2026-12-25 |
 | [#256244](https://github.com/llvm/llvm-project/pull/256244) | [[clang-tidy][docs] Rename top-level docs to Markdown [2/2]](reviews/256244.md) | APPROVE | 2026-12-25 |
 | [#256242](https://github.com/llvm/llvm-project/pull/256242) | [[clang-tidy][docs] Rewrite top-level docs to Markdown [1/2]](reviews/256242.md) | APPROVE | 2026-12-25 |
 | [#256241](https://github.com/llvm/llvm-project/pull/256241) | [[clang-tidy][docs] Rename top-level docs to Markdown [1/2]](reviews/256241.md) | APPROVE | 2026-12-25 |
