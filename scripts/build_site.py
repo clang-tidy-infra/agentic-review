@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Build a static site from reviews/*.md.
 
-Usage: scripts/build_site.py [--out DIR] [--readme]
+Usage: scripts/build_site.py [--out DIR]
 
-Writes DIR/index.html (open PRs, queried with authenticated gh) and DIR/<number>.html
-(one page per review), plus reviews.json and the userscript from
-userscript/ for the GitHub review button. With --readme, also rewrites the
-review table in README.md, which GitHub renders on the repository page.
+Writes index.html (open PRs, queried with authenticated gh), archive.html
+(all reviews), individual PR pages, review data and the GitHub userscript.
 Requires markdown-it-py (pip install markdown-it-py), a CommonMark renderer,
 so nested lists, quotes and code fences render as they do on GitHub.
 """
@@ -14,7 +12,6 @@ so nested lists, quotes and code fences render as they do on GitHub.
 import argparse
 import html
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -266,7 +263,6 @@ def ctit_summary(runs, current, reviewed):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "_site"))
-    parser.add_argument("--readme", action="store_true")
     args = parser.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -286,6 +282,7 @@ def main():
     with ThreadPoolExecutor(max_workers=5) as pool:
         current = dict(zip(numbers, pool.map(ctit.patch_hash, numbers)))
     rows = []
+    archive = []
     for meta, body in pages:
         number, title = meta["pr"], meta["title"]
         panel, label, alert = ctit_summary(index.get(number), current.get(number), meta.get('patch_sha256'))
@@ -297,18 +294,26 @@ def main():
                f'<a href="{meta["url"]}">PR #{number} on GitHub</a></nav>')
         (out / f"{number}.html").write_text(
             page(f"#{number} {title}", nav + panel + content))
-        if int(number) not in opened:
-            continue
-        rows.append(
+        row = (
             f'<tr data-fp="{"yes" if alert else "no"}"><td><a href="{meta["url"]}">#{number}</a></td>'
             f'<td><a href="{number}.html">{html.escape(title)}</a></td>'
             f'<td>{badge(meta["verdict"]) if body else "No review yet"}</td><td>{cell}</td>'
             f'<td>{meta.get("reviewed_at", "")}</td></tr>')
+        if int(number) in opened:
+            rows.append(row)
+        if body:
+            archive.append(row)
+
+    (out / "archive.html").write_text(page("All clang-tidy reviews", (
+        '<nav><a href="index.html">&larr; Open PRs</a></nav>'
+        '<h1>All clang-tidy reviews</h1>'
+        f'<p>{len(archive)} reviews, including closed and merged PRs.</p>'
+        + REVIEW_TABLE.replace("{rows}", "".join(archive)))))
 
     (out / "index.html").write_text(page("clang-tidy PR reviews", (
         "<h1>clang-tidy PR reviews</h1>"
         f"<p>Open pull requests with reviews or CTIT runs: <strong>{len(rows)}</strong>. "
-        '<a href="https://github.com/clang-tidy-infra/agentic-review#reviews">'
+        '<a href="archive.html">'
         "All reviews, including closed and merged PRs</a></p>"
         + REVIEW_TABLE.replace("{rows}", "".join(rows)) +
         "<h2>Review button on GitHub</h2><ol>"
@@ -333,19 +338,6 @@ def main():
     structured.mkdir(parents=True, exist_ok=True)
     for path in (ROOT / "reviews/json").glob("*.json"):
         shutil.copy(path, structured)
-
-    if args.readme:
-        table = ["| PR | Title | Verdict | Last update |", "|---|---|---|---|"]
-        for meta, _ in reviews:
-            title = meta["title"].replace("|", "\\|")
-            table.append(f'| [#{meta["pr"]}]({meta["url"]}) | '
-                         f'[{title}](reviews/{meta["pr"]}.md) | '
-                         f'{meta["verdict"]} | {meta["reviewed_at"]} |')
-        readme = ROOT / "README.md"
-        start, end = "<!-- reviews:start -->", "<!-- reviews:end -->"
-        text = readme.read_text()
-        readme.write_text(re.sub(f"(?s){start}.*{end}",
-                                 lambda _: "\n".join([start, *table, end]), text))
 
 
 if __name__ == "__main__":

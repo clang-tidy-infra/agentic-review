@@ -19,7 +19,7 @@ class ReviewIndexTest(unittest.TestCase):
         self.index = self.site / 'index.html'
         (self.root / 'reviews/json').mkdir(parents=True)
         (self.root / 'review.schema.json').write_text('{}')
-        (self.root / 'README.md').write_text('<!-- reviews:start -->\n<!-- reviews:end -->')
+        self.archive = self.site / 'archive.html'
         for pr in (1, 2, 3):
             (self.root / f'reviews/{pr}.md').write_text(
                 f'---\npr: {pr}\ntitle: Review {pr}\nurl: https://example.org/{pr}\n'
@@ -33,7 +33,7 @@ class ReviewIndexTest(unittest.TestCase):
         if errors:
             response = subprocess.CalledProcessError(1, 'gh', output=response)
         with patch.object(build_site, 'ROOT', self.root), \
-                patch('sys.argv', ['build_site.py', '--readme']), \
+                patch('sys.argv', ['build_site.py']), \
                 patch('subprocess.check_output', side_effect=[response]):
             build_site.main()
 
@@ -56,7 +56,8 @@ class ReviewIndexTest(unittest.TestCase):
             self.assertNotIn(f'{pr}.html', index)
         self.assertIn('Body', (self.site / '2.html').read_text())
         self.assertTrue((self.site / 'reviews/json/2.json').exists())
-        self.assertIn('reviews/2.md', (self.root / 'README.md').read_text())
+        self.assertIn('2.html', self.archive.read_text())
+        self.assertNotIn('5.html', self.archive.read_text())
         manifest = json.loads((self.site / 'reviews.json').read_text())
         self.assertEqual({r['number'] for r in manifest}, {1, 2, 3})
 
@@ -80,8 +81,10 @@ class ReviewIndexTest(unittest.TestCase):
         self.assertNotIn('3.html', index)
         manifest = json.loads((self.site / 'reviews.json').read_text())
         self.assertEqual({r['number'] for r in manifest}, {1, 2, 3})
-        for pr in (2, 3):
-            self.assertIn(f'reviews/{pr}.md', (self.root / 'README.md').read_text())
+        self.assertIn('href="archive.html"', index)
+        archive = self.archive.read_text()
+        for pr in (1, 2, 3):
+            self.assertIn(f'href="{pr}.html"', archive)
             self.assertIn('Body', (self.site / f'{pr}.html').read_text())
             self.assertEqual(json.loads((self.site / f'reviews/json/{pr}.json').read_text())['pr'], pr)
         self.build('CLOSED', 'OPEN', 'MERGED')

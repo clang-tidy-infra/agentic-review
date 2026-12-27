@@ -49,8 +49,7 @@ Never post comments, pending reviews or verdicts to LLVM.
 5. Keep Markdown and JSON in sync as described below. Validate with `uv run --with markdown-it-py --with jsonschema scripts/validate_reviews.py`.
    - For **all three actions**, record only attempts actually assessed from `pr.json`'s `ctit_run_ids`: `python3 scripts/record_ctit.py /tmp/review/<number> <id> [<id> ...]`. Include dismissed and inconclusive cases. Leave interrupted or unavailable evidence pending. Skip this command if there are no assessed IDs.
    - Run `scripts/find_prs.py` again. Confirm the assessed attempts no longer appear in `to_review`; a quiet PR may disappear entirely. New attempts or a new head can still need work.
-   - Refresh the review table with `uv run --with markdown-it-py scripts/build_site.py --out /tmp/site --readme` when reviews change.
-6. Commit any changed reviews and `README.md` together with `reviews/ctit/<number>.json` (even if only that file changed) with a message such as
+6. Commit changed reviews and `reviews/ctit/<number>.json` (even if only that file changed) with a message such as
    `Daily review pass YYYY-MM-DD: #123 (new), #456 (updated)` and push to
    `main`.
 
@@ -68,8 +67,8 @@ Keep exact quotes from the diff. Merge duplicate findings without losing distinc
 `.github/workflows/pages.yml` rebuilds on pushes to `main` and hourly. The
 builder uses authenticated `gh` to check every reviewed PR, independent of
 the activity window. Only OPEN PRs appear on the homepage. An incomplete
-lookup stops publication. Keep all reviews in README, individual pages,
-structured files and the userscript manifest, regardless of status.
+lookup stops publication. Keep all reviews in `archive.html`, individual pages,
+structured files and the userscript manifest, regardless of status. The site builds both lists automatically. Do not add PR lists to the README.
 The site also serves `reviews.json` and `userscript/agentic-review.user.js`,
 a userscript that adds a review button to reviewed PRs on GitHub. Bump its
 `@version` whenever you change it, or installed copies will not update.
