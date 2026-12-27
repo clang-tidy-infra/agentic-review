@@ -74,7 +74,7 @@ a userscript that adds a review button to reviewed PRs on GitHub. Bump its
 
 ## Structured review
 
-- Write `version: 2` for new reviews and ordinary PR updates, including findings carried forward from v1. Recheck their evidence against the new head. The six-hour prompt's “suggested_comment ... when supported” applies only to v1. Never add `body`, `suggestion` or `suggested_comment` to v2.
+- Use only `version: 2` for every review, including updates and reviews with no findings. Recheck carried findings against the new head. Use `comment` for the author-facing text. Never add `body`, `suggestion` or `suggested_comment`.
 - Copy `patch_sha256` from `pr.json` into both Markdown front matter and JSON when available. Omit it in both when unavailable. Never infer it from the head or carry it over from an earlier review.
 - Write `reviews/json/<number>.json` following [review.schema.json](review.schema.json). Use `Correctness`, `Impl` or `Docs`. For behavior bugs include `bug` in `rules` and `verified` as `yes`, `no` or `no (clang-query)`. Mirror this evidence in Markdown. Record `rules_sha` in both formats.
 - Start both summaries with `AI-generated review` on its own line followed by a blank line. Write one `comment` per open finding: 1–3 direct English Markdown sentences explaining the problem, consequence and specific fix or question. Start nits with `Nit: `. Omit disclosure and internal metadata from the comment. The userscript adds disclosure once when copying.
@@ -87,7 +87,7 @@ a userscript that adds a review button to reviewed PRs on GitHub. Bump its
 - For confirmed CTIT issues, preserve the pinned source and run in `references`, the configuration and example in `reproducer`, the causal link in `reasoning` and actual checks in `verification`. AI labels alone are not findings.
 - Keep each open finding's `id` across updates even if the line moves. Mirror the same comment and optional evidence in Markdown as below. Omit the entire Technical details block when absent.
 - Use only exact right-side diff lines. For a range, use `start_line` and the inclusive final `line`. Omit coordinates without a suitable anchor and omit `path` for PR-wide feedback.
-- During daily Markdown sync, check every review, including unchanged heads. Leave matching v1 and v2 files untouched. A matching v1 is valid, not a migration request. For missing or stale copies transcribe Markdown into v2, mapping only present evidence to the sections above. Preserve Markdown, SHA, review date, verdict, metadata and existing finding IDs. Never re-review, invent evidence, downgrade v2 or add legacy fields. Missing optional sections or absent v1 fields in v2 require no repair.
+- During daily Markdown sync, check every review, including unchanged heads. Leave matching v2 files untouched. For missing or stale JSON, transcribe Markdown into v2, mapping only present evidence to the sections above. Preserve Markdown, SHA, review date, verdict, metadata and existing finding IDs. Never re-review or invent evidence. Missing optional sections require no repair.
 
 ## Markdown review
 

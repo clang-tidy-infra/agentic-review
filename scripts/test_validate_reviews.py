@@ -21,18 +21,19 @@ class ReviewFormatTest(unittest.TestCase):
         self.disclosure = 'AI-generated review\n\n'
         self.comment = 'Nit: Could you use `empty()` here for clarity?'
 
-    def check_review(self, version, **fields):
-        meta = dict(self.meta, pr=version)
+    def check_review(self, pr, **fields):
+        meta = dict(self.meta, pr=pr)
         header = '\n'.join(f'{k}: {v}' for k, v in meta.items())
         summary = self.disclosure + 'One naming nit.'
-        (self.root / f'{version}.md').write_text(f'---\n{header}\n---\n{summary}\n\n{self.comment}')
-        path = self.root / f'json/{version}.json'
+        (self.root / f'{pr}.md').write_text(f'---\n{header}\n---\n{summary}\n\n{self.comment}')
+        path = self.root / f'json/{pr}.json'
         finding = dict(id='style-1', severity='nit', category='Impl', rules=['2.1'], **fields)
-        path.write_text(json.dumps(dict(meta, version=version, summary=summary, findings=[finding])))
+        path.write_text(json.dumps(dict(meta, version=2, summary=summary, findings=[finding])))
         validate(path, self.validator)
+        return path
 
     def test_archive_reports_all_errors_and_counts_each_review_once(self):
-        self.check_review(1, body='Use empty().', suggested_comment=self.disclosure + self.comment)
+        self.check_review(1, comment=self.comment)
         self.check_review(2, comment=self.comment)
         markdown = (self.root / '2.md').read_text()
         for pr in (3, 4, 5):
@@ -51,24 +52,29 @@ class ReviewFormatTest(unittest.TestCase):
                          '5.json: $.findings[1].rules:', '5.json: $.findings[3].line:',
                          '5.json: $.findings[3].id: duplicate', '5.json: $.findings[3].verified:', '6.md:'):
             self.assertIn(location, errors.getvalue())
-        self.assertIn('| 6 | 1 | 1 | 4 | 16.67% |', summary.read_text())
+        self.assertIn('| Total reviews | Valid | Invalid |', summary.read_text())
+        self.assertIn('| 6 | 2 | 4 |', summary.read_text())
 
     def test_empty_archive(self):
         summary = self.root / 'summary'
         with patch.dict(os.environ, GITHUB_STEP_SUMMARY=str(summary)):
             self.assertEqual(main(self.root), 0)
-        self.assertIn('| 0 | 0 | 0 | 0 | 0.00% |', summary.read_text())
+        self.assertIn('| 0 | 0 | 0 |', summary.read_text())
 
-    def test_versions_have_distinct_finding_formats(self):
+    def test_v1_rejected_even_without_findings(self):
+        path = self.check_review(1, comment=self.comment)
+        review = json.loads(path.read_text())
+        review.update(version=1, findings=[])
+        path.write_text(json.dumps(review))
+        with self.assertRaisesRegex(ValueError, r'\$\.version:'):
+            validate(path, self.validator)
+
+    def test_v2_rejects_legacy_fields(self):
         legacy = dict(body='Use empty().', suggestion='Prefer the predicate.',
                       suggested_comment=self.disclosure + self.comment)
-        self.check_review(1, **legacy)
-        self.check_review(2, comment=self.comment)
         for key, value in legacy.items():
-            with self.subTest(key=key), self.assertRaises(ValueError):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, key):
                 self.check_review(2, comment=self.comment, **{key: value})
-        with self.assertRaises(ValueError):
-            self.check_review(1, **legacy, comment=self.comment)
 
     def test_v2_requires_one_undisclosed_comment(self):
         for fields in [{}, {'comment': 'Missing nit prefix.'}, {'comment': self.disclosure + self.comment}]:

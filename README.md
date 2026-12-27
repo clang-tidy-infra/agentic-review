@@ -48,7 +48,7 @@ candidates. These labels do not change the review verdict.
 
 Agents save [Markdown](reviews/) for readers and [JSON](reviews/json/) for
 tools. CI checks the [schema](review.schema.json) and matches each JSON review
-to its Markdown header. New and updated reviews use `version: 2`. Each open finding has one ready-to-send `comment` and optional `details`, for example:
+to its Markdown header. All reviews require `version: 2`, even when `findings` is empty. Each open finding has one ready-to-send `comment` and optional `details`, for example:
 
 ```json
 {
@@ -73,7 +73,7 @@ to its Markdown header. New and updated reviews use `version: 2`. Each open find
 
 Each section is an optional nonempty Markdown string. Omit sections that add nothing, and omit `details` if none remain. The card shows **Why this happens**, **Reproducer**, **Suggested fix**, **Verification** and **References** in that order inside one collapsed panel.
 
-Daily sync repairs missing or outdated JSON from Markdown without re-reviewing the PR. Matching v1 reviews stay unchanged. The userscript shows their `suggested_comment` without its disclosure and keeps `body` and `suggestion` in details. Without a draft it shows those fields directly.
+When updating a review, keep the IDs of open findings and recheck their evidence against the new head. Daily sync checks every review and repairs missing or outdated JSON from Markdown in v2 without re-reviewing the PR. It preserves the original metadata and finding IDs and leaves matching copies unchanged.
 
 ## Reviews
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         clang-tidy agentic review link
 // @namespace    https://clang-tidy.com/agentic-review/
-// @version      2.6.0
+// @version      2.7.0
 // @description  Show CTIT results and local clang-tidy review comments on LLVM pull requests.
 // @match        https://github.com/llvm/llvm-project/*
 // @connect      clang-tidy.com
@@ -47,7 +47,7 @@
     // main may be ahead of Pages. Keep the title link for Markdown-only reviews.
     for (const base of [RAW, SITE]) {
       const data = await request(base + file).catch(() => null);
-      if ([1, 2].includes(data?.version) && data.pr === number && Array.isArray(data.findings)) {
+      if (data?.version === 2 && data.pr === number && Array.isArray(data.findings)) {
         return { ...data, number, updated: data.reviewed_at };
       }
     }
@@ -260,12 +260,7 @@
     const location = f.path ? f.path.split('/').pop() + (range ? `:${range}` : '') : 'Pull request';
     heading.title = f.path || location;
     heading.append(el('b', '', f.severity), ` · ${f.category} · ${location} · AI review`);
-    const legacy = [f.body, f.suggestion].filter(Boolean).join('\n\n');
-    const disclosure = /^(?:AI-generated review[ \t]*\r?\n\s*)+/;
-    const draft = f.suggested_comment?.trim().replace(disclosure, '');
-    const comment = f.comment ?? (draft || legacy.replace(disclosure, ''));
-    const evidence = f.details ?? (draft && {reasoning: f.body, suggested_fix: f.suggestion});
-    node.append(heading, prose(comment), actions(comment, evidence));
+    node.append(heading, prose(f.comment), actions(f.comment, f.details));
     if (revision && f.path) {
       const link = el('a', 'ar-body', f.path + (range ? `:${range}` : ''));
       const lines = f.line ? `#L${f.start_line ?? f.line}` + (f.start_line ? `-L${f.line}` : '') : '';

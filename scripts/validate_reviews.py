@@ -33,7 +33,6 @@ def validate(path, validator):
                 errors.append(f"{path.name}: {error}")
     if errors:
         raise ValueError("\n".join(errors))
-    return review["version"]
 
 
 def review_errors(review, stem, meta, body):
@@ -82,10 +81,6 @@ def review_errors(review, stem, meta, body):
                     yield f"{field}.details.{section}: repeats comment"
                 if section == "verification" and text.strip().lower().rstrip(".") == "verified: no":
                     yield f"{field}.details.verification: only repeats metadata"
-        draft = finding.get("suggested_comment")
-        if (review.get("version") == 1 and finding.get("severity") == "nit"
-                and isinstance(draft, str) and not draft.startswith("AI-generated review\n\nNit: ")):
-            yield f"{field}.suggested_comment: missing Nit: prefix"
         start, end = finding.get("start_line"), finding.get("line")
         if isinstance(start, (int, float)) and isinstance(end, (int, float)) and start > end:
             yield f"{field}.start_line: start_line exceeds line"
@@ -96,27 +91,24 @@ def main(directory):
     Draft202012Validator.check_schema(schema)
     validator = Draft202012Validator(schema, format_checker=FormatChecker())
     stems = {p.stem for p in directory.glob("*.md")} | {p.stem for p in directory.glob("json/*.json")}
-    versions = {1: 0, 2: 0}
     invalid = 0
     for stem in sorted(stems):
         path = directory / "json" / f"{stem}.json"
         try:
-            version = validate(path, validator)
+            validate(path, validator)
         except ValueError as error:
             invalid += 1
             print(error, file=sys.stderr)
         else:
-            versions[version] += 1
             print(f"Validated {path.name}")
 
     total = len(stems)
-    progress = versions[2] / total if total else 0
     if summary := os.getenv("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as output:
             print("## Review validation\n", file=output)
-            print("| Total reviews | Schema v1 | Schema v2 | Invalid | Migration progress |", file=output)
-            print("| ---: | ---: | ---: | ---: | ---: |", file=output)
-            print(f"| {total} | {versions[1]} | {versions[2]} | {invalid} | {progress:.2%} |", file=output)
+            print("| Total reviews | Valid | Invalid |", file=output)
+            print("| ---: | ---: | ---: |", file=output)
+            print(f"| {total} | {total - invalid} | {invalid} |", file=output)
     return int(invalid > 0)
 
 
