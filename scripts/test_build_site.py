@@ -57,6 +57,7 @@ class ReviewIndexTest(unittest.TestCase):
                      'href="#finding-test"', '<details class="evidence">'):
             self.assertIn(text, page)
         self.assertNotIn('stale', page)
+        self.assertEqual(page.count('AI-generated review'), 1)  # Clipboard only.
         self.assertNotIn('Copy comment', (self.site / '2.html').read_text())
 
     @patch('sys.stderr', new_callable=io.StringIO)
@@ -114,13 +115,17 @@ class ReviewIndexTest(unittest.TestCase):
 
     @patch('ctit.patch_hash', return_value='a' * 64)
     def test_late_run_does_not_change_verdict(self, digest):
-        run = dict(check='check', report='run/test.html', groups={'lib': 3},
+        run = dict(check='check', report='run/pr-1-123-2-ARM64.html', groups={'lib': 3},
                    patch='a' * 64, fp=3, new=1, existing=2, complete=True, warnings=4,
                    new_examples=[dict(project='lib', file='a.cpp', line=42, column=3, message='<warn>')],
                    baseline='base', comparable=1, project_count=1, unclassified=0)
-        self.ctit.return_value = {'1': [run], '4': [run]}
+        previous = dict(run, report='run/pr-1-100-1-ARM64.html', patch='c' * 64)
+        self.ctit.return_value = {'1': [run, previous], '4': [run]}
         self.build('OPEN', 'CLOSED', 'MERGED', 'OPEN')
         text = (self.site / '1.html').read_text()
+        self.assertIn('CTIT-results/run/pr-1-123-2-ARM64.html', text)
+        self.assertIn('github.com/clang-tidy-infra/CTIT/actions/runs/123/attempts/2', text)
+        self.assertIn('CTIT/actions/runs/100/attempts/1', text)
         self.assertIn('1 new · Critical candidates', text)
         self.assertIn('lib/a.cpp:42:3: &lt;warn&gt;', text)
         self.assertIn('2 existing', text)

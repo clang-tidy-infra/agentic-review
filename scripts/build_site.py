@@ -12,6 +12,7 @@ so nested lists, quotes and code fences render as they do on GitHub.
 import argparse
 import html
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -281,6 +282,16 @@ def critical_examples(run):
             + ''.join(items) + '</ul></details>')
 
 
+def ctit_links(run):
+    report = f'<a href="{ctit.SITE}{run["report"]}">{html.escape(run["check"])}</a>'
+    match = re.fullmatch(r'run/pr-\d+-(\d+)-(\d+)-[\w.-]+\.html', run['report'])
+    if not match:
+        return report
+    run_id, attempt = match.groups()
+    url = f'https://github.com/clang-tidy-infra/CTIT/actions/runs/{run_id}/attempts/{attempt}'
+    return f'{report} · <a href="{url}">GitHub Actions ↗</a>'
+
+
 def ctit_summary(runs, current, reviewed):
     if not runs:
         return '', '—', False
@@ -312,10 +323,10 @@ def ctit_summary(runs, current, reviewed):
                             for name, count in r['groups'].items())
         review = ctit.match(r, reviewed)
         examples = critical_examples(r) if matching and r['complete'] else ''
-        articles.append(f'<article><a href="{ctit.SITE}{r["report"]}">{html.escape(r["check"])}</a>'
+        articles.append(f'<article>{ctit_links(r)}'
                         f' · <strong>{labels[-1]}</strong><br>{groups} '
                         f'<div>Current patch at build: {ctit.match(r, current)} · Reviewed patch: {review}</div>{examples}</article>')
-    history = ''.join(f'<li><a href="{ctit.SITE}{r["report"]}">{html.escape(r["check"])}</a>'
+    history = ''.join(f'<li>{ctit_links(r)}'
                       f' · {r["fp"]} AI FP · Current: {ctit.match(r, current)} · Reviewed: {ctit.match(r, reviewed)}</li>'
                       for r in runs if r not in selected)
     heading = 'Check possible false positives' if alert else 'Run details'

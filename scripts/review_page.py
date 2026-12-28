@@ -113,7 +113,7 @@ def render_review(review, body, verdict_badge):
     lines = body.splitlines(keepends=True)
     intro_end = sections[0][0] if sections else len(lines)
     parts = [STYLE, '<main class="review">', md.render(''.join(lines[:intro_end])),
-             verdict_badge, md.render(review['summary'])]
+             verdict_badge, md.render(review['summary'].removeprefix('AI-generated review\n\n'))]
     footer = []
     for i, (start, heading) in enumerate(sections):
         end = sections[i + 1][0] if i + 1 < len(sections) else len(lines)
