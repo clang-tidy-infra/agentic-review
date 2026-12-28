@@ -1,0 +1,25 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 256888,
+  "head_sha": "4d46c7ed7894cf9e00d0d26039b0f6d563af52e9",
+  "patch_sha256": "1464125aee844d3bb9c21767b7f25d39210fdd4d19be785070d353feb2f05f8c",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-28",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\n`modernize-use-integer-sign-comparison` now preserves narrowing conversions and value-changing constant casts, and avoids rewriting comparisons with floating-point casts. The documentation overstates when the check removes widening casts.",
+  "findings": [
+    {
+      "id": "cast-source-types",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.29"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/modernize/use-integer-sign-comparison.md",
+      "side": "RIGHT",
+      "line": 30,
+      "comment": "The rule for same-width and widening casts implies that `(int)a` disappears when `a` is a plain `char`, but `CharOperand` expects the cast to stay. Could you qualify the rule to cover only source types accepted by `std::cmp_*`, since plain `char` and `wchar_t` are integer types too?"
+    }
+  ]
+}

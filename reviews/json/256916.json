@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 256916,
+  "head_sha": "12dc8ca28bf52860f15583bcf9b4a90cb74aca6c",
+  "patch_sha256": "947d4fd2ea75494ecd3dcfff94b156cde5fc4bd59edc159736ac6c785f6572f3",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-28",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThe shared extension helper now consults the configured set even when the filename has no suffix. The regression checks that `misc-use-internal-linkage` skips an extensionless header by default and reports the function when only `hpp` counts as a header.",
+  "findings": []
+}

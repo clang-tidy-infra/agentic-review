@@ -1,0 +1,31 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 256890,
+  "head_sha": "39a5216a2136032485661edf9d5412ce4f40187a",
+  "patch_sha256": "502b8cc059fb50dcdc0a133ebc0dac6f353b40d604621363a7e08009ffd4f7e7",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-28",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\n`performance-unnecessary-value-param` now checks sibling instantiations for mutations before changing a template signature. It still skips explicit specializations, so the proposed fix can leave a specialization that no longer matches its primary template.",
+  "findings": [
+    {
+      "id": "explicit-specialization-signature",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryValueParamCheck.cpp",
+      "side": "RIGHT",
+      "line": 119,
+      "comment": "Skipping `TSK_ExplicitSpecialization` lets a read-only instantiation change the primary template to take `const I&`, leaving an explicit specialization taking `I` ill-formed. Could you withhold the signature fix when an explicit specialization exists and add a regression that keeps the primary declaration unchanged?",
+      "details": {
+        "reasoning": "`handleConstRefFix` checks whether the current function is an explicit specialization. For `inspect<true, Iter>` that guard is false, and the edit changes the shared template source without updating `inspect<false, Iter>`.",
+        "reproducer": "```cpp\nstruct Iter { ~Iter(); };\nvoid read(const Iter &);\ntemplate<bool B, class I> void inspect(I it) { read(it); }\ntemplate<> void inspect<false, Iter>(Iter it) {}\nvoid use(const Iter &i) { inspect<true>(i); }\n```",
+        "verification": "`g++ -std=c++17 -fsyntax-only` accepted the original. Changing only `I it` to `const I& it` in the primary made GCC reject the specialization with `does not match any template declaration`. The edit was manual."
+      }
+    }
+  ]
+}
