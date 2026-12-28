@@ -1,0 +1,50 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 256786,
+  "head_sha": "0cda2338d6eb290ab86fe7f9624bfb10fcd6b820",
+  "patch_sha256": "236f186b408ae7ed472560fa73a91e40dab746f1e2497827281536b9d3722872",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-28",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe check now looks for a move operation on the class performing the copy. For derived-to-base copies, the proposed `std::move` can select a deleted overload or a private move constructor.",
+  "findings": [
+    {
+      "id": "deleted-derived-overload",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryValueParamCheck.cpp",
+      "side": "RIGHT",
+      "start_line": 74,
+      "line": 76,
+      "comment": "A public `B(B&&)` does not make this fix safe: `B(D&&) = delete` wins for `std::move(d)` because it needs no derived-to-base conversion. Could you account for competing overloads on the actual argument type or skip the move fix when one can win, and add a regression test?",
+      "details": {
+        "reasoning": "`hasArgument(0, Arg)` looks through the implicit conversion to `B`. `Copy->getParent()` then selects `B`, and `isMoveConstructor()` excludes `B(D&&)` from consideration. The previous check used `D`, whose user-declared copy constructor suppresses its implicit move constructor.",
+        "reproducer": "```cpp\n#include <utility>\nstruct D;\nstruct B { B(const B&); B(B&&); B(D&&) = delete; };\nstruct D : B { D(const D&); };\nvoid f(D d) { B b(d); }\n```",
+        "verification": "`g++ -std=c++11 -fsyntax-only` accepted the original and rejected `B b(std::move(d));` for use of deleted `B::B(D&&)`. This checks overload resolution independently of clang-tidy."
+      }
+    },
+    {
+      "id": "inaccessible-base-move",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryValueParamCheck.cpp",
+      "side": "RIGHT",
+      "line": 64,
+      "comment": "A private move constructor passes this test, so replacing a public base copy with `std::move(d)` can make valid code ill-formed. Could you require an accessible move before offering the fix and add derived-to-base regression cases for private move construction and assignment?",
+      "details": {
+        "reasoning": "`Derived` declares a copy constructor and has no move constructor, so the old parameter-type test did not suggest moving. The new `Copy->getParent()` selects `Base`, where `Base(Base&&)` is non-trivial and not deleted. Overload resolution prefers it to the public copy before checking access.",
+        "reproducer": "```cpp\n#include <utility>\nstruct Base { Base(const Base&); private: Base(Base&&); };\nstruct Derived : Base { Derived(const Derived&); };\nvoid f(Derived d) { Base b = d; }\n```",
+        "verification": "`g++ -std=c++11 -fsyntax-only` accepted the original and rejected `Base b = std::move(d);` because `Base::Base(Base&&)` is private. This checks the replacement, not the diagnostic from the PR build."
+      }
+    }
+  ]
+}

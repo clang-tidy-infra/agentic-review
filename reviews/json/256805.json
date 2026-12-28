@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 256805,
+  "head_sha": "22ec54ce6eaffc8f09e508f6d56f2ebe2067aacd",
+  "patch_sha256": "f03ec269e580bbc6d53cdd840f1e6967d933063e59516831b0fdace68341f201",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-28",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nChecking the child namespace’s source locations before extending the chain keeps `library::v1::unsafe` in its original order across the version macros. The regression test checks that both macro calls and the surrounding namespace declarations survive the fix.",
+  "findings": []
+}

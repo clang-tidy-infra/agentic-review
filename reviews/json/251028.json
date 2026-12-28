@@ -2,11 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 251028,
-  "head_sha": "b581a9a29a6b4128d9a3b628e17dc9d7a59773a7",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-15",
+  "head_sha": "b04c3245975fa0fa95c97f8d877ce18c18fca80b",
+  "patch_sha256": "9445a2bda1209f6edcf3699ef642e1391ab954b971a1a9ade49d5173bf3e9b93",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-28",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe PR makes `std::bad_alloc` filtering configurable and models throwing allocation functions in `ExceptionAnalyzer`. The new analysis misses ordinary allocations without a visible `std::bad_alloc` declaration, counts unevaluated allocations and can change diagnostics even with the default setting.",
+  "summary": "AI-generated review\n\n`IgnoreBadAlloc` controls whether allocation failures count as escaping exceptions. The analyzer still counts unevaluated `new` expressions and misses ordinary allocations in files that never declare `std::bad_alloc`.",
   "findings": [
     {
       "id": "unevaluated-new",
@@ -25,23 +26,6 @@
       }
     },
     {
-      "id": "default-typed-handler",
-      "severity": "critical",
-      "category": "Correctness",
-      "rules": [
-        "bug"
-      ],
-      "verified": "no",
-      "path": "clang-tools-extra/clang-tidy/utils/ExceptionAnalyzer.cpp",
-      "side": "RIGHT",
-      "line": 657,
-      "comment": "Despite the release note, the default `IgnoreBadAlloc` setting now warns when a `std::bad_alloc` handler throws an `int` in a `noexcept` function because the analysis reaches the handler before filtering allocation failures. Could you gate the new allocation model on `!IgnoreBadAlloc` before catch matching and test this handler with both settings?",
-      "details": {
-        "reasoning": "`if (Op && canThrow(Op))` registers allocation failures even when `IgnoreBadAlloc` is true. The final filter removes `bad_alloc`, not the escaping `int`.",
-        "reproducer": "With `std::bad_alloc` declared, put `try { new int; } catch (const std::bad_alloc &) { throw 1; }` in a `noexcept` function."
-      }
-    },
-    {
       "id": "missing-bad-alloc-declaration",
       "severity": "critical",
       "category": "Correctness",
@@ -56,6 +40,23 @@
       "details": {
         "reasoning": "`if (const Type *BadAlloc = getStdBadAlloc(Op->getASTContext()))` drops the failure when lookup returns null. Clang does not implicitly declare `std::bad_alloc` for global `operator new`. The mock declaration on line 8 masks this case.",
         "suggested_fix": "Add a separate header-free test with `IgnoreBadAlloc: false` for both an escaping allocation and one caught by `catch (...)`."
+      }
+    },
+    {
+      "id": "default-typed-handler",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/utils/ExceptionAnalyzer.cpp",
+      "side": "RIGHT",
+      "line": 657,
+      "comment": "Should the default `IgnoreBadAlloc: true` still analyze a typed handler reached only through an allocation failure? The escaping `int` is real, but this introduces a warning with the default settings. Please test both settings and document whether ignoring the exception also suppresses this path.",
+      "details": {
+        "reasoning": "`if (Op && canThrow(Op))` registers allocation failures even when `IgnoreBadAlloc` is true. The final filter removes `bad_alloc`, not the escaping `int`.",
+        "reproducer": "With `std::bad_alloc` declared, put `try { new int; } catch (const std::bad_alloc &) { throw 1; }` in a `noexcept` function."
       }
     },
     {
