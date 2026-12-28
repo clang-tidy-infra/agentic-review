@@ -48,6 +48,20 @@ nav { margin-bottom: 16px; font-size: 14px; }
 .ctit summary { cursor: pointer; font-weight: 600; }
 .ctit article { margin-top: 8px; }
 .ctit strong { color: #9a3412; }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; }
+  body { background: #0d1117; color: #f0f6fc; }
+  a { color: #79c0ff; }
+  th, td, blockquote { border-color: #3d444d; }
+  th, pre, .ctit { background: #161b22; }
+  code { background: #262c36; }
+  pre code { background: transparent; }
+  blockquote { color: #b1bac4; }
+  .APPROVE { background: #123820; color: #7ee787; }
+  .COMMENT, .ctit.alert { background: #352a14; color: #ffdf8b; }
+  .REQUEST-CHANGES { background: #481c24; color: #ffa198; }
+  .ctit strong { color: #ffb86c; }
+}
 """
 
 REVIEW_TABLE = r"""
@@ -84,6 +98,15 @@ th button:hover, th[aria-sort] button { color: #0969da; }
 th button::after { content: ' ↕'; color: #57606a; }
 th[aria-sort=ascending] button::after { content: ' ↑'; color: inherit; }
 th[aria-sort=descending] button::after { content: ' ↓'; color: inherit; }
+@media (prefers-color-scheme: dark) {
+  .lists { border-color: #3d444d; }
+  .lists a:hover { background: #21262d; }
+  .search input[type=search] { background: #0d1117; color: inherit; border-color: #6e7681; }
+  .search input::placeholder, .search output, th button::after { color: #b1bac4; }
+  .fp span { background: #e6edf3; color: #0d1117; }
+  .reviews [data-fp=yes] td:nth-child(4) a { color: #ffdf8b; }
+  th button:hover, th[aria-sort] button { color: #79c0ff; }
+}
 </style>
 <nav class="lists" aria-label="Review lists">
   <a href="index.html"{open}>Open PRs</a>
