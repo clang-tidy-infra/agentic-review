@@ -50,10 +50,19 @@ nav { margin-bottom: 16px; font-size: 14px; }
 .ctit strong { color: #9a3412; }
 """
 
-REVIEW_TABLE = """
+REVIEW_TABLE = r"""
 <style>
+.lists { display: flex; gap: 4px; border-bottom: 1px solid #d0d7de; margin-top: 24px; }
+.lists a { padding: 8px 14px; color: inherit; border-bottom: 2px solid transparent; }
+.lists a[aria-current] { border-color: #fd8c73; font-weight: 600; }
+.lists a:hover { background: #f6f8fa; text-decoration: none; }
 .search { margin-bottom: 16px; }
-.search label { margin-left: 10px; cursor: pointer; }
+.search label { margin-left: 12px; cursor: pointer; white-space: nowrap; }
+.fp { position: relative; }
+.fp span { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%); width: 236px; white-space: normal; padding: 8px 12px;
+  color: white; background: #25292e; font-size: 13px; border-radius: 6px; }
+.fp:hover span, .fp:has(:focus-visible) span { display: block; }
 .search input[type=search] { width: min(100%, 380px); padding: 8px 12px; font: inherit;
                 border: 1px solid #8c959f; border-radius: 6px; }
 .search output { margin-left: 10px; color: #57606a; font-size: 14px; }
@@ -62,7 +71,9 @@ REVIEW_TABLE = """
 .reviews th:nth-child(4) { width: 10em; }
 .reviews td:nth-child(4) { font-size: 13px; }
 .reviews [data-fp=yes] td:nth-child(4) a { color: #805000; font-weight: 600; }
-.reviews th:first-child { width: 5em; }
+.reviews th:first-child { width: 6em; }
+.reviews td:first-child a::after { content: ' ↗'; font-size: 12px; }
+.reviews td:nth-child(2) a { display: block; }
 .reviews th:nth-child(3) { width: 10em; }
 .reviews th:last-child { width: 8em; }
 .reviews td:nth-child(2) { overflow-wrap: anywhere; }
@@ -74,43 +85,67 @@ th button::after { content: ' ↕'; color: #57606a; }
 th[aria-sort=ascending] button::after { content: ' ↑'; color: inherit; }
 th[aria-sort=descending] button::after { content: ' ↓'; color: inherit; }
 </style>
+<nav class="lists" aria-label="Review lists">
+  <a href="index.html"{open}>Open PRs</a>
+  <a href="archive.html"{archive}>All reviews</a>
+</nav>
 <div class="search" hidden>
-  <input type="search" aria-label="Search by PR number or title"
-         placeholder="Search by PR number or title">
-  <label><input type="checkbox"> Has AI FP</label>
+  <input type="search" aria-label="Search by PR number, title or GitHub URL"
+         placeholder="Search by PR number, title or GitHub URL">
+  {review_filter}
+  <label class="fp"><input type="checkbox" id="fp" aria-describedby="fp-help"> Has AI FP
+    <span role="tooltip" id="fp-help">AI flagged possible false positives in CTIT. Excludes outdated runs.</span>
+  </label>
   <output></output>
 </div>
 <div class="reviews">
 <table>
-  <thead><tr><th>PR</th><th>Title</th><th>Verdict</th><th>CTIT</th>
+  <thead><tr><th>GitHub</th><th>Review / CTIT report</th><th>Verdict</th><th>CTIT</th>
     <th aria-sort="descending">Last update</th></tr></thead>
   <tbody>{rows}</tbody>
 </table>
 </div>
 <script type="module">
 const search = document.querySelector('.search');
-const input = search.querySelector('input');
-const fp = search.querySelector('[type=checkbox]');
+const input = search.querySelector('[type=search]');
+const fp = document.querySelector('#fp');
+const reviewed = document.querySelector('#reviewed');
+const otherList = document.querySelector('.lists a:not([aria-current])');
+const params = new URLSearchParams(location.search);
+input.value = params.get('q') || '';
+fp.checked = params.has('fp');
+if (reviewed) reviewed.checked = params.has('reviewed');
 const table = document.querySelector('.reviews table');
 const body = table.tBodies[0];
 const rows = Array.from(body.rows);
 
 function filterReviews() {
-  const query = input.value.trim().toLowerCase();
+  const text = input.value.trim();
+  const url = text.match(/^https?:\/\/github\.com\/llvm\/llvm-project\/pull\/(\d+)(?:[/?#]|$)/i);
+  const query = text.toLowerCase();
   let matches = 0;
   for (const row of rows) {
+    const number = row.cells[0].textContent;
+    const found = url ? number === '#' + url[1] : number.includes(query) ||
+                  row.cells[1].textContent.toLowerCase().includes(query);
     row.hidden = (fp.checked && row.dataset.fp !== 'yes') ||
-                 (!row.cells[0].textContent.includes(query) &&
-                  !row.cells[1].textContent.toLowerCase().includes(query));
+                 (reviewed?.checked && !row.querySelector('.verdict')) || !found;
     if (!row.hidden) matches++;
   }
-  search.querySelector('output').textContent = !query && !fp.checked ? '' :
+  search.querySelector('output').textContent = !query && !fp.checked && !reviewed?.checked ? '' :
     matches ? `${matches} of ${rows.length}` : 'No matching PRs';
+  const next = new URL(otherList.href);
+  next.search = '';
+  if (text) next.searchParams.set('q', url ? url[1] : text);
+  if (fp.checked) next.searchParams.set('fp', '1');
+  if (reviewed?.checked ?? params.has('reviewed')) next.searchParams.set('reviewed', '1');
+  otherList.href = next.href;
 }
 
 search.hidden = false;
 input.addEventListener('input', filterReviews);
 fp.addEventListener('change', filterReviews);
+reviewed?.addEventListener('change', filterReviews);
 filterReviews();
 
 const collator = new Intl.Collator('en', {numeric: true});
@@ -134,6 +169,15 @@ for (const column of [0, 2, 4]) {
 }
 </script>
 """
+
+
+def review_table(rows, *, archive):
+    current = ' aria-current="page"'
+    review_filter = '<label><input type="checkbox" id="reviewed"> Has review</label>'
+    return (REVIEW_TABLE.replace('{open}', '' if archive else current)
+            .replace('{archive}', current if archive else '')
+            .replace('{review_filter}', '' if archive else review_filter)
+            .replace('{rows}', ''.join(rows)))
 
 
 def load(path):
@@ -295,8 +339,8 @@ def main():
         (out / f"{number}.html").write_text(
             page(f"#{number} {title}", nav + panel + content))
         row = (
-            f'<tr data-fp="{"yes" if alert else "no"}"><td><a href="{meta["url"]}">#{number}</a></td>'
-            f'<td><a href="{number}.html">{html.escape(title)}</a></td>'
+            f'<tr data-fp="{"yes" if alert else "no"}"><td><a href="{meta["url"]}" title="Open PR on GitHub">#{number}</a></td>'
+            f'<td><a href="{number}.html" title="{"Read review" if body else "View CTIT results"}">{html.escape(title)}</a></td>'
             f'<td>{badge(meta["verdict"]) if body else "No review yet"}</td><td>{cell}</td>'
             f'<td>{meta.get("reviewed_at", "")}</td></tr>')
         if int(number) in opened:
@@ -304,21 +348,15 @@ def main():
         if body:
             archive.append(row)
 
-    (out / "archive.html").write_text(page("All clang-tidy reviews", (
-        '<nav><a href="index.html">&larr; Open PRs</a></nav>'
-        '<h1>All clang-tidy reviews</h1>'
-        f'<p>{len(archive)} reviews, including closed and merged PRs.</p>'
-        + REVIEW_TABLE.replace("{rows}", "".join(archive)))))
-
-    (out / "index.html").write_text(page("clang-tidy PR reviews", (
+    intro = (
         "<h1>clang-tidy PR reviews</h1>"
         "<h2>Add the review button to GitHub</h2>"
         '<p>Install <a href="https://violentmonkey.github.io/get-it/">Violentmonkey</a>, '
         f'then <a href="{USERSCRIPT.name}">install the userscript</a>.</p>'
         "<p>On a reviewed PR, click <b>AI Review</b> under the title for the full review "
-        "or open <b>Files changed</b> to read comments next to the code.</p>"
-        '<p><a href="archive.html">All reviews</a></p>'
-        + REVIEW_TABLE.replace("{rows}", "".join(rows)))))
+        "or open <b>Files changed</b> to read comments next to the code.</p>")
+    (out / "index.html").write_text(page("clang-tidy PR reviews", intro + review_table(rows, archive=False)))
+    (out / "archive.html").write_text(page("All clang-tidy reviews", intro + review_table(archive, archive=True)))
 
     # Read by the userscript to find which PRs have a review.
     (out / "reviews.json").write_text(json.dumps([
