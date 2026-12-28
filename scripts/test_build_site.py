@@ -24,7 +24,9 @@ class ReviewIndexTest(unittest.TestCase):
             (self.root / f'reviews/{pr}.md').write_text(
                 f'---\npr: {pr}\ntitle: Review {pr}\nurl: https://example.org/{pr}\n'
                 'verdict: APPROVE\nhead_sha: abc\nreviewed_at: 2020-01-01\n---\nBody')
-            (self.root / f'reviews/json/{pr}.json').write_text(json.dumps({'pr': pr}))
+            (self.root / f'reviews/json/{pr}.json').write_text(json.dumps(dict(
+                version=2, pr=pr, head_sha='abc', verdict='APPROVE',
+                summary='AI-generated review\n\nLooks good.', findings=[])))
 
     def build(self, *states, errors=None):
         repository = {f'p{i}': {'state': state} if state else None
@@ -36,6 +38,26 @@ class ReviewIndexTest(unittest.TestCase):
                 patch('sys.argv', ['build_site.py']), \
                 patch('subprocess.check_output', side_effect=[response]):
             build_site.main()
+
+    def test_review_cards_use_json_and_keep_markdown_context(self):
+        with (self.root / 'reviews/1.md').open('a') as f:
+            f.write('\n## Summary\nstale summary\n## Since last review\nFixed one.\n'
+                    '## Suggestions\nstale comment\n## Evidence\nTest log\n## Verdict: COMMENT\nReason')
+        path = self.root / 'reviews/json/1.json'
+        review = json.loads(path.read_text())
+        review['verdict'] = 'COMMENT'
+        review['findings'] = [dict(id='test', severity='suggestion', category='Impl',
+                                   rules=['style'], path='src/a.cpp', start_line=3, line=5, side='RIGHT',
+                                   comment='Use `a`.', details={'reproducer': '```cpp\na < b;\n```'})]
+        path.write_text(json.dumps(review))
+        self.build('OPEN', 'OPEN', 'OPEN')
+        page = (self.site / '1.html').read_text()
+        for text in ('Looks good.', 'Fixed one.', 'Test log', 'Reason', 'Use <code>a</code>.',
+                     'AI-generated review\n\nUse `a`.', 'a &lt; b;', 'blob/abc/src/a.cpp#L3-L5',
+                     'href="#finding-test"', '<details class="evidence">'):
+            self.assertIn(text, page)
+        self.assertNotIn('stale', page)
+        self.assertNotIn('Copy comment', (self.site / '2.html').read_text())
 
     @patch('sys.stderr', new_callable=io.StringIO)
     @patch('ctit.patch_hash', return_value=None)

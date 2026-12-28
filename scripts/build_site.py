@@ -18,9 +18,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from markdown_it import MarkdownIt
-
 import ctit
+from review_page import render_review
 
 ROOT = Path(__file__).resolve().parent.parent
 USERSCRIPT = ROOT / "userscript" / "agentic-review.user.js"
@@ -354,10 +353,13 @@ def main():
         number, title = meta["pr"], meta["title"]
         panel, label, alert = ctit_summary(index.get(number), current.get(number), meta.get('patch_sha256'))
         cell = f'<a href="{number}.html#ctit">{label}</a>' if panel else '—'
-        content = MarkdownIt("commonmark").enable("table").render(body)
-        if not body:
+        if body:
+            review = json.loads((ROOT / f'reviews/json/{number}.json').read_text())
+            content = render_review(review, body, badge(review['verdict']))
+        else:
             content = f'<h1>PR #{number}: {html.escape(title)}</h1><p>No review yet.</p>'
         nav = (f'<nav><a href="index.html">&larr; Open PRs</a> &middot; '
+               '<a href="archive.html">All reviews</a> &middot; '
                f'<a href="{meta["url"]}">PR #{number} on GitHub</a></nav>')
         (out / f"{number}.html").write_text(
             page(f"#{number} {title}", nav + panel + content))
