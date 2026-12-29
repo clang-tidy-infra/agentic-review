@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257063,
-  "head_sha": "9212ffda4abe33d0cec7087bdd7967c016e6c16b",
-  "patch_sha256": "7d9f333ad2430bc9c55d534128e62445f823f4fd5eae984f9904c7fcb131708f",
+  "head_sha": "8d117b2dc42a94ab4da5244c6585099d85feeea4",
+  "patch_sha256": "9fc6f57991aa826c3d2a435d652b4ed721d0753813400102cb4c5455212b46a2",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2026-12-29",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`cppcoreguidelines-prefer-member-initializer` now keeps a direct read after a mutating member call. A later assignment that reads the saved value can still move ahead of its producer, and an explicit cast to `void` hides the call from the new guard.",
+  "summary": "AI-generated review\n\n`cppcoreguidelines-prefer-member-initializer` now protects direct reads after non-const member calls and calls that take fields by non-const reference. The fix can still move a chained read before the assignment it depends on, and an explicit cast to `void` still hides the call.",
   "findings": [
     {
       "id": "chained-field-read",
@@ -20,12 +20,12 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/PreferMemberInitializerCheck.cpp",
       "side": "RIGHT",
-      "line": 235,
+      "line": 60,
       "comment": "Keeping `saved = counter.get();` in the body while moving `copy = saved;` to `copy(saved)` reads the old value of `saved` or even an uninitialized `int`. Could you mark the destination of a blocked assignment as modified for subsequent reads and extend `Snapshot` to keep both assignments in the body?",
       "details": {
-        "reasoning": "`ModifiedFields` contains `counter`. The check records `HasDependence` for `saved` only in `AssignedFields`. When checking `copy`, the matcher accepts `saved` because it precedes `copy` and is absent from `ModifiedFields`.",
+        "reasoning": "`counter` gets `ModifiedByCall`, but `saved` gets `HasDependence`. The matcher rejects only later or same-index fields and those marked `ModifiedByCall`, so the earlier `saved` passes when checking `copy`.",
         "reproducer": "```cpp\nstruct Counter {\n  int value = 0;\n  void set(int x) { value = x; }\n  int get() const { return value; }\n};\nstruct Snapshot {\n  Counter counter;\n  int saved = -1;\n  int copy;\n  Snapshot(int x) {\n    counter.set(x);\n    saved = counter.get();\n    copy = saved;\n  }\n};\n```",
-        "verification": "With `g++ -std=c++17`, `Snapshot(42)` yielded `42 42` for `saved` and `copy`. Manually moving only the last assignment to `copy(saved)` yielded `42 -1`. I traced the edit in the reviewed source without running a PR build."
+        "verification": "I also tested the new reference path with a free function `void set(Counter &c) { c.set(42); }` and `set(counter);` in a default constructor. With `g++ -std=c++17`, the original printed `42 42` for `saved` and `copy`, while manually moving just the last assignment to `copy(saved)` printed `42 -1`. I traced the proposed edit in source without a PR build."
       }
     },
     {
@@ -39,10 +39,10 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/PreferMemberInitializerCheck.cpp",
       "side": "RIGHT",
-      "line": 67,
+      "line": 71,
       "comment": "An explicit discard such as `(void)counter.set(x);` still lets the check move `saved = counter.get();` before the call. Could you unwrap explicit casts to `void` and test that only `direct = x;` moves in this variant of `Snapshot`?",
       "details": {
-        "reasoning": "`IgnoreParenImpCasts()` leaves the explicit cast in place, so `dyn_cast<CXXMemberCallExpr>` fails and the check never records `counter`. This is a remaining gap in the fix."
+        "reasoning": "`IgnoreParenImpCasts()` leaves the explicit cast in place, so `dyn_cast<CallExpr>` fails before either receiver or argument tracking runs. The same applies to `(void)set(counter);` in `FunctionCall`."
       }
     }
   ]

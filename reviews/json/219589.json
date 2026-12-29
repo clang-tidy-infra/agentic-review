@@ -1,0 +1,77 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 219589,
+  "head_sha": "c085ef81c7734e7b98ab72c6cc118045c1b9edf0",
+  "patch_sha256": "87378ed53883972068e65ca46d03590abbd61c5dc428353f595753ea39e1f2e5",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-29",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\n`readability-block-size` adds configurable line limits for branches and loops. It can count part of the next branch against an `if` and report billions of lines for a one-line loop with a macro body. Range-based loops also escape the documented `for` limit.",
+  "findings": [
+    {
+      "id": "branch-boundaries",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug", "5.3"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/BlockSizeCheck.cpp",
+      "side": "RIGHT",
+      "line": 53,
+      "comment": "When `else` and its opening brace start on separate lines, the check counts both lines against the preceding `if` and misses the `else` keyword in the second count. Could you end the first span at `getThen()->getEndLoc()`, start the second at `getElseLoc()` and test this layout?",
+      "details": {
+        "reasoning": "`ElseBlk->getBeginLoc()` points to the opening brace here. The tests use `} else {` or `} else if` on one line, where the two boundaries happen to coincide.",
+        "reproducer": "With `IfLineCountThreshold: 3`, the `if` spans three lines and the `else` spans four. The current arithmetic gives five and three, reversing which branch warns.\n\n```cpp\nvoid f(bool b) {\n  if (b) {\n    f(false);\n  }\n  else\n  {\n    f(true);\n  }\n}\n```"
+      }
+    },
+    {
+      "id": "macro-line-underflow",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": ["bug", "3.29"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/BlockSizeCheck.cpp",
+      "side": "RIGHT",
+      "line": 101,
+      "comment": "A macro body can put the spelling of the closing brace before the loop, so `LastLine - FirstLine + 1` wraps and warns on a one-line loop. Could you use a shared span calculation for all branches and loops that checks expansion locations are ordered and in the same file, and add a macro regression?",
+      "details": {
+        "reproducer": "```cpp\n#define BODY {}\nvoid f(bool b) {\n  while (b) BODY\n}\n```",
+        "verification": "The loop starts on line 3 and the closing brace spells on line 1. With 32-bit unsigned arithmetic the result is 4,294,967,295. I checked the input syntax with `g++ -std=c++17` and traced the locations statically."
+      }
+    },
+    {
+      "id": "range-based-for",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": ["bug", "5.22"],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/readability/BlockSizeCheck.cpp",
+      "side": "RIGHT",
+      "line": 39,
+      "comment": "`forStmt()` misses C++ range-based loops, although `ForLineCountThreshold` describes `for` loops generally. Could you handle `cxxForRangeStmt()` with the same limit and test a range loop just over the threshold?",
+      "details": {
+        "reproducer": "With `ForLineCountThreshold: 2`, this three-line loop should warn at `for`.\n\n```cpp\nvoid clear(int (&a)[2]) {\n  for (int &x : a) {\n    x = 0;\n  }\n}\n```"
+      }
+    },
+    {
+      "id": "header-scope",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": ["7.7", "12.3"],
+      "path": "clang-tools-extra/clang-tidy/readability/BlockSizeCheck.h",
+      "side": "RIGHT",
+      "line": 16,
+      "comment": "Nit: Could you mention `else`, `for` and `while` in the header summary? `Warns about large if blocks` leaves out the other constructs the check diagnoses."
+    },
+    {
+      "id": "registration-order",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": ["12.4"],
+      "path": "clang-tools-extra/clang-tidy/readability/ReadabilityTidyModule.cpp",
+      "side": "RIGHT",
+      "line": 121,
+      "comment": "Nit: Could you move the registration and the `CMakeLists.txt` entry before `BracesAroundStatementsCheck` to match the alphabetical placement of the include?"
+    }
+  ]
+}
