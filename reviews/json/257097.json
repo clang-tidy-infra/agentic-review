@@ -1,0 +1,26 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 257097,
+  "head_sha": "3773d520e6b3e1ddf8dd715c239b4fb0548624b2",
+  "patch_sha256": "04bb62290c96889a08e2fedda717df4875d92495b03467996f0e0ff80370013a",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-29",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\nThe move to `llvm::getAsDouble` preserves how `modernize-use-std-numbers` parses `DiffThreshold`, including zero and the fallback for invalid input. The new helper's documentation leaves callers guessing whether an out-of-range value produces an empty optional.",
+  "findings": [
+    {
+      "id": "inexact-range-results",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": ["6.29"],
+      "path": "llvm/include/llvm/ADT/APFloat.h",
+      "side": "RIGHT",
+      "line": 1882,
+      "comment": "Could you document that the default `AllowInexact` accepts overflow to infinity and underflow to zero? The new tests expect values in both cases, so callers cannot rely on an empty optional to detect range errors.",
+      "details": {
+        "reasoning": "The helper accepts any nonzero status containing `opInexact` when `AllowInexact` is true. `APFloatTest` expects infinity for `1.8e308` and zero for `0x0.0000000000001P-1023` in that mode."
+      }
+    }
+  ]
+}
