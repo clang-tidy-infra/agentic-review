@@ -2,29 +2,13 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 252903,
-  "head_sha": "2e3a1cbb4e48520f8db97468be0d74a300af4c16",
-  "patch_sha256": "0c2da1a94d4c3bbd816994d9d9a57200f44da9db0a0946618cc094ef0d0a8f1f",
-  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
-  "reviewed_at": "2026-12-23",
-  "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`readability-isolate-declaration` now checks both type and value names before splitting a declaration. It can still miss a hidden second template argument and produce invalid C++.",
+  "head_sha": "ba73d3f1b27ed266b23f99ebc728e9cf4dc079c2",
+  "patch_sha256": "bc5413fff0c536e28ec1857f94a2d5c19699d64ff8c94152f2fb41ce08be5524",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-29",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\n`readability-isolate-declaration` now searches the shared type for each variable name before splitting a declaration. The guard also suppresses some safe splits, and the release note describes only value names.",
   "findings": [
-    {
-      "id": "second-alias-hidden",
-      "severity": "critical",
-      "category": "Correctness",
-      "rules": ["bug"],
-      "verified": "no",
-      "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
-      "side": "RIGHT",
-      "start_line": 35,
-      "line": 36,
-      "comment": "`optionally(hasDescendant(typeLoc(loc(qualType(` binds only one nested type as `ref_type_inner`, so the first variable can hide another alias in the next declaration. Could you collect all references in the shared type before emitting one fix and add a two-alias regression expecting a warning and unchanged text?",
-      "details": {
-        "reproducer": "With `template<class, class> struct Pair {}; using A = int; using B = long;` and `void f() { Pair<A,B> B, other; }`, the matcher can bind `A` and miss `B`. In `Pair<A,B> B; Pair<A,B> other;` the second template argument now names a variable.",
-        "verification": "G++ in C++14 mode accepted the original and rejected the predicted split with a type/value mismatch. CTIT covered an older patch. No clang-tidy build of this head was available."
-      }
-    },
     {
       "id": "last-declarator",
       "severity": "suggestion",
@@ -32,11 +16,12 @@
       "rules": ["3.27"],
       "path": "clang-tools-extra/clang-tidy/readability/IsolateDeclarationCheck.cpp",
       "side": "RIGHT",
-      "line": 64,
-      "comment": "`llvm::any_of(WholeDecl->decls(), [RefName](Decl *D) {` compares every declarator by bare name, blocking safe splits. Could you limit the guard to names that earlier declarators can actually hide and test that both safe splits still happen?",
+      "start_line": 56,
+      "line": 67,
+      "comment": "The guard compares every declarator by bare name, so it suppresses safe splits when only the last declarator matches or the type is namespace-qualified. Could you check only names that earlier declarators can actually hide and test both safe splits?",
       "details": {
         "reproducer": "With an outer `using A = int;`, `A first, A;` can become `A first; A A;` because the alias is no longer needed. In `ns::A A, other;` the local variable cannot hide the qualified type either.",
-        "verification": "Both forms of the last-declarator example compiled."
+        "verification": "G++ accepted both examples before and after splitting in C++14 mode."
       }
     },
     {

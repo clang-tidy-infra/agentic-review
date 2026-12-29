@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "pr": 214659,
+  "head_sha": "53691852a0b195b8d681375e0967bbe051f85c4b",
+  "patch_sha256": "f7faff682419203ba06f99876587a15f5abebaeaee3b1108d70f63036bbf6d10",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-29",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThe documentation now distinguishes classes with virtual functions from classes used as public bases. This explains why public derivation alone does not trigger `cppcoreguidelines-virtual-class-destructor`.",
+  "findings": []
+}
