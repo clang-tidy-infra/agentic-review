@@ -2,11 +2,11 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 256111,
-  "head_sha": "2ce59347eca6412ca5de45d6d172158b7cc2b6f1",
-  "patch_sha256": "a7f20c1be0de814d72d68bedb9c628f9507f1e06bde435c32f929953ed1349bf",
+  "head_sha": "485b9cfa2f27d7320ac181b5a00a7fe0158a61a2",
+  "patch_sha256": "ecbba320fd156b05ba8a2e43b798c412bd553ebd92125be53d6c21619d5cce29",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2026-12-28",
+  "reviewed_at": "2026-12-29",
   "verdict": "APPROVE",
-  "summary": "AI-generated review\n\n`bugprone-unchecked-expected-access` now understands GoogleTest’s fatal `ASSERT_TRUE` and `ASSERT_FALSE` checks. The shared transfer helpers check the actual storage type before reading assertion state, so the previous crash path is closed.",
+  "summary": "AI-generated review\n\n`bugprone-unchecked-expected-access` uses GoogleTest’s fatal `ASSERT_TRUE` and `ASSERT_FALSE` to track whether an expected object holds a value. The tests distinguish these assertions from nonfatal expectations, which allow execution to continue after failure.",
   "findings": []
 }

@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257097,
-  "head_sha": "3773d520e6b3e1ddf8dd715c239b4fb0548624b2",
-  "patch_sha256": "04bb62290c96889a08e2fedda717df4875d92495b03467996f0e0ff80370013a",
+  "head_sha": "e91af60bdd2c5282a723a689ae27b1d4923244a4",
+  "patch_sha256": "06e2d2d8be483a80dc64b10dacc66bb023648e3fa2eb4df112c7373bfa0b28e5",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2026-12-29",
   "verdict": "COMMENT",
-  "summary": "AI-generated review\n\nThe move to `llvm::getAsDouble` preserves how `modernize-use-std-numbers` parses `DiffThreshold`, including zero and the fallback for invalid input. The new helper's documentation leaves callers guessing whether an out-of-range value produces an empty optional.",
+  "summary": "AI-generated review\n\n`modernize-use-std-numbers` still accepts a zero `DiffThreshold` and falls back to `0.001` on invalid input after the move to `llvm::getAsDouble`. The helper’s documentation still leaves the default behavior on overflow and underflow unclear.",
   "findings": [
     {
       "id": "inexact-range-results",
