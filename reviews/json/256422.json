@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 256422,
-  "head_sha": "de272f4fae6441af11dabc36d5ddc5da6eac536f",
-  "patch_sha256": "40a86482db353516073c71d58ffd862a8eae4134212af82d67230ae05099262c",
+  "head_sha": "63b95c5ff4428b263e0019699683b7ff607247a2",
+  "patch_sha256": "dc49cd2c718850fb268d2cca10c7c3fb50b3c67d5f9c3bd6f2d551df1fc81af5",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2026-12-30",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe check reconstructs enum values inside templates and skips enums without definitions. It can still report conflicting counts for value-dependent aliases, and truncating wide values can produce a warning for a correctly tagged union.",
+  "summary": "AI-generated review\n\nThe check now consults the template definition when an instantiated scoped enum has no enumerators yet. It still merges distinct wide values and can report conflicting tag counts for a template and its specialization.",
   "findings": [
     {
       "id": "dependent-enum-value-truncation",
@@ -56,7 +56,7 @@
       "path": "clang-tools-extra/clang-tidy/bugprone/TaggedUnionMemberCountCheck.cpp",
       "side": "RIGHT",
       "line": 205,
-      "comment": "The check page promises distinct-value counting, but unevaluable initializers trigger name counting and bypass both the counter heuristic and strict-mode excess-tag warnings. Please document that fallback and the skip for incomplete enums, and correct the PR description’s claim that strict mode skips every template enum."
+      "comment": "The check page promises distinct-value counting, but when a template initializer cannot be evaluated, the check counts names and skips both the counter heuristic and strict-mode excess-tag warnings. Please document that fallback and explain that the check skips an enum if neither it nor its template pattern supplies a definition."
     }
   ]
 }

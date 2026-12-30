@@ -2,13 +2,48 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257063,
-  "head_sha": "151afde239a5c01d8475da678608b388ea9ad6cc",
-  "patch_sha256": "93d9fb04d7547b7c7b215569c982c0c79db2ff4a6340250d76569cbd6b303f7a",
+  "head_sha": "35796f9dfb732b01d0dcc9b52f54b9f27e4481ff",
+  "patch_sha256": "cff5ca4b775b3b87619f1f3a556fc15b948bdd564566fb603db2df7a1c3285dc",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2026-12-30",
-  "verdict": "COMMENT",
-  "summary": "AI-generated review\n\n`cppcoreguidelines-prefer-member-initializer` now keeps dependent reads in the constructor body when the preceding assignment cannot move. An explicit cast to `void` still hides a modifying call from the check.",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe check tracks fields modified by standalone calls and protects direct chains of assignments. A chain through a local variable or `(*this).saved` can still move a read before the write it depends on.",
   "findings": [
+    {
+      "id": "rejected-assignment-chain",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/PreferMemberInitializerCheck.cpp",
+      "side": "RIGHT",
+      "line": 252,
+      "comment": "A constructor-local temporary breaks the dependency chain: `saved = tmp;` stays in the body but `copy = saved;` can move ahead of it. Could you mark the destination immovable whenever a body assignment cannot advance or its fix is invalid, and test both the local and macro cases?",
+      "details": {
+        "reasoning": "The set contains `counter` but neither operand of `saved = tmp;`. The local reference triggers `HasDependence`, and the loop continues without recording `saved`. Its index precedes `copy`, so the next assignment passes both checks. The previous head propagated rejected body assignments and invalid fixes to later reads.",
+        "reproducer": "With the test’s `Counter`, use these members and constructor in `Snapshot`:\n\n```cpp\nCounter counter;\nint saved = 0, copy;\nSnapshot(int x) {\n  counter.set(x);\n  int tmp = counter.get();\n  saved = tmp;\n  copy = saved;\n}\n```",
+        "verification": "G++ in C++17 mode produced 42 for `Snapshot(42).copy` and 0 after manually moving the last assignment to `copy(saved)`. I traced the proposed edit statically."
+      }
+    },
+    {
+      "id": "dereferenced-this-read",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/PreferMemberInitializerCheck.cpp",
+      "side": "RIGHT",
+      "line": 41,
+      "comment": "In `Snapshot`, spelling the final read `copy = (*this).saved;` lets it move even though `saved = counter.get();` stays in the body. Could you recognize dereferenced `this` as the same receiver and test that this spelling keeps both assignments in place?",
+      "details": {
+        "reasoning": "Stripping parentheses and implicit casts leaves a unary dereference as the base of `saved`. `getFieldOnThis` rejects it before consulting the set. With the test’s uninitialized `saved`, the moved initializer reads an indeterminate value.",
+        "verification": "I initialized `saved` to 7 to make the difference observable. With G++ in C++17 mode, `Snapshot(42).copy` changed from 42 to 7 after manually moving the read to `copy((*this).saved)`."
+      }
+    },
     {
       "id": "discarded-member-call",
       "severity": "suggestion",
@@ -20,7 +55,7 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/PreferMemberInitializerCheck.cpp",
       "side": "RIGHT",
-      "line": 64,
+      "line": 80,
       "comment": "An explicit discard such as `(void)counter.set(x);` still lets the check move `saved = counter.get();` before the call. Could you unwrap explicit casts to `void` and test that only `direct = x;` moves in this variant of `Snapshot`?",
       "details": {
         "reasoning": "`E->IgnoreParenImpCasts()->IgnoreImplicit()` leaves the explicit cast in place, so `dyn_cast<CallExpr>` fails before receiver or argument tracking runs. This also affects `(void)set(counter);` in `FunctionCall`.",
