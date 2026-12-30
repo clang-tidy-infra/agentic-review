@@ -2,11 +2,11 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 256111,
-  "head_sha": "485b9cfa2f27d7320ac181b5a00a7fe0158a61a2",
+  "head_sha": "4f72e98f93745d0978711cdf4b0956663e7722cb",
   "patch_sha256": "ecbba320fd156b05ba8a2e43b798c412bd553ebd92125be53d6c21619d5cce29",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2026-12-29",
+  "reviewed_at": "2026-12-30",
   "verdict": "APPROVE",
-  "summary": "AI-generated review\n\n`bugprone-unchecked-expected-access` uses GoogleTest’s fatal `ASSERT_TRUE` and `ASSERT_FALSE` to track whether an expected object holds a value. The tests distinguish these assertions from nonfatal expectations, which allow execution to continue after failure.",
+  "summary": "AI-generated review\n\n`bugprone-unchecked-expected-access` now learns whether an expected object holds a value after GoogleTest’s fatal `ASSERT_TRUE` and `ASSERT_FALSE`. The shared model preserves warnings after nonfatal expectations, where execution can continue on failure.",
   "findings": []
 }
