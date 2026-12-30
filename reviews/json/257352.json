@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "pr": 257352,
+  "head_sha": "95abe88964ea42ff0148814d5d1b5de8b161672e",
+  "patch_sha256": "807e84d204e0f45799f8efd494325853d2cfd8afb364aa49808a58a29e9add06",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-30",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe model recognizes inherited BDE accessors, allocator-extended constructors and `bsl::make_unexpected_error`. It can reverse the value and error states when a standard expected stores a BDE error wrapper as its value.",
+  "findings": [
+    {
+      "id": "mixed-library-unexpected-value",
+      "severity": "critical",
+      "category": "Correctness",
+      "path": "clang/lib/Analysis/FlowSensitive/Models/UncheckedExpectedAccessModel.cpp",
+      "side": "RIGHT",
+      "line": 35,
+      "rules": ["bug"],
+      "verified": "no",
+      "comment": "A `bsl::unexpected<int>` can be the ordinary value of a `std::expected<bsl::unexpected<int>, int>`. Treating it as an error suppresses the warning on `e.error()` and warns on the safe `e.value()` instead. Could you distinguish the selected error overload from the forwarding value overload and add a mixed-library regression?",
+      "details": {
+        "reasoning": "Adding `bsl` to `isSupportedNamespace` makes `hasUnexpectedType()` accept the distinct BDE wrapper regardless of the destination library. `expectedErrorConstructor()` tests argument zero before the value transfer runs, so `transferErrorConstructor` sets `has_value` to false where the previous model set it to true. Assignment and comparison also use `hasUnexpectedType()`.",
+        "reproducer": "C++23 with `<expected>` and `<bsl_expected.h>`:\n\n```cpp\nvoid f() {\n  std::expected<bsl::unexpected<int>, int> e(bsl::unexpected<int>{1});\n  e.value(); // safe\n  e.error(); // should warn\n}\n```",
+        "verification": "G++ 14.2 accepted a C++23 `static_assert` that this construction holds a value with libstdc++ and a minimal distinct BDE wrapper. Both the PR mock and [BDE](https://github.com/bloomberg/bde/blob/84edfb33f9589bdfac4b9cfef06602d3767f94f2/groups/bsl/bslstl/bslstl_unexpected.h#L843) declare a separate class. The diagnostic predictions come from tracing the transfer and `diagnoseAccess`, not from running the check."
+      }
+    }
+  ]
+}

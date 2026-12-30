@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 244989,
-  "head_sha": "5fa66e733d2116470919f9dfae393e3ff757d789",
+  "head_sha": "bfb437277b80da8172dfca1a690d4fc16b44068b",
   "patch_sha256": "cdbe0542be74341b302e774611806cb5698c8ca61611924f530979464dc74534",
-  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
-  "reviewed_at": "2026-12-24",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-30",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe check requires complete expressions for macro expansions and substituted arguments. Two unsafe conversions remain: an existing declaration can hide the enumerator, and inserting an enum before a container body can break syntax or redirect C linkage.",
+  "summary": "AI-generated review\n\nThe check validates expression boundaries before converting macros to enums. The replacement can still bind to a different declaration, break a namespace declaration or change a function’s linkage.",
   "findings": [
     {
       "id": "shadowed-enumerator",

@@ -1,12 +1,12 @@
 {
   "version": 2,
   "pr": 242955,
-  "head_sha": "a6693cf4bc103997cf316000a44ea70e7f1648b2",
-  "patch_sha256": "d71fbf5e10610315551b3343c1c2d4bef395a0c97423382e37698898cfe402af",
-  "rules_sha": "83ea40c10d5ab8f24eb4d0bc3d49c0cbeef3c68c",
-  "reviewed_at": "2026-12-24",
+  "head_sha": "8e1d48e9269fb88b1a46270fdd776c3582ca0bad",
+  "patch_sha256": "3667223e85cb3656d746715119fc032c3c9949454de92a1af59a48e99b18594f",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-30",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe new check removes public overrides that forward to a base method, pairing declarations with out-of-line definitions. Removing an override can still make a descendant's call ambiguous, erase debug logging or break access in another build configuration.",
+  "summary": "AI-generated review\n\nThe check removes forwarding overrides, including paired declarations and definitions. A descendant can still depend on the override for unambiguous lookup, and other build configurations can depend on its logging or public access.",
   "findings": [
     {
       "id": "using-shadow",
