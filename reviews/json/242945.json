@@ -1,12 +1,12 @@
 {
   "version": 2,
   "pr": 242945,
-  "head_sha": "3ce74fec78269824167d18f56f477ddf392a52c7",
+  "head_sha": "589e8ed39c66407b93b1b8ed1e9de198ef6e85c1",
   "patch_sha256": "1360ce86ddaca8ba37e9f0fadd53b31037300117c77c4c55ec3be94f96b6a49a",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2026-12-30",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe check now removes trailing exits in nested blocks and branches. Removing an early `return;` can break return type deduction before a recursive call, and leaving a bare semicolon can trigger `-Wempty-body`.",
+  "summary": "AI-generated review\n\nThe nested control-flow fix can remove the return that establishes a recursive function’s deduced type. A same-line unbraced branch can also acquire a new empty-body warning.",
   "findings": [
     {
       "id": "recursive-return-deduction",

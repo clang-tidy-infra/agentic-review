@@ -2,17 +2,34 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 242936,
-  "head_sha": "9f3f03a760d0fe5a72133106555e022a5a72e80a",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-15",
-  "verdict": "COMMENT",
-  "summary": "AI-generated review\n\nThe check still warns but withholds both brace insertions when their locations fall in different recorded preprocessor regions. The regression test checks both macro settings against each fixed output, but the directive record skips system headers.",
+  "head_sha": "1c63903eb6f32beb9dfb4bdb79313da6664c87c5",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-30",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe check withholds brace edits across recorded preprocessor regions while retaining the warning. The new release note fails the duplicate-entry check, and system headers still lack the region information needed to protect their edits.",
   "findings": [
+    {
+      "id": "duplicate-braces-release-note",
+      "category": "Docs",
+      "severity": "critical",
+      "rules": [
+        "7.3"
+      ],
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "line": 492,
+      "side": "RIGHT",
+      "comment": "The new `readability-braces-around-statements` bullet duplicates the entry at line 488, so the release-note test fails. Could you put the line-splice crash fix and the conditional-compilation fix under one check heading as nested bullets?",
+      "details": {
+        "verification": "The reviewed head’s `check_alphabetical_order.py` returned 3 from `process_release_notes` and identified lines 488 and 492. Removing just the added bullet from a scratch copy returned 0."
+      }
+    },
     {
       "id": "system-header-regions",
       "severity": "suggestion",
       "category": "Correctness",
-      "rules": ["bug"],
+      "rules": [
+        "bug"
+      ],
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/readability/BracesAroundStatementsCheck.cpp",
       "side": "RIGHT",
@@ -29,8 +46,11 @@
       "id": "title-check-name",
       "severity": "nit",
       "category": "Docs",
-      "rules": ["10.6"],
+      "rules": [
+        "10.6"
+      ],
       "comment": "Nit: `[clang-tidy] Avoid brace fixes across conditional compilation regions` omits the check name. Could you use `[clang-tidy] Avoid cross-region fixes in readability-braces-around-statements` so the fix is easy to find by check name?"
     }
-  ]
+  ],
+  "patch_sha256": "9c387562027c75a51d8cb7668f0cd4b46e2ced904353c726bb7f31de3caa79b0"
 }

@@ -1,11 +1,11 @@
 {
   "version": 2,
   "pr": 242929,
-  "head_sha": "63b525d528edee9a395f8ad078470e9f9dea50d7",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-16",
+  "head_sha": "e3046af22bf4c74f4bfce434eeda5b72f0ba3722",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-30",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`modernize-loop-convert` now recognizes inclusive array bounds in either operand order and checks that the final increment fits. The new matcher also accepts a static index, so the proposed range loop can repeat work that the original loop performed only once.",
+  "summary": "AI-generated review\n\nThe inclusive loop matcher checks the array size and final increment, but it still treats a static index as if it started at zero on every call. The range loop can therefore repeat work on later calls.",
   "findings": [
     {
       "id": "static-index-reentry",
@@ -22,8 +22,9 @@
       "details": {
         "reasoning": "The new `allOf(hasOperatorName(\"<=\"),` branch reuses `initToZeroMatcher()`, which checks the initializer but not storage duration. The bound matches six elements, the increment fits and the only use is a subscript.",
         "reproducer": "`int Arr[6]; void f() { for (static int i = 0; i <= 5; ++i) ++Arr[i]; }`",
-        "verification": "In C++11 with `TK_AsIs`, clang-query 19 matched the `<=` branch for both automatic and static zero-initialized indices but not for an index initialized to 1. With Clang 19, two calls left `Arr[0]` at 1 in the original and 2 in a manual range-loop rewrite from the same initial value. The callback was traced statically; neither the diagnostic nor the fix was reproduced with a clang-tidy build of this head."
+        "verification": "On the previous head, in C++11 with `TK_AsIs`, clang-query 19 matched the `<=` branch for both automatic and static zero-initialized indices but not for an index initialized to 1. With Clang 19, two calls left `Arr[0]` at 1 in the original and 2 in a manual range-loop rewrite from the same initial value. The matcher and callback are unchanged. I did not reproduce the diagnostic with clang-tidy from the current head."
       }
     }
-  ]
+  ],
+  "patch_sha256": "1b8028ec0a69b86f2fbd34384743c6c14005d29cf5dbb4fa2a1f1e17ecdd04f9"
 }
