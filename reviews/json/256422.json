@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 256422,
-  "head_sha": "63b95c5ff4428b263e0019699683b7ff607247a2",
-  "patch_sha256": "dc49cd2c718850fb268d2cca10c7c3fb50b3c67d5f9c3bd6f2d551df1fc81af5",
+  "head_sha": "0ee7239540b9d8ac06f5d1e9fe5eaa5fe1a45eaf",
+  "patch_sha256": "f7076b3f91b2be019c48c96116b454edbc388b7bddc143b31a37bb71f350984b",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2026-12-30",
+  "reviewed_at": "2026-12-31",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe check now consults the template definition when an instantiated scoped enum has no enumerators yet. It still merges distinct wide values and can report conflicting tag counts for a template and its specialization.",
+  "summary": "AI-generated review\n\nThe check now resolves direct aliases such as `Last = B` when counting distinct tags in templates. It still merges distinct 128-bit values and can report conflicting counts for a template and its specialization when an initializer depends on the template argument.",
   "findings": [
     {
       "id": "dependent-enum-value-truncation",
@@ -18,11 +18,11 @@
       ],
       "path": "clang-tools-extra/clang-tidy/bugprone/TaggedUnionMemberCountCheck.cpp",
       "side": "RIGHT",
-      "line": 158,
+      "line": 167,
       "comment": "`extOrTrunc(64)` merges distinct 128-bit tags that share their low 64 bits, so the template can warn about two members with only one tag. Could you preserve the full precision of the initializers and subsequent increments and add a no-warning test on a target supporting `__int128`?",
       "verified": "no",
       "details": {
-        "reasoning": "Both initializers are independent of `T`. Truncating `B` yields zero, so `EnumValues` contains only `A` and the check treats the count as exact. The previous name count was two.",
+        "reasoning": "Both initializers are independent of `T`. Truncating `B` yields zero before the check records it in `KnownValues`, so `EnumValues` contains only one value and the check treats the count as exact.",
         "reproducer": "```cpp\ntemplate<class T> struct Wide {\n  enum Tag : unsigned __int128 {\n    A = 0, B = ((unsigned __int128)1 << 64)\n  } Kind;\n  union { int I; T Other; } Data;\n};\nWide<char> wide;\n```",
         "verification": "GCC accepted the C++11 example with a static assertion that the tags differ. The diagnostic follows from source inspection, without a build of this head."
       }
@@ -36,7 +36,7 @@
       ],
       "path": "clang-tools-extra/clang-tidy/bugprone/TaggedUnionMemberCountCheck.cpp",
       "side": "RIGHT",
-      "line": 157,
+      "line": 166,
       "comment": "The fallback still reports two tags for the template and one for its specialization when both enumerators equal `sizeof(T)`. Could you avoid printing the name count as exact, prefer the instantiated count when available and test for a single warning about three members and one tag?",
       "verified": "no",
       "details": {
@@ -53,10 +53,10 @@
         "6.7",
         "6.29"
       ],
-      "path": "clang-tools-extra/clang-tidy/bugprone/TaggedUnionMemberCountCheck.cpp",
+      "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/tagged-union-member-count.md",
       "side": "RIGHT",
-      "line": 205,
-      "comment": "The check page promises distinct-value counting, but when a template initializer cannot be evaluated, the check counts names and skips both the counter heuristic and strict-mode excess-tag warnings. Please document that fallback and explain that the check skips an enum if neither it nor its template pattern supplies a definition."
+      "line": 84,
+      "comment": "When the check counts names, it skips the counter heuristic described below and suppresses only warnings about excess tags. Please clarify that too many union members still trigger a warning with `StrictMode` enabled, and that the check skips an enum if neither it nor its template pattern supplies a definition."
     }
   ]
 }
