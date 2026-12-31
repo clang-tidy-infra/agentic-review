@@ -1,0 +1,108 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 257841,
+  "head_sha": "fd923a926aeb787ecc5f7b96f0e518ea8851bf50",
+  "patch_sha256": "ca89be9aeef448e3fb62c0d70dfbe38940cfec33f8ea0aa4fc6d3603bc04b8c7",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-31",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\n`cir-use-after-move` now follows branches, early exits and loop backedges to identify copies after a move on every incoming path. The cumulative patch breaks the Bazel build in both source selection and header generation. The check can also mistake a copy through `const T&&` for a destructive move.",
+  "findings": [
+    {
+      "id": "const-rvalue-source",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "comment": "`isMoveConstructor()` also accepts a constructor taking `const T&&`, which can simply copy without changing its source. Could you reject const-qualified source parameters and add a negative test that defines this overload?",
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
+      "side": "RIGHT",
+      "line": 147,
+      "details": {
+        "reasoning": "CIR classifies this constructor as a move using the same Clang predicate. The existing `const_source()` case calls an ordinary copy constructor instead.",
+        "reproducer": "```cpp\nstruct Item {\n  int value;\n  Item() : value(1) {}\n  Item(const Item &x) : value(x.value) {}\n  Item(const Item &&x) : value(x.value) {}\n};\nvoid f() {\n  Item s;\n  Item d(static_cast<const Item &&>(s));\n  Item c(s); // s is unchanged.\n}\n```",
+        "references": "[Clang constructor classification](https://github.com/llvm/llvm-project/blob/fd923a926aeb787ecc5f7b96f0e518ea8851bf50/clang/lib/AST/DeclCXX.cpp) and [CIR lowering](https://github.com/llvm/llvm-project/blob/fd923a926aeb787ecc5f7b96f0e518ea8851bf50/clang/lib/CIR/CodeGen/CIRGenModule.cpp)"
+      }
+    },
+    {
+      "id": "bazel-cir-source",
+      "severity": "critical",
+      "category": "Docs",
+      "rules": [
+        "bug",
+        "12.5"
+      ],
+      "comment": "Bazel’s core `clang-tidy:lib` picks up `ClangTidyCIR.cpp` through `glob([\"*.cpp\"])` even when CIR is disabled, but the target lacks the MLIR dependency for `#include \"mlir/IR/BuiltinOps.h\"`. Could you exclude this optional source from the core Bazel target as CMake does?",
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/ClangTidyCIR.cpp",
+      "side": "RIGHT",
+      "line": 11,
+      "details": {
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/fd923a926aeb787ecc5f7b96f0e518ea8851bf50/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+      }
+    },
+    {
+      "id": "bazel-cir-config",
+      "severity": "critical",
+      "category": "Docs",
+      "rules": [
+        "bug",
+        "12.5"
+      ],
+      "comment": "Bazel’s `expand_template` substitutes only the two existing flags, leaving `#cmakedefine01 CLANG_TIDY_ENABLE_CIR` in the generated header. Please substitute `#define CLANG_TIDY_ENABLE_CIR 0` for builds without CIR so the preprocessor accepts the header.",
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/clang-tidy-config.h.cmake",
+      "side": "RIGHT",
+      "line": 10,
+      "details": {
+        "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/fd923a926aeb787ecc5f7b96f0e518ea8851bf50/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
+      }
+    },
+    {
+      "id": "ordinary-check-survives",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.22"
+      ],
+      "comment": "The incomplete-analysis test checks a compiler `#warning`, so it would still pass if CIR failure suppressed ordinary AST-based checks. Could you enable a matcher-based check on the same unsupported file and assert that its warning survives alongside the CIR remark?",
+      "path": "clang-tools-extra/unittests/clang-tidy/ClangTidyCIRTest.cpp",
+      "side": "RIGHT",
+      "line": 213
+    },
+    {
+      "id": "unsupported-cir-option",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "11.17"
+      ],
+      "comment": "A build without CIR accepts `--experimental-cir-checks -checks='-*,misc-unused-parameters,cir-*'` and can silently run only the ordinary check. Could you diagnose an explicit request for CIR on an unsupported build or register the option only in supported builds?",
+      "path": "clang-tools-extra/clang-tidy/tool/ClangTidyMain.cpp",
+      "side": "RIGHT",
+      "line": 689,
+      "details": {
+        "reasoning": "The option is unconditional, but `#if CLANG_TIDY_ENABLE_CIR` guards module registration and consumer creation. A mixed selection passes the empty-check-list guard. The new command-line test requires `clang-tidy-cir`, so it never exercises this configuration."
+      }
+    },
+    {
+      "id": "tied-move-notes",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "11.18"
+      ],
+      "comment": "Both arms of a conditional expression can move from the same object, giving their notes the same full-expression number. `llvm::sort` can reorder ties under expensive checks. Could you break ties by source location or use a stable sort to keep the notes deterministic?",
+      "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
+      "side": "RIGHT",
+      "line": 164,
+      "details": {
+        "reasoning": "For `flag ? take(std::move(x)) : take(std::move(x));` with a by-value parameter and a subsequent copy of `x`, the branch join retains both moves. `indexExpr` gives both arms one number, and `return A.Number < B.Number;` cannot distinguish them."
+      }
+    }
+  ]
+}

@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 256890,
-  "head_sha": "39a5216a2136032485661edf9d5412ce4f40187a",
-  "patch_sha256": "502b8cc059fb50dcdc0a133ebc0dac6f353b40d604621363a7e08009ffd4f7e7",
+  "head_sha": "7f56efaeade6a96aee1c6ce4097142231e7e0a66",
+  "patch_sha256": "aa7c78aba8bcf43e246345f58e552fd8f01ad82ab8e372e9cd61eec0aeeddd4b",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2026-12-28",
+  "reviewed_at": "2026-12-31",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`performance-unnecessary-value-param` now checks sibling instantiations for mutations before changing a template signature. It still skips explicit specializations, so the proposed fix can leave a specialization that no longer matches its primary template.",
+  "summary": "AI-generated review\n\n`performance-unnecessary-value-param` now finds sibling definitions through redeclarations and allows a trailing pack to vary in size. The signature fix can still invalidate an explicit specialization.",
   "findings": [
     {
       "id": "explicit-specialization-signature",
@@ -19,13 +19,22 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/performance/UnnecessaryValueParamCheck.cpp",
       "side": "RIGHT",
-      "line": 119,
+      "line": 123,
       "comment": "Skipping `TSK_ExplicitSpecialization` lets a read-only instantiation change the primary template to take `const I&`, leaving an explicit specialization taking `I` ill-formed. Could you withhold the signature fix when an explicit specialization exists and add a regression that keeps the primary declaration unchanged?",
       "details": {
         "reasoning": "`handleConstRefFix` checks whether the current function is an explicit specialization. For `inspect<true, Iter>` that guard is false, and the edit changes the shared template source without updating `inspect<false, Iter>`.",
         "reproducer": "```cpp\nstruct Iter { ~Iter(); };\nvoid read(const Iter &);\ntemplate<bool B, class I> void inspect(I it) { read(it); }\ntemplate<> void inspect<false, Iter>(Iter it) {}\nvoid use(const Iter &i) { inspect<true>(i); }\n```",
         "verification": "`g++ -std=c++17 -fsyntax-only` accepted the original. Changing only `I it` to `const I& it` in the primary made GCC reject the specialization with `does not match any template declaration`. The edit was manual."
       }
+    },
+    {
+      "id": "pack-description",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "10.4"
+      ],
+      "comment": "Nit: The description says the check withholds the fix when a sibling “has a different number of parameters,” but `beforePack` deliberately keeps the fix when only a trailing pack changes size. Could you limit that statement to packs that can shift the parameter under analysis?"
     }
   ]
 }

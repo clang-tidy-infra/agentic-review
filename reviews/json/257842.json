@@ -1,0 +1,157 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 257842,
+  "head_sha": "683b190d29a10aabb734ccee1ad53c0669563d15",
+  "patch_sha256": "13de0ac4a27cf07d1846809e2db83a4a7bcae24cfbf55f98a69fde225594a5fe",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-31",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\n`cir-use-after-move` now models call arguments, assignments and reads beyond copy construction. The cumulative patch breaks the Bazel build in both source selection and header generation. It can also mistake construction of a borrowed view for a move. A write through a returned reference can leave the original object marked as moved.",
+  "findings": [
+    {
+      "id": "borrowed-emplacement",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "comment": "`views.emplace_back(std::move(s))` on a `std::vector<std::string_view>` only borrows the string, but the check treats the argument as consumed and can warn on `s.size()`. Could you distinguish borrowing from same-type moves for `emplace_back` and `emplace_front`, and test both cases?",
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
+      "side": "RIGHT",
+      "line": 194,
+      "details": {
+        "reasoning": "The forwarding parameter instantiates as `std::string&&` and the call returns an lvalue reference in C++17. The method-name filter handles `emplace` but misses `emplace_back`, so `isMove` selects `Consume`. The next const member call reads the same local in a later full-expression.",
+        "reproducer": "```cpp\n#include <string>\n#include <string_view>\n#include <utility>\n#include <vector>\nvoid f() {\n  std::string s = \"abc\";\n  std::vector<std::string_view> views;\n  views.emplace_back(std::move(s));\n  (void)s.size();\n}\n```",
+        "verification": "A C++17 libstdc++ probe found that the string still had length 3 and the view pointed at its data. The diagnostic is inferred from source, not reproduced with the check."
+      }
+    },
+    {
+      "id": "restore-via-returned-reference",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "comment": "Assigning through a reference returned by `identity(s)` restores `s`, but the analysis can still warn on the next read of `s`. Could you invalidate the original object’s move on a write through a possible alias and add a regression for this direction?",
+      "verified": "no",
+      "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
+      "side": "RIGHT",
+      "line": 650,
+      "details": {
+        "reasoning": "Ordinary calls use `/*keepsAddresses=*/false`, and the unrecognized result of `identity` has no binding back to `s`.",
+        "reproducer": "With the nontrivial, assignable `Item` and its const `size()` method:\n\n```cpp\nItem &identity(Item &x) { return x; }\nvoid f() {\n  Item s;\n  Item &r = identity(s);\n  Item d(std::move(s));\n  r = Item{};\n  int n = s.size(); // No warning expected.\n}\n```"
+      }
+    },
+    {
+      "id": "bazel-cir-source",
+      "severity": "critical",
+      "category": "Docs",
+      "rules": [
+        "bug",
+        "12.5"
+      ],
+      "comment": "Bazel’s core `clang-tidy:lib` picks up `ClangTidyCIR.cpp` through `glob([\"*.cpp\"])` even when CIR is disabled, but the target lacks the MLIR dependency for `#include \"mlir/IR/BuiltinOps.h\"`. Could you exclude this optional source from the core Bazel target as CMake does?",
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/ClangTidyCIR.cpp",
+      "side": "RIGHT",
+      "line": 11,
+      "details": {
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/683b190d29a10aabb734ccee1ad53c0669563d15/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+      }
+    },
+    {
+      "id": "bazel-cir-config",
+      "severity": "critical",
+      "category": "Docs",
+      "rules": [
+        "bug",
+        "12.5"
+      ],
+      "comment": "Bazel’s `expand_template` substitutes only the two existing flags, leaving `#cmakedefine01 CLANG_TIDY_ENABLE_CIR` in the generated header. Please substitute `#define CLANG_TIDY_ENABLE_CIR 0` for builds without CIR so the preprocessor accepts the header.",
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/clang-tidy-config.h.cmake",
+      "side": "RIGHT",
+      "line": 10,
+      "details": {
+        "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/683b190d29a10aabb734ccee1ad53c0669563d15/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
+      }
+    },
+    {
+      "id": "ordinary-check-survives",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.22"
+      ],
+      "comment": "The incomplete-analysis test checks a compiler `#warning`, so it would still pass if CIR failure suppressed ordinary AST-based checks. Could you enable a matcher-based check on the same unsupported file and assert that its warning survives alongside the CIR remark?",
+      "path": "clang-tools-extra/unittests/clang-tidy/ClangTidyCIRTest.cpp",
+      "side": "RIGHT",
+      "line": 213
+    },
+    {
+      "id": "shared-pointer-copy",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "comment": "Copying a moved-from `std::shared_ptr` is deliberately not diagnosed, but `forget(source)` also hides a later dereference of the still-null pointer. Could you preserve the move state across such a copy and test that only the dereference warns?",
+      "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
+      "side": "RIGHT",
+      "line": 695,
+      "details": {
+        "reasoning": "The special-member path clears the source after reporting a copy even when the check filters that report with `isStandardSmartPointer(Use.Arg)`.",
+        "reproducer": "```cpp\nvoid f(std::shared_ptr<Item> p) {\n  auto q = std::move(p);\n  auto r = p;\n  int n = p->size();\n}\n```"
+      },
+      "verified": "no"
+    },
+    {
+      "id": "failed-emplacement",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.29"
+      ],
+      "comment": "`emplace` and `emplace_hint` can construct an element before discovering a duplicate key, so failed insertion does not guarantee unchanged arguments. Could you describe this as a conservative assumption of the check and contrast it with `try_emplace`, which does guarantee that a failed insertion won’t consume its arguments?",
+      "path": "clang-tools-extra/docs/clang-tidy/checks/cir/use-after-move.md",
+      "side": "RIGHT",
+      "line": 40,
+      "details": {
+        "verification": "With libstdc++ in C++17 mode, `m.emplace_hint(m.end(), 1, std::move(a))` on a `std::map<int, std::string>` already holding key 1 left the entry unchanged but emptied `a`. The same duplicate key with `try_emplace` left the source string intact."
+      }
+    },
+    {
+      "id": "unsupported-cir-option",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "11.17"
+      ],
+      "comment": "A build without CIR accepts `--experimental-cir-checks -checks='-*,misc-unused-parameters,cir-*'` and can silently run only the ordinary check. Could you diagnose an explicit request for CIR on an unsupported build or register the option only in supported builds?",
+      "path": "clang-tools-extra/clang-tidy/tool/ClangTidyMain.cpp",
+      "side": "RIGHT",
+      "line": 689,
+      "details": {
+        "reasoning": "The option is unconditional, but `#if CLANG_TIDY_ENABLE_CIR` guards module registration and consumer creation. A mixed selection passes the empty-check-list guard. The new command-line test requires `clang-tidy-cir`, so it never exercises this configuration."
+      }
+    },
+    {
+      "id": "tied-move-notes",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "11.18"
+      ],
+      "comment": "Both arms of a conditional expression can move from the same object, giving their notes the same full-expression number. `llvm::sort` can reorder ties under expensive checks. Could you break ties by source location or use a stable sort to keep the notes deterministic?",
+      "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
+      "side": "RIGHT",
+      "line": 292,
+      "details": {
+        "reasoning": "For `flag ? take(std::move(x)) : take(std::move(x));` with a by-value parameter and a subsequent copy of `x`, the branch join retains both moves. `indexExpr` gives both arms one number, and `return A.Number < B.Number;` cannot distinguish them."
+      }
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 257838,
+  "head_sha": "902d99aaf43f5fbcae30458f252f411189943361",
+  "patch_sha256": "a929f0bddc3faa755e0b7da5e59274ade770002094b093083cc56101ea0f9a75",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2026-12-31",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe optional consumer generates one verified ClangIR module per translation unit for enabled checks. CMake isolates the new dependencies, but Bazel still compiles the consumer into the core library.",
+  "findings": [
+    {
+      "id": "bazel-cir-source",
+      "severity": "critical",
+      "category": "Docs",
+      "rules": [
+        "bug",
+        "12.5"
+      ],
+      "comment": "Bazel’s core `clang-tidy:lib` picks up `ClangTidyCIR.cpp` through `glob([\"*.cpp\"])` even when CIR is disabled, but the target lacks the MLIR dependency for `#include \"mlir/IR/BuiltinOps.h\"`. Could you exclude this optional source from the core Bazel target as CMake does?",
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/ClangTidyCIR.cpp",
+      "side": "RIGHT",
+      "line": 11,
+      "details": {
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/902d99aaf43f5fbcae30458f252f411189943361/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+      }
+    },
+    {
+      "id": "ordinary-check-survives",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "5.22"
+      ],
+      "comment": "The incomplete-analysis test checks a compiler `#warning`, so it would still pass if CIR failure suppressed ordinary AST-based checks. Could you enable a matcher-based check on the same unsupported file and assert that its warning survives alongside the CIR remark?",
+      "path": "clang-tools-extra/unittests/clang-tidy/ClangTidyCIRTest.cpp",
+      "side": "RIGHT",
+      "line": 213
+    }
+  ]
+}
