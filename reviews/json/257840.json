@@ -2,13 +2,31 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257840,
-  "head_sha": "5bae9a277f5b2f12aa90dbd71a2c064dc438646b",
-  "patch_sha256": "2f75846d7f1abee5736df54a0872351ed843710c4c35849cf38fe6e18f1fab41",
+  "head_sha": "b03e156a25e00de60a0be82e57cfb0b1d24915af",
+  "patch_sha256": "e1138f76a1896e1a4c5794e28e24b74a43609a81a7204f0b9691344145f740dc",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2026-12-31",
+  "reviewed_at": "2027-01-01",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe experimental `cir-use-after-move` check tracks straight-line moves and copies by storage, including through local references. The cumulative patch breaks the Bazel build in both source selection and header generation. The check can also mistake a copy through `const T&&` for a destructive move.",
+  "summary": "AI-generated review\n\nThe experimental `cir-use-after-move` check follows straight-line copies. It can still treat a const rvalue as consumed. Bazel still fails to isolate the optional code and configure its header. Suppressing a copy warning can now leave a stale move after the copy restores its source.",
   "findings": [
+    {
+      "id": "declined-copy-restores-source",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "comment": "A copy constructor taking `Item &` can restore its source even when the check suppresses the copy warning inside a macro. Could you invalidate the move for potentially modifying copies independently of whether the check reports them, and add a negative case alongside `macro_that_moves_and_copies`?",
+      "verified": "no",
+      "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
+      "side": "RIGHT",
+      "line": 305,
+      "details": {
+        "reasoning": "The macro expands both constructors at the same location, so the reporting callback declines the first copy. `forget(source)` now depends on `reportUse` returning true. The later copy outside the macro can therefore warn even though the non-const copy constructor wrote a fresh value to `s`.",
+        "reproducer": "```cpp\n#include <utility>\nstruct Item {\n  int value = 1;\n  Item() = default;\n  Item(Item &&x) : value(x.value) { x.value = 0; }\n  Item(Item &x) : value(x.value) { x.value = 42; }\n};\n#define MOVE_AND_COPY(x) Item moved(std::move(x)); Item copied(x)\nvoid f() {\n  Item s;\n  MOVE_AND_COPY(s);\n  Item c(s); // c.value is 42; no warning expected.\n}\n```",
+        "verification": "A GCC C++20 probe printed `1 0 42` for `moved.value`, `copied.value` and `c.value`. The warning follows from the source and the macro regression test; I did not run the check from this head."
+      }
+    },
     {
       "id": "const-rvalue-source",
       "severity": "critical",
@@ -24,7 +42,7 @@
       "details": {
         "reasoning": "CIR classifies this constructor as a move using the same Clang predicate. The existing `const_source()` case calls an ordinary copy constructor instead.",
         "reproducer": "```cpp\nstruct Item {\n  int value;\n  Item() : value(1) {}\n  Item(const Item &x) : value(x.value) {}\n  Item(const Item &&x) : value(x.value) {}\n};\nvoid f() {\n  Item s;\n  Item d(static_cast<const Item &&>(s));\n  Item c(s); // s is unchanged.\n}\n```",
-        "references": "[Clang constructor classification](https://github.com/llvm/llvm-project/blob/5bae9a277f5b2f12aa90dbd71a2c064dc438646b/clang/lib/AST/DeclCXX.cpp) and [CIR lowering](https://github.com/llvm/llvm-project/blob/5bae9a277f5b2f12aa90dbd71a2c064dc438646b/clang/lib/CIR/CodeGen/CIRGenModule.cpp)"
+        "references": "[Clang constructor classification](https://github.com/llvm/llvm-project/blob/b03e156a25e00de60a0be82e57cfb0b1d24915af/clang/lib/AST/DeclCXX.cpp) and [CIR lowering](https://github.com/llvm/llvm-project/blob/b03e156a25e00de60a0be82e57cfb0b1d24915af/clang/lib/CIR/CodeGen/CIRGenModule.cpp)"
       }
     },
     {
@@ -41,7 +59,7 @@
       "side": "RIGHT",
       "line": 11,
       "details": {
-        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/5bae9a277f5b2f12aa90dbd71a2c064dc438646b/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/b03e156a25e00de60a0be82e57cfb0b1d24915af/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
       }
     },
     {
@@ -59,34 +77,7 @@
       "line": 10,
       "details": {
         "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
-        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/5bae9a277f5b2f12aa90dbd71a2c064dc438646b/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
-      }
-    },
-    {
-      "id": "ordinary-check-survives",
-      "severity": "suggestion",
-      "category": "Correctness",
-      "rules": [
-        "5.22"
-      ],
-      "comment": "The incomplete-analysis test checks a compiler `#warning`, so it would still pass if CIR failure suppressed ordinary AST-based checks. Could you enable a matcher-based check on the same unsupported file and assert that its warning survives alongside the CIR remark?",
-      "path": "clang-tools-extra/unittests/clang-tidy/ClangTidyCIRTest.cpp",
-      "side": "RIGHT",
-      "line": 213
-    },
-    {
-      "id": "unsupported-cir-option",
-      "severity": "suggestion",
-      "category": "Impl",
-      "rules": [
-        "11.17"
-      ],
-      "comment": "A build without CIR accepts `--experimental-cir-checks -checks='-*,misc-unused-parameters,cir-*'` and can silently run only the ordinary check. Could you diagnose an explicit request for CIR on an unsupported build or register the option only in supported builds?",
-      "path": "clang-tools-extra/clang-tidy/tool/ClangTidyMain.cpp",
-      "side": "RIGHT",
-      "line": 689,
-      "details": {
-        "reasoning": "The option is unconditional, but `#if CLANG_TIDY_ENABLE_CIR` guards module registration and consumer creation. A mixed selection passes the empty-check-list guard. The new command-line test requires `clang-tidy-cir`, so it never exercises this configuration."
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/b03e156a25e00de60a0be82e57cfb0b1d24915af/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
       }
     }
   ]
