@@ -2,11 +2,11 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 256603,
-  "head_sha": "eff035fb0436287614b8147500c07ca7f78d494a",
-  "patch_sha256": "f1477736ba8baea271935b9fca0de36f44d5fd236a6b61b7474e2ee1cf2d7591",
+  "head_sha": "979bf4b670fbe7bbda1259a37f1e5c5ce79106c1",
+  "patch_sha256": "1e57ac15e3eb172614f6967df74670340a11ca62ccc51760061ac4262a68f2e1",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2026-12-27",
+  "reviewed_at": "2027-01-01",
   "verdict": "APPROVE",
-  "summary": "AI-generated review\n\n`clangTidy` now precompiles `ClangTidyCheck.h` and LLVM support headers for reuse by check modules. Qualifying `llvm::StringLiteral` in the driver avoids ambiguity with Clang’s AST class. I found no additional issues beyond the existing discussion.",
+  "summary": "AI-generated review\n\nThe build now shares a precompiled header across clang-tidy and its check modules. The absolute header path lets tools resolve it from module directories, and the lint workflow no longer depends on a built PCH. I found no new blockers.",
   "findings": []
 }

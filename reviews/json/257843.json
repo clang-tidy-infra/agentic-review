@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257843,
-  "head_sha": "11c24cc0be9a5139e9a40a67ada4b7367e8a9a75",
-  "patch_sha256": "586fe643ae1fd95fed5a7d1683ef121b74fc142c5e7e4a5ca995539cf0f0fb55",
+  "head_sha": "c6b0740633fb16058bdc1f342a6ec48694335d19",
+  "patch_sha256": "55b8ea971369fc2bed426dc3d35d87704e02000a4df8e0cd1bb990b21d30469f",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2027-01-01",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`cir-use-after-move` tracks uses through references and base subobjects. The new AST parent walk can mistake an unspecified argument order for a definite move before a copy. Suppressed copies can still leave stale move state, and the Bazel build still includes optional CIR code without configuring it.",
+  "summary": "AI-generated review\n\n`cir-use-after-move` follows references and base subobjects. It can still warn on a borrowing `emplace_back`, assume an argument evaluation order or retain a move after a suppressed copy restores the source. Bazel also needs to exclude optional CIR code and configure the new flag.",
   "findings": [
     {
       "id": "statement-expression-argument-order",
@@ -38,7 +38,7 @@
       "verified": "no",
       "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
       "side": "RIGHT",
-      "line": 1003,
+      "line": 1001,
       "details": {
         "reasoning": "The macro expands both constructors at the same location, so the reporting callback declines the first copy. `forget(source)` now depends on `reportUse` returning true. The later copy outside the macro can therefore warn even though the non-const copy constructor wrote a fresh value to `s`.",
         "reproducer": "```cpp\n#include <utility>\nstruct Item {\n  int value = 1;\n  Item() = default;\n  Item(Item &&x) : value(x.value) { x.value = 0; }\n  Item(Item &x) : value(x.value) { x.value = 42; }\n};\n#define MOVE_AND_COPY(x) Item moved(std::move(x)); Item copied(x)\nvoid f() {\n  Item s;\n  MOVE_AND_COPY(s);\n  Item c(s); // c.value is 42; no warning expected.\n}\n```",
@@ -77,7 +77,7 @@
       "side": "RIGHT",
       "line": 11,
       "details": {
-        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/11c24cc0be9a5139e9a40a67ada4b7367e8a9a75/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/c6b0740633fb16058bdc1f342a6ec48694335d19/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
       }
     },
     {
@@ -95,7 +95,7 @@
       "line": 10,
       "details": {
         "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
-        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/11c24cc0be9a5139e9a40a67ada4b7367e8a9a75/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/c6b0740633fb16058bdc1f342a6ec48694335d19/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
       }
     },
     {
@@ -123,7 +123,7 @@
       "verified": "no",
       "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
       "side": "RIGHT",
-      "line": 640,
+      "line": 648,
       "comment": "`collectingPointerSlots` breaks cycles but removes each slot on return, so two stores from the same predecessor can double the work at every level of a pointer chain. Could you reuse completed traversals within a query or bound this recursion and test repeated pointer assignments?",
       "details": {
         "reasoning": "Each load follows every store into its slot. After `collectingPointerSlots.erase(slot)`, a sibling load visits the entire predecessor chain again. The operation walk’s `maxSteps` limit does not count these recursive calls. A cache would need to distinguish reachability and escape modes.",
