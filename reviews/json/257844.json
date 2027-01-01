@@ -2,13 +2,31 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257844,
-  "head_sha": "d44a9f87ecbc40d185ee0fa043a634692f4a913e",
-  "patch_sha256": "c877764985ee89d24ee6164c81e9c479ea57dc9961f2bf1e6ddfb2fa546304db",
+  "head_sha": "eed41b6e5ccdd8d7ba6d48fad7a6a7f0eeb4cf97",
+  "patch_sha256": "46064650f673c9ae32c8c34bc5ccde6f9e5d334e298350a88d848c555971e80e",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2027-01-01",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe experimental `cir-use-after-move` check follows moves into exception handlers and refines which standard container operations consume arguments. Bazel still fails to isolate the optional code and configure its header. Suppressing a copy warning can now leave a stale move after the copy restores its source.",
+  "summary": "AI-generated review\n\n`cir-use-after-move` tracks uses in exception handlers. The new AST parent walk can mistake an unspecified argument order for a definite move before a copy. Suppressed copies can still leave stale move state, and the Bazel build still includes optional CIR code without configuring it.",
   "findings": [
+    {
+      "id": "statement-expression-argument-order",
+      "severity": "critical",
+      "category": "Impl",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
+      "side": "RIGHT",
+      "line": 330,
+      "comment": "A move inside a GNU statement expression can appear in a different argument of the same call as a copy. `getFullExpr` stops at the inner declaration, so the check can diagnose a definite use after move even though either argument may run first. Could you check for a shared enclosing call across that boundary and add this case to `arguments_of_one_call`?",
+      "details": {
+        "reasoning": "The move initializer stops at the local declaration inside the statement expression, while the copy climbs to the outer call. Their expression pointers differ. The CIR analysis walks the nested scope with the surrounding move state, and its `arguments_of_one_call` test shows the first argument being lowered first.",
+        "reproducer": "GNU C++17, x86-64 Linux, `--experimental-cir-checks --checks='-*,cir-use-after-move'`:\n\n```cpp\nstruct Item {\n  int value;\n  Item() noexcept;\n  Item(const Item &);\n  Item(Item &&) noexcept;\n};\nvoid sink(int, Item);\nvoid f() {\n  Item s;\n  sink(({ Item moved(static_cast<Item &&>(s)); 0; }), s);\n}\n```",
+        "verification": "With instrumented constructors, GCC in GNU C++17 mode printed `copy` before `move` and passed the original value to `sink`. The predicted warning comes from tracing the CIR and AST paths; I did not run this clang-tidy build."
+      }
+    },
     {
       "id": "declined-copy-restores-source",
       "severity": "critical",
@@ -20,7 +38,7 @@
       "verified": "no",
       "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
       "side": "RIGHT",
-      "line": 1138,
+      "line": 1136,
       "details": {
         "reasoning": "The macro expands both constructors at the same location, so the reporting callback declines the first copy. `forget(source)` now depends on `reportUse` returning true. The later copy outside the macro can therefore warn even though the non-const copy constructor wrote a fresh value to `s`.",
         "reproducer": "```cpp\n#include <utility>\nstruct Item {\n  int value = 1;\n  Item() = default;\n  Item(Item &&x) : value(x.value) { x.value = 0; }\n  Item(Item &x) : value(x.value) { x.value = 42; }\n};\n#define MOVE_AND_COPY(x) Item moved(std::move(x)); Item copied(x)\nvoid f() {\n  Item s;\n  MOVE_AND_COPY(s);\n  Item c(s); // c.value is 42; no warning expected.\n}\n```",
@@ -41,7 +59,7 @@
       "side": "RIGHT",
       "line": 11,
       "details": {
-        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/d44a9f87ecbc40d185ee0fa043a634692f4a913e/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/eed41b6e5ccdd8d7ba6d48fad7a6a7f0eeb4cf97/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
       }
     },
     {
@@ -59,37 +77,40 @@
       "line": 10,
       "details": {
         "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
-        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/d44a9f87ecbc40d185ee0fa043a634692f4a913e/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/eed41b6e5ccdd8d7ba6d48fad7a6a7f0eeb4cf97/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
       }
     },
     {
-      "id": "failed-emplacement",
+      "id": "repeated-pointer-root-traversal",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
+      "side": "RIGHT",
+      "line": 773,
+      "comment": "`collectingPointerSlots` breaks cycles but removes each slot on return, so two stores from the same predecessor can double the work at every level of a pointer chain. Could you reuse completed traversals within a query or bound this recursion and test repeated pointer assignments?",
+      "details": {
+        "reasoning": "Each load follows every store into its slot. After `collectingPointerSlots.erase(slot)`, a sibling load visits the entire predecessor chain again. The operation walk’s `maxSteps` limit does not count these recursive calls. A cache would need to distinguish reachability and escape modes.",
+        "reproducer": "Repeat the two assignments at each level before binding `r`:\n\n```cpp\nstruct Item { int size() const; };\nint f(Item *p0) {\n  Item *p1 = p0; p1 = p0;\n  Item *p2 = p1; p2 = p1;\n  Item *p3 = p2; p3 = p2;\n  Item &r = *p3;\n  return r.size();\n}\n```",
+        "verification": "I traced `referent` and `collectRoots` assuming unoptimized CIR preserves the separate stores. I did not measure runtime or inspect generated CIR for this input."
+      }
+    },
+    {
+      "id": "cir-check-enablement",
       "severity": "suggestion",
       "category": "Docs",
       "rules": [
         "6.29"
       ],
-      "comment": "`emplace` and `emplace_hint` can construct an element before discovering a duplicate key, so failed insertion does not guarantee unchanged arguments. Could you describe this as a conservative assumption of the check and contrast it with `try_emplace`, which does guarantee that a failed insertion won’t consume its arguments?",
       "path": "clang-tools-extra/docs/clang-tidy/checks/cir/use-after-move.md",
+      "line": 7,
       "side": "RIGHT",
-      "line": 39,
+      "comment": "`--experimental-cir-checks` registers the module but leaves the default check list unchanged, so the flag alone produces no CIR warnings. Could you show `--experimental-cir-checks --checks='-*,cir-use-after-move'` to select the check too?",
       "details": {
-        "verification": "With libstdc++ in C++17 mode, `m.emplace_hint(m.end(), 1, std::move(a))` on a `std::map<int, std::string>` already holding key 1 left the entry unchanged but emptied `a`. The same duplicate key with `try_emplace` left the source string intact."
-      }
-    },
-    {
-      "id": "tied-move-notes",
-      "severity": "suggestion",
-      "category": "Impl",
-      "rules": [
-        "11.18"
-      ],
-      "comment": "Both arms of a conditional expression can move from the same object, giving their notes the same full-expression number. `llvm::sort` can reorder ties under expensive checks. Could you break ties by source location or use a stable sort to keep the notes deterministic?",
-      "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
-      "side": "RIGHT",
-      "line": 425,
-      "details": {
-        "reasoning": "For `flag ? take(std::move(x)) : take(std::move(x));` with a by-value parameter and a subsequent copy of `x`, the branch join retains both moves. `indexExpr` gives both arms one number, and `return A.Number < B.Number;` cannot distinguish them."
+        "reasoning": "`ClangTidyMain.cpp` registers the module without adding it to the default checks. `createCIRConsumer` still filters each name through `Context.isCheckEnabled(Check.Name)`."
       }
     }
   ]

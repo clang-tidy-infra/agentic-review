@@ -2,13 +2,31 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257841,
-  "head_sha": "b64c4bce0c81802e6cfd9d2ad8fae9b9334cbbc9",
-  "patch_sha256": "73248bd46a4132957b0a22076560e44aa3a46f05ea7a1ad6a4b5463317f2aff2",
+  "head_sha": "36645a343f0e2d5cac48c549ca0f3db8744b027a",
+  "patch_sha256": "0df5843162a4aa4d6aa79200c63b8cedf4f3f59ba48e047259e8a44a65b1b535",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2027-01-01",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe experimental `cir-use-after-move` check follows moves across branches and now identifies notes from earlier loop iterations. It can still treat a const rvalue as consumed. Bazel still fails to isolate the optional code and configure its header. Suppressing a copy warning can now leave a stale move after the copy restores its source.",
+  "summary": "AI-generated review\n\n`cir-use-after-move` tracks copies across branches and loops. The new AST parent walk can mistake an unspecified argument order for a definite move before a copy. Suppressed copies can still leave stale move state, and the Bazel build still includes optional CIR code without configuring it.",
   "findings": [
+    {
+      "id": "statement-expression-argument-order",
+      "severity": "critical",
+      "category": "Impl",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
+      "side": "RIGHT",
+      "line": 75,
+      "comment": "A move inside a GNU statement expression can appear in a different argument of the same call as a copy. `getFullExpr` stops at the inner declaration, so the check can diagnose a definite use after move even though either argument may run first. Could you check for a shared enclosing call across that boundary and add this case to `arguments_of_one_call`?",
+      "details": {
+        "reasoning": "The move initializer stops at the local declaration inside the statement expression, while the copy climbs to the outer call. Their expression pointers differ. The CIR analysis walks the nested scope with the surrounding move state, and its `arguments_of_one_call` test shows the first argument being lowered first.",
+        "reproducer": "GNU C++17, x86-64 Linux, `--experimental-cir-checks --checks='-*,cir-use-after-move'`:\n\n```cpp\nstruct Item {\n  int value;\n  Item() noexcept;\n  Item(const Item &);\n  Item(Item &&) noexcept;\n};\nvoid sink(int, Item);\nvoid f() {\n  Item s;\n  sink(({ Item moved(static_cast<Item &&>(s)); 0; }), s);\n}\n```",
+        "verification": "With instrumented constructors, GCC in GNU C++17 mode printed `copy` before `move` and passed the original value to `sink`. The predicted warning comes from tracing the CIR and AST paths; I did not run this clang-tidy build."
+      }
+    },
     {
       "id": "declined-copy-restores-source",
       "severity": "critical",
@@ -20,7 +38,7 @@
       "verified": "no",
       "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
       "side": "RIGHT",
-      "line": 649,
+      "line": 613,
       "details": {
         "reasoning": "The macro expands both constructors at the same location, so the reporting callback declines the first copy. `forget(source)` now depends on `reportUse` returning true. The later copy outside the macro can therefore warn even though the non-const copy constructor wrote a fresh value to `s`.",
         "reproducer": "```cpp\n#include <utility>\nstruct Item {\n  int value = 1;\n  Item() = default;\n  Item(Item &&x) : value(x.value) { x.value = 0; }\n  Item(Item &x) : value(x.value) { x.value = 42; }\n};\n#define MOVE_AND_COPY(x) Item moved(std::move(x)); Item copied(x)\nvoid f() {\n  Item s;\n  MOVE_AND_COPY(s);\n  Item c(s); // c.value is 42; no warning expected.\n}\n```",
@@ -38,11 +56,11 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
       "side": "RIGHT",
-      "line": 156,
+      "line": 71,
       "details": {
         "reasoning": "CIR classifies this constructor as a move using the same Clang predicate. The existing `const_source()` case calls an ordinary copy constructor instead.",
         "reproducer": "```cpp\nstruct Item {\n  int value;\n  Item() : value(1) {}\n  Item(const Item &x) : value(x.value) {}\n  Item(const Item &&x) : value(x.value) {}\n};\nvoid f() {\n  Item s;\n  Item d(static_cast<const Item &&>(s));\n  Item c(s); // s is unchanged.\n}\n```",
-        "references": "[Clang constructor classification](https://github.com/llvm/llvm-project/blob/b64c4bce0c81802e6cfd9d2ad8fae9b9334cbbc9/clang/lib/AST/DeclCXX.cpp) and [CIR lowering](https://github.com/llvm/llvm-project/blob/b64c4bce0c81802e6cfd9d2ad8fae9b9334cbbc9/clang/lib/CIR/CodeGen/CIRGenModule.cpp)"
+        "references": "[Clang constructor classification](https://github.com/llvm/llvm-project/blob/36645a343f0e2d5cac48c549ca0f3db8744b027a/clang/lib/AST/DeclCXX.cpp) and [CIR lowering](https://github.com/llvm/llvm-project/blob/36645a343f0e2d5cac48c549ca0f3db8744b027a/clang/lib/CIR/CodeGen/CIRGenModule.cpp)"
       }
     },
     {
@@ -59,7 +77,7 @@
       "side": "RIGHT",
       "line": 11,
       "details": {
-        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/b64c4bce0c81802e6cfd9d2ad8fae9b9334cbbc9/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/36645a343f0e2d5cac48c549ca0f3db8744b027a/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
       }
     },
     {
@@ -77,22 +95,22 @@
       "line": 10,
       "details": {
         "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
-        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/b64c4bce0c81802e6cfd9d2ad8fae9b9334cbbc9/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/36645a343f0e2d5cac48c549ca0f3db8744b027a/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
       }
     },
     {
-      "id": "tied-move-notes",
+      "id": "cir-check-enablement",
       "severity": "suggestion",
-      "category": "Impl",
+      "category": "Docs",
       "rules": [
-        "11.18"
+        "6.29"
       ],
-      "comment": "Both arms of a conditional expression can move from the same object, giving their notes the same full-expression number. `llvm::sort` can reorder ties under expensive checks. Could you break ties by source location or use a stable sort to keep the notes deterministic?",
-      "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
+      "path": "clang-tools-extra/docs/clang-tidy/checks/cir/use-after-move.md",
+      "line": 7,
       "side": "RIGHT",
-      "line": 176,
+      "comment": "`--experimental-cir-checks` registers the module but leaves the default check list unchanged, so the flag alone produces no CIR warnings. Could you show `--experimental-cir-checks --checks='-*,cir-use-after-move'` to select the check too?",
       "details": {
-        "reasoning": "For `flag ? take(std::move(x)) : take(std::move(x));` with a by-value parameter and a subsequent copy of `x`, the branch join retains both moves. `indexExpr` gives both arms one number, and `return A.Number < B.Number;` cannot distinguish them."
+        "reasoning": "`ClangTidyMain.cpp` registers the module without adding it to the default checks. `createCIRConsumer` still filters each name through `Context.isCheckEnabled(Check.Name)`."
       }
     }
   ]

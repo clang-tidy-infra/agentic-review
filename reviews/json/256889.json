@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 256889,
-  "head_sha": "354f58cbe9d1e024b9e2a3693d436abf20d4d5fe",
-  "patch_sha256": "be6b2c1048b8ef709153e94ce293ede8c580e57de102c6fd2448419f837fef0d",
+  "head_sha": "f3e3801b84455ade5b6654bb38c579066ce530ee",
+  "patch_sha256": "0179004e4f70154bd6f7cad32bbb8a7c1c09cb7031938ed358e436ac763a9e18",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2026-12-31",
+  "reviewed_at": "2027-01-01",
   "verdict": "COMMENT",
-  "summary": "AI-generated review\n\n`abseil-unchecked-statusor-access` now recognizes a named inline `internal_statusor` namespace inside an Abseil version namespace and skips analysis without `absl::Status`. The guard still scans the record types a second time for each analyzed function.",
+  "summary": "AI-generated review\n\nThe revised regression exercises an inline `internal_statusor` namespace alongside `lts`. The crash guards cover the missing `Status` case, but the check and model still scan the same record types for each analyzed function.",
   "findings": [
     {
       "id": "duplicate-status-lookup",

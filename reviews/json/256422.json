@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 256422,
-  "head_sha": "0ee7239540b9d8ac06f5d1e9fe5eaa5fe1a45eaf",
-  "patch_sha256": "f7076b3f91b2be019c48c96116b454edbc388b7bddc143b31a37bb71f350984b",
+  "head_sha": "f204437096b64661242d1193e112a75e6ee964b0",
+  "patch_sha256": "01da3fe6842fd99f5487ae2f721d811e02648d6c5dc18b15b3109079cfb31568",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2026-12-31",
+  "reviewed_at": "2027-01-01",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe check now resolves direct aliases such as `Last = B` when counting distinct tags in templates. It still merges distinct 128-bit values and can report conflicting counts for a template and its specialization when an initializer depends on the template argument.",
+  "summary": "AI-generated review\n\nThe new example documents where template tag counting falls back to names. The check still collapses distinct wide values and can give different tag counts for a template and its instantiation.",
   "findings": [
     {
       "id": "dependent-enum-value-truncation",
@@ -55,7 +55,7 @@
       ],
       "path": "clang-tools-extra/docs/clang-tidy/checks/bugprone/tagged-union-member-count.md",
       "side": "RIGHT",
-      "line": 84,
+      "line": 86,
       "comment": "When the check counts names, it skips the counter heuristic described below and suppresses only warnings about excess tags. Please clarify that too many union members still trigger a warning with `StrictMode` enabled, and that the check skips an enum if neither it nor its template pattern supplies a definition."
     }
   ]

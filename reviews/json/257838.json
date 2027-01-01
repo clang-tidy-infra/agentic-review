@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257838,
-  "head_sha": "22b3556d843a06203ab4426253c4bf50856d98a6",
-  "patch_sha256": "74a3db017c7deb69ec93f8136e5a044ffdaaef826d377dbda95bf30b7e530885",
+  "head_sha": "1adcc1377723d23655dce48933df1b5d5dd56fda",
+  "patch_sha256": "1558c39b13ca72985ddf9c57875e52d0c36e08a63fd62fc170880527890edf6d",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2027-01-01",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe optional ClangIR consumer now forwards OpenACC routine references and maps local allocations to source declarations. Bazel still includes the consumer in its core library without the MLIR dependency.",
+  "summary": "AI-generated review\n\nThe optional CIR consumer shares a verified module across checks and maps calls back to AST expressions. Bazel still compiles the consumer in the core library without its MLIR dependency.",
   "findings": [
     {
       "id": "bazel-cir-source",
@@ -23,7 +23,7 @@
       "side": "RIGHT",
       "line": 11,
       "details": {
-        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/22b3556d843a06203ab4426253c4bf50856d98a6/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/1adcc1377723d23655dce48933df1b5d5dd56fda/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
       }
     },
     {
@@ -36,7 +36,7 @@
       "comment": "The incomplete-analysis test checks a compiler `#warning`, so it would still pass if CIR failure suppressed ordinary AST-based checks. Could you enable a matcher-based check on the same unsupported file and assert that its warning survives alongside the CIR remark?",
       "path": "clang-tools-extra/unittests/clang-tidy/ClangTidyCIRTest.cpp",
       "side": "RIGHT",
-      "line": 225
+      "line": 184
     }
   ]
 }
