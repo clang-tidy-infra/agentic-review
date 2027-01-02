@@ -1,0 +1,25 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258189,
+  "head_sha": "3603a56fcc4b0fff900f971f72a1ea4b4be390c5",
+  "patch_sha256": "a161d59dc4ebc4f75e6dcf1a0a1a8a40e1600fcb909e48deced2286ec8111912",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\n`misc-global-using-in-header` takes over `google-global-names-in-headers` and keeps the Google name as an alias. The new registration also enables the C++ matcher in C translation units where it cannot match.",
+  "findings": [
+    {
+      "id": "cpp-language-gate",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "3.16"
+      ],
+      "comment": "The new `misc-global-using-in-header` registration enables this check in C translation units, although it only matches C++ using-declarations and directives. Could you override `isLanguageVersionSupported` to return `LangOpts.CPlusPlus` so the check skips unsupported languages?",
+      "path": "clang-tools-extra/clang-tidy/misc/GlobalUsingInHeaderCheck.h",
+      "line": 21,
+      "side": "RIGHT"
+    }
+  ]
+}

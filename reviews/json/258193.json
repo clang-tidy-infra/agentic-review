@@ -1,0 +1,31 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258193,
+  "head_sha": "89ffd5d28cf4dea931de140d7270aa34b3168d25",
+  "patch_sha256": "bc918287b2c4acc7640c61869fdd842fa8415ff88f770f76858286abd0809b7c",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nLooking through implicit constructors prevents `make_pair` from deducing a pointer instead of a string. The direct `pair` fix can still produce invalid C++ or turn a stored value into a reference.",
+  "findings": [
+    {
+      "id": "direct-pair-result-type",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "comment": "The new conversion path can rewrite `std::make_pair<std::string>(\"a\", 1)` as ill-formed `std::pair<std::string>(\"a\", 1)`. Even with both arguments spelled, replacing `std::make_pair<std::string, int&>(\"a\", i)` stores a reference instead of a value. Could you keep the warning but withhold the fix unless the written arguments form the actual result type, and test both cases?",
+      "path": "clang-tools-extra/clang-tidy/google/ExplicitMakePairCheck.cpp",
+      "line": 53,
+      "side": "RIGHT",
+      "verified": "no",
+      "details": {
+        "reasoning": "`Call->getNumArgs()` counts function arguments. `IgnoreUnlessSpelledInSource()` exposes the string literal and selects the branch that replaces the callee through `<`, leaving the written template arguments intact. `make_pair` can deduce its second template argument and decays references. Direct `pair` construction does neither. The test stub returns `pair<T1, T2>` without modeling that decay.",
+        "reproducer": "```cpp\n#include <string>\n#include <utility>\n#include <type_traits>\nint i = 1;\nauto a = std::make_pair<std::string>(\"a\", 1);\nauto b = std::make_pair<std::string, int&>(\"a\", i);\nstatic_assert(std::is_same_v<decltype(b.second), int>);\n```",
+        "verification": "With `g++ -std=c++17 -x c++ -fsyntax-only -` and libstdc++, both original calls compile. Manually substituting `std::pair` gives `wrong number of template arguments (1, should be 2)` for the first call. A separate static assertion confirms the second replacement has an `int&` member. Fix selection was traced statically, not run with the reviewed clang-tidy binary."
+      }
+    }
+  ]
+}

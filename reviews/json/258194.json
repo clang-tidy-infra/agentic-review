@@ -1,0 +1,26 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258194,
+  "head_sha": "3307aba2c5de8e0479ef6c3c63169c45e8d632f7",
+  "patch_sha256": "bb90b79ff98f065862da0e6ce2050b6a1fc11b6f0947fc161445af263be371f5",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThe documentation now names the Google and LLVM guide sections alongside their links. The anonymous namespace page could point directly to the rule about headers.",
+  "findings": [
+    {
+      "id": "internal-linkage-link",
+      "severity": "nit",
+      "category": "Docs",
+      "rules": [
+        "6.20",
+        "6.29"
+      ],
+      "comment": "Nit: Could you link to [Internal Linkage](https://google.github.io/styleguide/cppguide.html#Internal_Linkage) here? It explicitly prohibits unnamed namespaces in headers, while “Namespaces” directs readers to that section.",
+      "path": "clang-tools-extra/docs/clang-tidy/checks/google/build-namespaces.md",
+      "line": 13,
+      "side": "RIGHT"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258172,
+  "head_sha": "9ec4137c343df6d6f90127b55240cb4a0b772adb",
+  "patch_sha256": "6e28c2141da70e905cd954d95b4c320215ed45645a5a6fb35f89fc443b01fc8c",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`misc-virtual-inheritance` takes over the existing Fuchsia check and keeps `fuchsia-virtual-inheritance` as an alias. The matcher and migrated test still distinguish direct virtual bases from those inherited through another class.",
+  "findings": []
+}

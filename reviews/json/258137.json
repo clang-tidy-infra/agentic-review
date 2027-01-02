@@ -1,0 +1,45 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258137,
+  "head_sha": "389ac4e3b5c7e9d8135c9ceffb82c65702dc8aca",
+  "patch_sha256": "633764c7de16e310aa30e7e5c6f3201d4280b34a0667a7273c93286dd5cb2987",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe new default skips translation-unit analysis after unrecoverable compiler errors. Preprocessor checks can still leave warnings and fixes in the results for a file reported as skipped.",
+  "findings": [
+    {
+      "id": "skipped-preprocessor-diagnostics",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "comment": "Preprocessor checks can emit warnings and fixes before `HandleTranslationUnit` marks a file as skipped. Could you discard check diagnostics for that failed translation unit while preserving compiler diagnostics, and test a preprocessor check with and without `--allow-compilation-errors`?",
+      "path": "clang-tools-extra/clang-tidy/ClangTidy.cpp",
+      "line": 473,
+      "side": "RIGHT",
+      "verified": "no",
+      "details": {
+        "reasoning": "`createASTConsumer` registers preprocessor callbacks before parsing. `MacroUsageCallbacks::MacroDefined` calls `warnMacro` for the literal below, and `bugprone-macro-parentheses` can similarly attach edits to `#define SUM 1 + 2`. `markCurrentFileSkipped()` only records the path. The early return does not retract diagnostics already collected, and the new skip test uses an AST check.",
+        "reproducer": "Run `clang-tidy test.cpp -checks='-*,cppcoreguidelines-macro-usage' -- -std=c++17` on:\n\n```cpp\n#define ANSWER 42\nunknown_type f();\n```\n\nExpect only the compiler error by default and both diagnostics with `--allow-compilation-errors`.",
+        "verification": "Static inspection of the callbacks and diagnostic consumer at the reviewed head. No matching clang-tidy binary was available.",
+        "references": "[MacroUsageCheck.cpp](https://github.com/llvm/llvm-project/blob/389ac4e3b5c7e9d8135c9ceffb82c65702dc8aca/clang-tools-extra/clang-tidy/cppcoreguidelines/MacroUsageCheck.cpp#L35-L56), [MacroParenthesesCheck.cpp](https://github.com/llvm/llvm-project/blob/389ac4e3b5c7e9d8135c9ceffb82c65702dc8aca/clang-tools-extra/clang-tidy/bugprone/MacroParenthesesCheck.cpp#L166-L169)."
+      }
+    },
+    {
+      "id": "skip-policy",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.29",
+        "7.5"
+      ],
+      "comment": "The title says “fatal errors” while the release note says “compiler errors”. Please describe the unrecoverable-error condition in both places: the tests skip an unknown type but continue after a warning promoted to an error. Mention that `--fix-errors` implies `--allow-compilation-errors` and both Python wrappers accept `-allow-compilation-errors`.",
+      "path": "clang-tools-extra/docs/ReleaseNotes.md",
+      "line": 66,
+      "side": "RIGHT"
+    }
+  ]
+}

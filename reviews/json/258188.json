@@ -1,0 +1,22 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258188,
+  "head_sha": "8ec431a9bfeda4dfdacdb9e2656415a4cf84bf91",
+  "patch_sha256": "2d00539237091b15b13a7d757638bd36e065dcb3f94d4da43c146dbade32b754",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\nThe draft introduces `misc-using-namespace-directive` and retains `google-build-using-namespace` as an alias. The title names a different check whose test previously shared the using-directive cases.",
+  "findings": [
+    {
+      "id": "using-directive-title",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "10.4"
+      ],
+      "comment": "The title names `misc-anonymous-namespace-in-header`, but that check already exists and only its combined test changes here. Could you retitle this PR to name `misc-using-namespace-directive` and its `google-build-using-namespace` alias?"
+    }
+  ]
+}

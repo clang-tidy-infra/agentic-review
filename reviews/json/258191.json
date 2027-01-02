@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258191,
+  "head_sha": "64e53d0cb6573ac40b9d321bafa1d110cbe025d3",
+  "patch_sha256": "c96ecec89e4e8d8c3fe22d2dcff43529ef0957243e37e0c155d5e748d11b7230",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`google-default-arguments` now ignores parameters that only inherit defaults. Filtering each parameter separately keeps the warning when an out-of-line definition adds a default to one parameter and inherits another.",
+  "findings": []
+}
