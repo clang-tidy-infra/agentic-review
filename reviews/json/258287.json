@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258287,
+  "head_sha": "d739a6b9ac3d21326c746886f6470b5676f249d3",
+  "patch_sha256": "333168ac87cb8e3bbfc03d2957849b6d7884534ae4df44434772c57c4624b839",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`fuchsia-trailing-return` skips instantiated declarations so a trailing return on a class template declaration no longer causes a second warning on a leading-return definition. The written declarations still warn.",
+  "findings": []
+}

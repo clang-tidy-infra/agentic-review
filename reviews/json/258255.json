@@ -1,0 +1,63 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258255,
+  "head_sha": "c0869bce394d4f2fe27fafd373ddfaaa9028dd10",
+  "patch_sha256": "091cf0674b1ef320a1ebb54af0330954a1bc70c044619dbf6090bd29d5b9cf7e",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nDeferring replacement suggestions lets `cppcoreguidelines-macro-usage` account for later directives. The traversal still misses a redefined include operand and can suppress a warning for an unrelated constant.",
+  "findings": [
+    {
+      "id": "include-wrapper-redefinition",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/MacroUsageCheck.cpp",
+      "line": 127,
+      "side": "RIGHT",
+      "comment": "`UsedInDirective` doubles as the recursion guard, so a second `#include` through an unchanged wrapper can still suggest replacing the redefined filename macro with `constexpr`. Could you track visited definitions separately for each directive and test redefinition behind a wrapper?",
+      "verified": "no",
+      "details": {
+        "reasoning": "`MacroExpands` only marks expansions in `#if` and `#elif`. The second include spells `HEADER` again, so `markMacro` returns before looking up the current `NAME`. The second string literal remains a candidate for `warnMacro`.",
+        "reproducer": "```cpp\n#define NAME \"included.h\"\n#define HEADER NAME\n#include HEADER\n#undef NAME\n#define NAME \"included.h\"\n#include HEADER\n```",
+        "verification": "GCC preprocessing with an unguarded input file showed both inclusions. The diagnostic prediction comes from the callback code."
+      }
+    },
+    {
+      "id": "macro-parameter-shadowing",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "bug"
+      ],
+      "path": "clang-tools-extra/clang-tidy/cppcoreguidelines/MacroUsageCheck.cpp",
+      "line": 131,
+      "side": "RIGHT",
+      "comment": "A parameter in `#define TEST(X) (X)` can shadow an unrelated macro `X`. Could you skip formal parameters when following replacement tokens so `#if TEST(1)` does not suppress the constant warning for `X`?",
+      "verified": "no",
+      "details": {
+        "reasoning": "`PP.getMacroInfo(II)` resolves the global definition even though substitution replaces the parameter with `1` before expansion.",
+        "reproducer": "```cpp\n#define X 42\n#define TEST(X) (X)\n#if TEST(1)\n#endif\nint n = X;\n```"
+      }
+    },
+    {
+      "id": "naming-mode-docs",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.29"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/cppcoreguidelines/macro-usage.md",
+      "line": 47,
+      "side": "RIGHT",
+      "comment": "Saying that macros used in directives “are ignored” suggests that `CheckCapsOnly` also suppresses naming warnings. Could you limit the exemption to `constexpr` replacement suggestions, as the release note does?",
+      "details": {
+        "reasoning": "`MacroDefined` still calls `warnNaming` immediately for a lowercase name such as `feature` in `#define feature 1` followed by `#if feature`. Only `warnMacro` uses the deferred filter."
+      }
+    }
+  ]
+}

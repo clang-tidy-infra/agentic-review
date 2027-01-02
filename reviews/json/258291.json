@@ -1,0 +1,31 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258291,
+  "head_sha": "5971d925a65b144953ddb72227cf94fa8e4fdf99",
+  "patch_sha256": "efdca457469fe4f54d8522ae25b2e0ae5218af52ecb6f3f17d0df2b125d89941",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe new matcher recognizes `decltype` nested in a trailing return type, but drops the old exemption when a function type alias hides the return spelling.",
+  "findings": [
+    {
+      "id": "alias-decltype-return",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "path": "clang-tools-extra/clang-tidy/fuchsia/TrailingReturnCheck.cpp",
+      "line": 26,
+      "side": "RIGHT",
+      "comment": "Replacing `returns(decltypeType())` with only a negative `hasReturnTypeLoc` test introduces a warning on `F f;` for `using F = auto() -> decltype(0);`, even though the declaration spells no trailing return. Could you require a written return location as in #258292 and add an alias regression test?",
+      "verified": "no",
+      "details": {
+        "reasoning": "`hasTrailingReturn()` sees the underlying function prototype. The old `returns` matcher sees its `decltype` return type, but `getFunctionTypeLoc()` does not unwrap a typedef location. That makes `hasReturnTypeLoc` false and the enclosing `unless` succeed.",
+        "reproducer": "```cpp\nusing F = auto() -> decltype(0);\nF f;\n```",
+        "verification": "Libclang parsed the C++17 example without errors and reported `F` as the declaration type and `decltype(0)` as its result. The predicted warning follows from the matcher source, not a run of the check."
+      }
+    }
+  ]
+}

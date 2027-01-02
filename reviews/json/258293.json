@@ -1,0 +1,152 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258293,
+  "head_sha": "321257e26d1516c86adff5523b30a18344cf6873",
+  "patch_sha256": "21806706be97a79cd01ec6be8d994a1618483ad15e6d6fa04ee0d7989dec0e0c",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\n`cir-use-after-move` adds member access and standard library handling on top of #257844. The check can mistake borrowing for a move and miss a use through an earlier member reference. The stacked changes also retain the argument-order, copy-state and Bazel blockers.",
+  "findings": [
+    {
+      "id": "emplace-borrowed-view",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
+      "line": 227,
+      "side": "RIGHT",
+      "comment": "`map::emplace` can construct a `std::string_view` that only borrows a `std::string` passed through `std::move`. Could you check the constructed key or mapped type before recording a move and add this case alongside `emplace_view_or_string`?",
+      "verified": "no",
+      "details": {
+        "reasoning": "`mayNotInsert` returns false for a direct `std::move` argument to associative `emplace` before comparing types. That lets `isMove` treat the forwarding reference as consuming the string and diagnose the subsequent `size()` call.",
+        "reproducer": "```cpp\nvoid f() {\n  std::string s = \"abc\";\n  std::map<int, std::string_view> m;\n  m.emplace(0, std::move(s));\n  auto n = s.size();\n}\n```",
+        "verification": "A GCC C++17 probe returned size 3 and showed that the view and string had the same data pointer. I traced the warning statically."
+      }
+    },
+    {
+      "id": "statement-expression-argument-order",
+      "severity": "critical",
+      "category": "Impl",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
+      "side": "RIGHT",
+      "line": 376,
+      "comment": "A move inside a GNU statement expression can appear in a different argument of the same call as a copy. `getFullExpr` stops at the inner declaration, so the check can diagnose a definite use after move even though either argument may run first. Could you check for a shared enclosing call across that boundary and add this case to `arguments_of_one_call`?",
+      "details": {
+        "reasoning": "The move initializer stops at the local declaration inside the statement expression, while the copy climbs to the outer call. Their expression pointers differ. The CIR analysis walks the nested scope with the surrounding move state, and its `arguments_of_one_call` test shows the first argument being lowered first.",
+        "reproducer": "GNU C++17, x86-64 Linux, `--experimental-cir-checks --checks='-*,cir-use-after-move'`:\n\n```cpp\nstruct Item {\n  int value;\n  Item() noexcept;\n  Item(const Item &);\n  Item(Item &&) noexcept;\n};\nvoid sink(int, Item);\nvoid f() {\n  Item s;\n  sink(({ Item moved(static_cast<Item &&>(s)); 0; }), s);\n}\n```",
+        "verification": "With instrumented constructors, GCC in GNU C++17 mode printed `copy` before `move` and passed the original value to `sink`. The predicted warning comes from tracing the CIR and AST paths; I did not run this clang-tidy build."
+      }
+    },
+    {
+      "id": "declined-copy-restores-source",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "comment": "A copy constructor taking `Item &` can restore its source even when the check suppresses the copy warning inside a macro. Could you invalidate the move for potentially modifying copies independently of whether the check reports them, and add a negative case alongside `macro_that_moves_and_copies`?",
+      "verified": "no",
+      "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
+      "side": "RIGHT",
+      "line": 1154,
+      "details": {
+        "reasoning": "The macro expands both constructors at the same location, so the reporting callback declines the first copy. `forget(source)` now depends on `reportUse` returning true. The later copy outside the macro can therefore warn even though the non-const copy constructor wrote a fresh value to `s`.",
+        "reproducer": "```cpp\n#include <utility>\nstruct Item {\n  int value = 1;\n  Item() = default;\n  Item(Item &&x) : value(x.value) { x.value = 0; }\n  Item(Item &x) : value(x.value) { x.value = 42; }\n};\n#define MOVE_AND_COPY(x) Item moved(std::move(x)); Item copied(x)\nvoid f() {\n  Item s;\n  MOVE_AND_COPY(s);\n  Item c(s); // c.value is 42; no warning expected.\n}\n```",
+        "verification": "A GCC C++20 probe printed `1 0 42` for `moved.value`, `copied.value` and `c.value`. The warning follows from the source and the macro regression test; I did not run the check from this head."
+      }
+    },
+    {
+      "id": "bazel-cir-source",
+      "severity": "critical",
+      "category": "Docs",
+      "rules": [
+        "bug",
+        "12.5"
+      ],
+      "comment": "Bazel’s core `clang-tidy:lib` picks up `ClangTidyCIR.cpp` through `glob([\"*.cpp\"])` even when CIR is disabled, but the target lacks the MLIR dependency for `#include \"mlir/IR/BuiltinOps.h\"`. Could you exclude this optional source from the core Bazel target as CMake does?",
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/ClangTidyCIR.cpp",
+      "side": "RIGHT",
+      "line": 11,
+      "details": {
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/321257e26d1516c86adff5523b30a18344cf6873/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+      }
+    },
+    {
+      "id": "bazel-cir-config",
+      "severity": "critical",
+      "category": "Docs",
+      "rules": [
+        "bug",
+        "12.5"
+      ],
+      "comment": "Bazel’s `expand_template` substitutes only the two existing flags, leaving `#cmakedefine01 CLANG_TIDY_ENABLE_CIR` in the generated header. Please substitute `#define CLANG_TIDY_ENABLE_CIR 0` for builds without CIR so the preprocessor accepts the header.",
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/clang-tidy-config.h.cmake",
+      "side": "RIGHT",
+      "line": 10,
+      "details": {
+        "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/321257e26d1516c86adff5523b30a18344cf6873/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
+      }
+    },
+    {
+      "id": "repeated-pointer-root-traversal",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
+      "side": "RIGHT",
+      "line": 795,
+      "comment": "`collectingPointerSlots` breaks cycles but removes each slot on return, so two stores from the same predecessor can double the work at every level of a pointer chain. Could you reuse completed traversals within a query or bound this recursion and test repeated pointer assignments?",
+      "details": {
+        "reasoning": "Each load follows every store into its slot. After `collectingPointerSlots.erase(slot)`, a sibling load visits the entire predecessor chain again. The operation walk’s `maxSteps` limit does not count these recursive calls. A cache would need to distinguish reachability and escape modes.",
+        "reproducer": "Repeat the two assignments at each level before binding `r`:\n\n```cpp\nstruct Item { int size() const; };\nint f(Item *p0) {\n  Item *p1 = p0; p1 = p0;\n  Item *p2 = p1; p2 = p1;\n  Item *p3 = p2; p3 = p2;\n  Item &r = *p3;\n  return r.size();\n}\n```",
+        "verification": "I traced `referent` and `collectRoots` assuming unoptimized CIR preserves the separate stores. I did not measure runtime or inspect generated CIR for this input."
+      }
+    },
+    {
+      "id": "cir-check-enablement",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.29"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/cir/use-after-move.md",
+      "line": 7,
+      "side": "RIGHT",
+      "comment": "`--experimental-cir-checks` registers the module but leaves the default check list unchanged, so the flag alone produces no CIR warnings. Could you show `--experimental-cir-checks --checks='-*,cir-use-after-move'` to select the check too?",
+      "details": {
+        "reasoning": "`ClangTidyMain.cpp` registers the module without adding it to the default checks. `createCIRConsumer` still filters each name through `Context.isCheckEnabled(Check.Name)`."
+      }
+    },
+    {
+      "id": "reference-before-parent-move",
+      "severity": "suggestion",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "path": "clang/lib/CIR/Dialect/Analysis/CIRUseAfterMoveAnalysis.cpp",
+      "line": 921,
+      "side": "RIGHT",
+      "comment": "A reference bound to a member before moving the enclosing object can read that moved-from member without a warning. Could you check for a whole-object move when a member has no recorded move and test this alongside direct member access?",
+      "verified": "no",
+      "details": {
+        "reasoning": "`referent` resolves `r` to the member index. The only `GetMemberOp` precedes the move, so the later copy depends on `findMoves`, which looks up that index while the whole-object move uses `std::nullopt`.",
+        "reproducer": "```cpp\nstruct Item { int value; Item(const Item &); Item(Item &&); };\nstruct Packet { Item payload; };\nvoid f(Packet p) {\n  Item &r = p.payload;\n  Packet saved(std::move(p));\n  Item copy(r);\n}\n```"
+      }
+    }
+  ]
+}

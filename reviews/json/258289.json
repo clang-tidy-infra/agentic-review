@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258289,
+  "head_sha": "9183c65b521bee3308cf26f7258df381e3b68030",
+  "patch_sha256": "515cdc9cabbd4835ef1a64aa7071a7cbbcd1c1211778e0257227eef13d9f7d07",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`fuchsia-trailing-return` now identifies lambda methods by their owning class. This covers generic call operators even when a function template sits between the method and the closure in the AST.",
+  "findings": []
+}

@@ -1,10 +1,12 @@
 {
+  "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 217627,
-  "head_sha": "af63d07792f545d2cb306908fd959b34c374c491",
-  "rules_sha": "4f0d7b37a180b9161a03247842feb9434f5dcdac",
-  "reviewed_at": "2026-12-17",
+  "head_sha": "84d94720c6b7c1a9a45abfdca10dd944eb5f2d40",
+  "patch_sha256": "81608f8564405324fe3a014e00e179f74e0c70d91bee6fae0a4f9d8ba898573b",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
   "verdict": "APPROVE",
-  "summary": "AI-generated review\n\nThe page now explains when all three template parameter kinds share `TemplateParameter` and why `ConstexprFunction` takes precedence over `ClassMethod` for a public static constexpr method. Both examples match `findStyleKind` and answer the configuration questions in #170008.",
+  "summary": "AI-generated review\n\nThe revised `readability-identifier-naming` page gives one fallback rule and two examples. Both match the order in which `findStyleKind` selects a configured style.",
   "findings": []
 }

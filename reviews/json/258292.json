@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258292,
+  "head_sha": "497219aece63c79a09f542fdee691a1933bd737b",
+  "patch_sha256": "94b992130f2931e64e07d09f773728bba906bdae38ab54b50a44e1d5696ca06b",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\n`fuchsia-trailing-return` now requires a written return type location. This avoids diagnosing functions declared through an alias while retaining the warning on an ordinary trailing-return definition.",
+  "findings": []
+}

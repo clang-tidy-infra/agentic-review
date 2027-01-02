@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257844,
-  "head_sha": "49b9ade0d4dc0edb156d8cd4bd22df343d7b1a91",
-  "patch_sha256": "4d8f94f88b85834e6bce40dbadbd3d4cd5a9f4c312c2ec028d96e1554ce8c82b",
+  "head_sha": "a8a5a2d252e84e9134788f3d90236539aff98540",
+  "patch_sha256": "3f07cb35de1dcad92b7b35357bf097c18275d08a317c8fdabda029a64400e669",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2027-01-01",
+  "reviewed_at": "2027-01-02",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`cir-use-after-move` tracks moves into exception handlers and accounts for standard library operations. The check can still assume an argument evaluation order and retain stale move state after a suppressed copy. The Bazel rules still omit two changes needed for non-CIR builds.",
+  "summary": "AI-generated review\n\n`cir-use-after-move` follows moves into exception handlers when all throwing paths agree. Argument order and suppressed copies can still lead to incorrect warnings, and the Bazel build still includes optional CIR code without its dependencies.",
   "findings": [
     {
       "id": "statement-expression-argument-order",
@@ -19,7 +19,7 @@
       "verified": "no",
       "path": "clang-tools-extra/clang-tidy/cir/UseAfterMoveCheck.cpp",
       "side": "RIGHT",
-      "line": 330,
+      "line": 247,
       "comment": "A move inside a GNU statement expression can appear in a different argument of the same call as a copy. `getFullExpr` stops at the inner declaration, so the check can diagnose a definite use after move even though either argument may run first. Could you check for a shared enclosing call across that boundary and add this case to `arguments_of_one_call`?",
       "details": {
         "reasoning": "The move initializer stops at the local declaration inside the statement expression, while the copy climbs to the outer call. Their expression pointers differ. The CIR analysis walks the nested scope with the surrounding move state, and its `arguments_of_one_call` test shows the first argument being lowered first.",
@@ -59,7 +59,7 @@
       "side": "RIGHT",
       "line": 11,
       "details": {
-        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/49b9ade0d4dc0edb156d8cd4bd22df343d7b1a91/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/a8a5a2d252e84e9134788f3d90236539aff98540/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
       }
     },
     {
@@ -77,7 +77,7 @@
       "line": 10,
       "details": {
         "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
-        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/49b9ade0d4dc0edb156d8cd4bd22df343d7b1a91/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/a8a5a2d252e84e9134788f3d90236539aff98540/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
       }
     },
     {
@@ -111,6 +111,22 @@
       "comment": "`--experimental-cir-checks` registers the module but leaves the default check list unchanged, so the flag alone produces no CIR warnings. Could you show `--experimental-cir-checks --checks='-*,cir-use-after-move'` to select the check too?",
       "details": {
         "reasoning": "`ClangTidyMain.cpp` registers the module without adding it to the default checks. `createCIRConsumer` still filters each name through `Context.isCheckEnabled(Check.Name)`."
+      }
+    },
+    {
+      "id": "conditional-insertion-docs",
+      "severity": "suggestion",
+      "category": "Docs",
+      "rules": [
+        "6.7",
+        "6.29"
+      ],
+      "path": "clang-tools-extra/docs/clang-tidy/checks/cir/use-after-move.md",
+      "line": 34,
+      "side": "RIGHT",
+      "comment": "The wording suggests that these methods move arguments only on successful insertion. `emplace` can consume an argument even when insertion fails, and `insert_or_assign` can move a mapped value when the key exists. Could you describe the name filter as a conservative limitation of the check?",
+      "details": {
+        "reasoning": "`isMove` excludes these names regardless of the container or argument. For example, `m.insert_or_assign(existing_key, std::move(s))` can move-assign `s` into an existing entry."
       }
     }
   ]
