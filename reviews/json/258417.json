@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258417,
+  "head_sha": "a8e6861a3e28704c9904cb51213eb93f1a991823",
+  "patch_sha256": "871977af2218213f4252526b052667adb3a6e77c8aa6ed8901fd9159b9739601",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThe changes quote code fragments across clang-tidy diagnostics and update the matching test expectations. The format arguments remain aligned, including the dynamically constructed cast name.",
+  "findings": []
+}

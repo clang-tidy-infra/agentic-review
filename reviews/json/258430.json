@@ -1,0 +1,31 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258430,
+  "head_sha": "9bf977f19e1785abd729b0baad8ac7800139bb8d",
+  "patch_sha256": "ea8ef0db4f38458772451f3faa4b8d4c2f1f4f42c9635213e8fb5b205ccd1d6c",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nThe check recognizes named arrays with static storage and constant pointers to them. Its list-initialization path can suggest a return type that cannot be constructed from the remaining arguments in C++17.",
+  "findings": [
+    {
+      "id": "incompatible-list-construction",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/modernize/UseStringViewCheck.cpp",
+      "line": 152,
+      "side": "RIGHT",
+      "comment": "Checking only the first argument accepts `return {Name, Name + 3};` and `return {Name, std::allocator<char>{}};` for a named static array. Neither list constructs a `std::string_view` in C++17, so the fix breaks compilation. Could you restrict list returns to compatible constructor forms and add negative tests for both?",
+      "details": {
+        "reasoning": "The previous matcher required a literal at argument zero. `hasArgument(0, isStaticString())` now admits `Name`, and the return-type fix leaves the iterator pair or allocator intact.",
+        "reproducer": "```cpp\n#include <string>\n#include <string_view>\nconstexpr char Name[] = \"abc\";\nstd::string f() { return {Name, Name + 3}; }\nstd::string g() { return {Name, std::allocator<char>{}}; }\n```",
+        "verification": "`g++ -std=c++17 -fsyntax-only` accepted both functions. Changing only their return types to `std::string_view` made GCC reject the end pointer as a length and reject the allocator list. The proposed diagnostic and edit follow from source inspection."
+      }
+    }
+  ]
+}

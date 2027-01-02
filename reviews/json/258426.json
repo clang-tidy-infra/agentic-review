@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258426,
+  "head_sha": "00435ff8f355640a248da266ec3587abadeeea5b",
+  "patch_sha256": "95980135a76c03995d41e98121f9994d666de14df1bcb6da4cf6ec0708887af2",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nBoth scripts forward the experimental custom-check flag, including the preliminary check listing in `run-clang-tidy.py`. The regression test exercises both scripts with a configured query and checks the resulting warning.",
+  "findings": []
+}

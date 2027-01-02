@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257843,
-  "head_sha": "c6b0740633fb16058bdc1f342a6ec48694335d19",
-  "patch_sha256": "55b8ea971369fc2bed426dc3d35d87704e02000a4df8e0cd1bb990b21d30469f",
+  "head_sha": "8536bd624cd533dfe311e32e7e3b6c876f042a7d",
+  "patch_sha256": "db63cb349b67947873aee9784b44b4f4c1fc46e932f46c639f45d0b35ccc4925",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2027-01-01",
+  "reviewed_at": "2027-01-02",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`cir-use-after-move` follows references and base subobjects. It can still warn on a borrowing `emplace_back`, assume an argument evaluation order or retain a move after a suppressed copy restores the source. Bazel also needs to exclude optional CIR code and configure the new flag.",
+  "summary": "AI-generated review\n\nTracking references and base subobjects expands coverage, but repeated pointer stores can multiply the traversal cost. Borrowing emplacement, argument order and restoring copies still produce potential false positives. Bazel still includes the optional source and leaves the CIR flag unsubstituted.",
   "findings": [
     {
       "id": "statement-expression-argument-order",
@@ -77,7 +77,7 @@
       "side": "RIGHT",
       "line": 11,
       "details": {
-        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/c6b0740633fb16058bdc1f342a6ec48694335d19/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/8536bd624cd533dfe311e32e7e3b6c876f042a7d/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
       }
     },
     {
@@ -95,7 +95,7 @@
       "line": 10,
       "details": {
         "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
-        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/c6b0740633fb16058bdc1f342a6ec48694335d19/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/8536bd624cd533dfe311e32e7e3b6c876f042a7d/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
       }
     },
     {

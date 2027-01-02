@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 258293,
-  "head_sha": "321257e26d1516c86adff5523b30a18344cf6873",
-  "patch_sha256": "21806706be97a79cd01ec6be8d994a1618483ad15e6d6fa04ee0d7989dec0e0c",
+  "head_sha": "e8fdd8dfcb3f8b259ff74cc7f820221365d54d8b",
+  "patch_sha256": "d8ae42cbb8c22b7dc8d9576e833bb771e0e7d2e23f73836a9164205342e45343",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2027-01-02",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`cir-use-after-move` adds member access and standard library handling on top of #257844. The check can mistake borrowing for a move and miss a use through an earlier member reference. The stacked changes also retain the argument-order, copy-state and Bazel blockers.",
+  "summary": "AI-generated review\n\nThe check follows individual fields and standard library calls. Associative emplacement can borrow rather than consume a string, and a preexisting field reference can hide a whole-object move. The argument-order and copy-state issues remain. Bazel still includes the optional source and leaves the CIR flag unsubstituted.",
   "findings": [
     {
       "id": "emplace-borrowed-view",
@@ -77,7 +77,7 @@
       "side": "RIGHT",
       "line": 11,
       "details": {
-        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/321257e26d1516c86adff5523b30a18344cf6873/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/e8fdd8dfcb3f8b259ff74cc7f820221365d54d8b/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
       }
     },
     {
@@ -95,7 +95,7 @@
       "line": 10,
       "details": {
         "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
-        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/321257e26d1516c86adff5523b30a18344cf6873/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/e8fdd8dfcb3f8b259ff74cc7f820221365d54d8b/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
       }
     },
     {

@@ -1,0 +1,29 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258382,
+  "head_sha": "4c1034950aaf6858ce0f86281803d1ef7e11d29c",
+  "patch_sha256": "3e19c59a857f2f876c8fdda9ca49fc2aa18da24576184399149a3e140a16c711",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "COMMENT",
+  "summary": "AI-generated review\n\nThe warning now identifies the operator and both types. The advice works for arithmetic but leaves the choice of operand ambiguous for shifts.",
+  "findings": [
+    {
+      "id": "shift-left-operand",
+      "severity": "suggestion",
+      "category": "Impl",
+      "rules": [
+        "4.2",
+        "5.1"
+      ],
+      "path": "clang-tools-extra/clang-tidy/bugprone/MisplacedWideningCastCheck.cpp",
+      "line": 247,
+      "side": "RIGHT",
+      "comment": "For `size << 1U`, casting the right operand to `unsigned long long` still leaves the result in the promoted type of `size`. Could you say “cast the left operand” for shifts and check that advice in a shift test?",
+      "details": {
+        "reasoning": "The new message says `cast an operand to %2 first`. The shift expectations stop before that advice, so they cannot distinguish the two fixes."
+      }
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258391,
+  "head_sha": "36307b50b56e9a9cb91ab0d8b9111e51f6677d6c",
+  "patch_sha256": "76554ab7e6b56c320404f92bc35c46674ea4e153fa0eb978c6addf4080e93c46",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nBoth tagged-union count diagnostics drop the exclamation mark. The messages still distinguish too many members from too few and preserve both counts.",
+  "findings": []
+}

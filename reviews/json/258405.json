@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258405,
+  "head_sha": "4bb469ed36a44e103d22a8070cc9578cbd79dbb3",
+  "patch_sha256": "38aa0cecd11d613c3af27f19fc8cf74001a16123e580d7d2209044ad3c6c6b03",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThe updated messages use single quotes for code and names, including attributes and GoogleTest identifiers. The changed expectations reflect the rendered text.",
+  "findings": []
+}

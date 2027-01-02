@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258384,
+  "head_sha": "f232893c00bf2008e168d8b3b78268e4eefacb1d",
+  "patch_sha256": "a2bfbfe8996984c51940906cf321fcd82c09a6181a23c35652462b762546c4dc",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nRemoving the space after `did you mean 'clear()'?` keeps the standalone `empty()` warning intact and avoids extra whitespace before the check name.",
+  "findings": []
+}

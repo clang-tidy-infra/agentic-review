@@ -1,0 +1,49 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258428,
+  "head_sha": "5516c9c2bba84acb9c9822b53389afd7f2770a21",
+  "patch_sha256": "7c24dfe9bd454b87e5c5bd40ec86ba12d28acde6f3070deff3e3264f6913c509",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "REQUEST CHANGES",
+  "summary": "AI-generated review\n\nAnalyzing the initializer handles repeated condition declarations and zero values more accurately. Two terminating loops can still trigger the new path: a bare `break` body and a dependent initializer with a concrete declared type.",
+  "findings": [
+    {
+      "id": "direct-break-body",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/bugprone/InfiniteLoopCheck.cpp",
+      "line": 327,
+      "side": "RIGHT",
+      "comment": "`for (; const char *p = \"x\";) break;` exits immediately, but analyzing the initializer can now produce an infinite-loop warning. Could you exclude loop-ending statements that are themselves the body as well as descendants, and add an unbraced regression case?",
+      "details": {
+        "reasoning": "The matcher uses `hasBody(hasDescendant(...))`, so it misses the body itself. Previously the pointer variable made `isVarPossiblyChanged` return true. The string literal has no variable names, and `CondVar` allows the empty-name warning.",
+        "reproducer": "```cpp\nvoid f() { for (; const char *p = \"x\";) break; }\n```",
+        "verification": "The C++11 example compiled and returned with GCC. The diagnostic prediction comes from the matcher and callback."
+      }
+    },
+    {
+      "id": "dependent-initializer",
+      "severity": "critical",
+      "category": "Correctness",
+      "rules": [
+        "bug"
+      ],
+      "verified": "no",
+      "path": "clang-tools-extra/clang-tidy/bugprone/InfiniteLoopCheck.cpp",
+      "line": 318,
+      "side": "RIGHT",
+      "comment": "The declared type can be `int` even when `U::count` is dependent. Could you skip unresolved dependent initializers and test a template that decrements the counter to zero, so the pattern does not warn that the loop checks no variables?",
+      "details": {
+        "reasoning": "The old condition referred to `value`, which the body modifies. In the template pattern the new initializer is a `DependentScopeDeclRefExpr`, so neither the mutation filter nor the name collector sees a `DeclRefExpr`. The declared type passes `Type->isDependentType()` without triggering the early return.",
+        "reproducer": "```cpp\ntemplate<class U> void g() {\n  for (; int value = U::count;) { U::count = --value; }\n}\nstruct T { static int count; };\nint T::count = 2;\nint main() { g<T>(); return T::count; }\n```",
+        "verification": "GCC compiled the C++11 example and it exited with status 0. The warning on the template pattern is based on static inspection."
+      }
+    }
+  ]
+}

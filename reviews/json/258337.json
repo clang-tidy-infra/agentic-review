@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258337,
+  "head_sha": "f49827c5c2820333dc0ef3b679230795b6ed65fe",
+  "patch_sha256": "dbfcfb4874cc43fb8ab13b04da486231e22114c17eee19404e7fd5b26d51a583",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThe Sphinx hook scopes option names to their check page. The release notes and alias pages now name the destination check explicitly, so shared names such as `IgnoreMacros` resolve in the intended context.",
+  "findings": []
+}

@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257840,
-  "head_sha": "41cf3159445d08ac2a46595a5c46398a6cd9a2e4",
-  "patch_sha256": "902470ab5924a650f576d1fa542c44bf08aaf8a5c2af47cadff288139fc0288c",
+  "head_sha": "17e9743e7a95fbe974581d5d12802faf68d8b106",
+  "patch_sha256": "af3ea12e1595bdea2b582bdd759522a57464e1ec899491ee24f6f1a25ddd6c0d",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2027-01-01",
+  "reviewed_at": "2027-01-02",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\n`cir-use-after-move` tracks straight-line copies. The new AST parent walk can mistake an unspecified argument order for a definite move before a copy. Suppressed copies can still leave stale move state, and the Bazel build still includes optional CIR code without configuring it.",
+  "summary": "AI-generated review\n\nThe experimental check tracks moves and copies within a block. It can still mistake a const rvalue for a destructive move, assume an argument order and retain stale move state after a modifying copy. Bazel still includes the optional source and leaves the CIR flag unsubstituted.",
   "findings": [
     {
       "id": "statement-expression-argument-order",
@@ -60,7 +60,7 @@
       "details": {
         "reasoning": "CIR classifies this constructor as a move using the same Clang predicate. The existing `const_source()` case calls an ordinary copy constructor instead.",
         "reproducer": "```cpp\nstruct Item {\n  int value;\n  Item() : value(1) {}\n  Item(const Item &x) : value(x.value) {}\n  Item(const Item &&x) : value(x.value) {}\n};\nvoid f() {\n  Item s;\n  Item d(static_cast<const Item &&>(s));\n  Item c(s); // s is unchanged.\n}\n```",
-        "references": "[Clang constructor classification](https://github.com/llvm/llvm-project/blob/41cf3159445d08ac2a46595a5c46398a6cd9a2e4/clang/lib/AST/DeclCXX.cpp) and [CIR lowering](https://github.com/llvm/llvm-project/blob/41cf3159445d08ac2a46595a5c46398a6cd9a2e4/clang/lib/CIR/CodeGen/CIRGenModule.cpp)"
+        "references": "[Clang constructor classification](https://github.com/llvm/llvm-project/blob/17e9743e7a95fbe974581d5d12802faf68d8b106/clang/lib/AST/DeclCXX.cpp) and [CIR lowering](https://github.com/llvm/llvm-project/blob/17e9743e7a95fbe974581d5d12802faf68d8b106/clang/lib/CIR/CodeGen/CIRGenModule.cpp)"
       }
     },
     {
@@ -77,7 +77,7 @@
       "side": "RIGHT",
       "line": 11,
       "details": {
-        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/41cf3159445d08ac2a46595a5c46398a6cd9a2e4/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/17e9743e7a95fbe974581d5d12802faf68d8b106/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
       }
     },
     {
@@ -95,7 +95,7 @@
       "line": 10,
       "details": {
         "verification": "GCC rejected the unsubstituted line with `invalid preprocessing directive #cmakedefine01`. This check isolated the directive without building Bazel targets.",
-        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/41cf3159445d08ac2a46595a5c46398a6cd9a2e4/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
+        "references": "[Header substitutions](https://github.com/llvm/llvm-project/blob/17e9743e7a95fbe974581d5d12802faf68d8b106/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L46-L66)"
       }
     },
     {

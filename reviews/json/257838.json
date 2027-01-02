@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 257838,
-  "head_sha": "1adcc1377723d23655dce48933df1b5d5dd56fda",
-  "patch_sha256": "1558c39b13ca72985ddf9c57875e52d0c36e08a63fd62fc170880527890edf6d",
+  "head_sha": "f2b73c283d88309a9786fefbeb8df974fe4dd7ef",
+  "patch_sha256": "b06b0fd81fd2c95d8fef961fcd0a6dab9402c3749302e2eb79a861e98493c85f",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
-  "reviewed_at": "2027-01-01",
+  "reviewed_at": "2027-01-02",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nThe optional CIR consumer shares a verified module across checks and maps calls back to AST expressions. Bazel still compiles the consumer in the core library without its MLIR dependency.",
+  "summary": "AI-generated review\n\nThe optional library shares one verified CIR module among checks. CMake now links the test dependency explicitly, but the Bazel core library still compiles the CIR source without MLIR.",
   "findings": [
     {
       "id": "bazel-cir-source",
@@ -23,7 +23,7 @@
       "side": "RIGHT",
       "line": 11,
       "details": {
-        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/1adcc1377723d23655dce48933df1b5d5dd56fda/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
+        "references": "[Core library sources and dependencies](https://github.com/llvm/llvm-project/blob/f2b73c283d88309a9786fefbeb8df974fe4dd7ef/utils/bazel/llvm-project-overlay/clang-tools-extra/clang-tidy/BUILD.bazel#L95-L125)"
       }
     },
     {

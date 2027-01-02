@@ -1,0 +1,12 @@
+{
+  "$schema": "../../review.schema.json",
+  "version": 2,
+  "pr": 258385,
+  "head_sha": "3093fca38f91b4fafa6f058eabd8d1d78cbc4f5a",
+  "patch_sha256": "55ba65aeceeb1471d506cd61c7faca893a93d39eec5503e7799aaba8723c16ea",
+  "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
+  "reviewed_at": "2027-01-02",
+  "verdict": "APPROVE",
+  "summary": "AI-generated review\n\nThe edited warnings and notes drop final periods. The changed expectations preserve the diagnostic arguments and match the revised punctuation.",
+  "findings": []
+}

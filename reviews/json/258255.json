@@ -2,12 +2,12 @@
   "$schema": "../../review.schema.json",
   "version": 2,
   "pr": 258255,
-  "head_sha": "c0869bce394d4f2fe27fafd373ddfaaa9028dd10",
-  "patch_sha256": "091cf0674b1ef320a1ebb54af0330954a1bc70c044619dbf6090bd29d5b9cf7e",
+  "head_sha": "52225c0b11b9e217b98ee00e3eac623c9ba8c7c8",
+  "patch_sha256": "871b54917b79cab3582578682c31bc11688a2d600d3bedae1cbfe97d721408ff",
   "rules_sha": "b848f2d69e6ef19d2b8ac3db6a2fa55434558940",
   "reviewed_at": "2027-01-02",
   "verdict": "REQUEST CHANGES",
-  "summary": "AI-generated review\n\nDeferring replacement suggestions lets `cppcoreguidelines-macro-usage` account for later directives. The traversal still misses a redefined include operand and can suppress a warning for an unrelated constant.",
+  "summary": "AI-generated review\n\nThe check defers replacement warnings until it has seen later directives. It can still warn on a redefined include operand and suppress an unrelated constant when a parameter shadows its name.",
   "findings": [
     {
       "id": "include-wrapper-redefinition",
